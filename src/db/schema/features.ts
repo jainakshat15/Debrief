@@ -17,8 +17,14 @@ export const platformFeatures = pgTable(
     key: text().primaryKey(),
     status: featureStatusEnum().notNull().default('off'),
     monthlyPricePaise: integer().notNull().default(0),
-    betaUserIds: text().array().notNull().default(sql`'{}'::text[]`),
-    betaOrgIds: text().array().notNull().default(sql`'{}'::text[]`),
+    betaUserIds: text()
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    betaOrgIds: text()
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
     /** Admin's internal note (rollout plan etc.). */
     note: text(),
     updatedById: text().references(() => users.id, { onDelete: 'set null' }),
@@ -57,7 +63,10 @@ export const teacherFeatures = pgTable(
     featureKey: text().notNull(),
     selectedAt: createdAt(),
   },
-  (t) => [primaryKey({ columns: [t.userId, t.featureKey] }), index('teacher_features_feature_idx').on(t.featureKey)],
+  (t) => [
+    primaryKey({ columns: [t.userId, t.featureKey] }),
+    index('teacher_features_feature_idx').on(t.featureKey),
+  ],
 );
 
 /** Admin overrides for AI tiers (defaults in src/lib/ai/tiers.ts). Admin may add tiers. */

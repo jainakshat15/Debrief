@@ -89,14 +89,20 @@ export const classes = pgTable(
     subjectId: text().references(() => subjects.id, { onDelete: 'set null' }),
     chapterId: text().references(() => chapters.id, { onDelete: 'set null' }),
     /** Curriculum topics planned for this class. */
-    plannedTopicIds: text().array().notNull().default(sql`'{}'::text[]`),
+    plannedTopicIds: text()
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
     /** Class-level AI context layer. */
     aiContext: text(),
     reviewMode: reviewModeEnum(),
     reviewSetup: jsonb().$type<ClassReviewSetup>(),
     difficulty: difficultyEnum(),
     /** Content types the AI creates automatically when processing finishes. */
-    autoContentTypes: text().array().notNull().default(sql`'{}'::text[]`),
+    autoContentTypes: text()
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
     sections: jsonb().$type<ClassSections>(),
     invitesSentAt: tstz(),
     planItemId: text().references((): AnyPgColumn => planItems.id, { onDelete: 'set null' }),
@@ -151,7 +157,10 @@ export const classInvites = pgTable(
     respondedAt: tstz(),
     createdAt: createdAt(),
   },
-  (t) => [primaryKey({ columns: [t.classId, t.studentId] }), index('class_invites_student_idx').on(t.studentId)],
+  (t) => [
+    primaryKey({ columns: [t.classId, t.studentId] }),
+    index('class_invites_student_idx').on(t.studentId),
+  ],
 );
 
 // ---------------------------------------------------------------- planner
@@ -193,8 +202,14 @@ export const planItems = pgTable(
     date: date({ mode: 'string' }),
     time: text(),
     durationMin: integer().notNull().default(60),
-    batchIds: text().array().notNull().default(sql`'{}'::text[]`),
-    studentIds: text().array().notNull().default(sql`'{}'::text[]`),
+    batchIds: text()
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    studentIds: text()
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
     note: text(),
     fileId: text(),
     /** Set once the row has been scheduled into a real class. */

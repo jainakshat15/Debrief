@@ -13,7 +13,13 @@ export type UsageActor =
   | { kind: 'student'; userId: string }
   | { kind: 'admin'; userId: string }
   | { kind: 'system' }
-  | { kind: 'explicit'; userId: string | null; role: UsageRole; orgId: string | null; teacherId: string | null };
+  | {
+      kind: 'explicit';
+      userId: string | null;
+      role: UsageRole;
+      orgId: string | null;
+      teacherId: string | null;
+    };
 
 export interface TrackOptions {
   /** Workspace the event belongs to (required for student events to attribute them). */

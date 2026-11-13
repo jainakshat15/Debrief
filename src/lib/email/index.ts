@@ -11,7 +11,12 @@ import {
   type RenderedEmail,
 } from './templates';
 
-export { EMAIL_TEMPLATE_NAMES, EMAIL_TEMPLATE_SCHEMAS, type EmailTemplateName, type EmailTemplates } from './templates';
+export {
+  EMAIL_TEMPLATE_NAMES,
+  EMAIL_TEMPLATE_SCHEMAS,
+  type EmailTemplateName,
+  type EmailTemplates,
+} from './templates';
 
 export interface SendEmailInput<K extends EmailTemplateName> {
   to: string | string[];
@@ -35,7 +40,9 @@ export interface OutboxEntry extends RenderedEmail {
 }
 
 interface EmailProvider {
-  send(message: RenderedEmail & { to: string[]; from: string; replyTo?: string; idempotencyKey?: string }): Promise<string>;
+  send(
+    message: RenderedEmail & { to: string[]; from: string; replyTo?: string; idempotencyKey?: string },
+  ): Promise<string>;
 }
 
 // In-memory record of console-sent emails (dev inspection and tests).
@@ -135,7 +142,10 @@ async function deliver(
       outbox.push({ ...rendered, to, template: input.template, at: new Date() });
       if (outbox.length > MAX_OUTBOX) outbox.shift();
     }
-    logger.debug({ template: input.template, provider: name, emailId: id, recipients: to.length }, 'email sent');
+    logger.debug(
+      { template: input.template, provider: name, emailId: id, recipients: to.length },
+      'email sent',
+    );
     return { id, provider: name };
   } catch (error) {
     logger.error({ template: input.template, provider: name, err: error }, 'email failed');

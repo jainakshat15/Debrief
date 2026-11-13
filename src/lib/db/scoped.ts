@@ -26,7 +26,11 @@ export function requireRow<T>(row: T | undefined | null, entity: string): T {
 }
 
 /** Throws NOT_FOUND unless `row` exists and belongs to `orgId`. */
-export function assertInOrg<T extends { orgId: string }>(row: T | undefined | null, orgId: string, entity: string): T {
+export function assertInOrg<T extends { orgId: string }>(
+  row: T | undefined | null,
+  orgId: string,
+  entity: string,
+): T {
   if (!row || row.orgId !== orgId) throw notFound(entity);
   return row;
 }

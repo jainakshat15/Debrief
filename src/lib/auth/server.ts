@@ -34,7 +34,13 @@ function createAuth() {
     trustedOrigins: [env.appUrl, env.auth.url],
     database: drizzleAdapter(getDb(), {
       provider: 'pg',
-      schema: { user: users, session: sessions, account: accounts, verification: verifications, rateLimit: rateLimits },
+      schema: {
+        user: users,
+        session: sessions,
+        account: accounts,
+        verification: verifications,
+        rateLimit: rateLimits,
+      },
     }),
     advanced: {
       cookiePrefix: 'debrief',

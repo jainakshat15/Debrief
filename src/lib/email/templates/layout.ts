@@ -6,7 +6,13 @@ export interface RenderedEmail {
   text: string;
 }
 
-const ESCAPES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+const ESCAPES: Record<string, string> = {
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;',
+  "'": '&#39;',
+};
 
 export function esc(value: string): string {
   return value.replace(/[&<>"']/g, (c) => ESCAPES[c] ?? c);
@@ -48,6 +54,15 @@ ${body}${button}
 </td></tr></table></td></tr></table></body></html>`;
 }
 
-export function textVersion(heading: string, paragraphs: string[], action?: { label: string; url: string }): string {
-  return [heading, '', ...paragraphs, ...(action ? ['', `${action.label}: ${safeUrl(action.url)}`] : [])].join('\n');
+export function textVersion(
+  heading: string,
+  paragraphs: string[],
+  action?: { label: string; url: string },
+): string {
+  return [
+    heading,
+    '',
+    ...paragraphs,
+    ...(action ? ['', `${action.label}: ${safeUrl(action.url)}`] : []),
+  ].join('\n');
 }

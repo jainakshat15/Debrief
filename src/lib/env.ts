@@ -93,14 +93,26 @@ export interface ServerEnv {
   isTest: boolean;
   appUrl: string;
   logLevel: 'fatal' | 'error' | 'warn' | 'info' | 'debug' | 'trace' | 'silent';
-  db: { url: string; kind: 'postgres' | 'pglite'; pgliteDir: string | null; poolMax: number; autoMigrate: boolean };
+  db: {
+    url: string;
+    kind: 'postgres' | 'pglite';
+    pgliteDir: string | null;
+    poolMax: number;
+    autoMigrate: boolean;
+  };
   auth: {
     secret: string;
     url: string;
     requireEmailVerification: boolean;
     google: { clientId: string; clientSecret: string } | null;
   };
-  ai: { provider: 'openrouter' | 'fake'; apiKey: string | null; baseUrl: string; timeoutMs: number; maxRetries: number };
+  ai: {
+    provider: 'openrouter' | 'fake';
+    apiKey: string | null;
+    baseUrl: string;
+    timeoutMs: number;
+    maxRetries: number;
+  };
   recall: {
     provider: 'recall' | 'fake';
     apiKey: string | null;
@@ -139,7 +151,9 @@ const DEV_AUTH_SECRET = 'dev-only-insecure-secret-change-me-0123456789';
 export class EnvError extends Error {
   override readonly name = 'EnvError';
   constructor(readonly problems: string[]) {
-    super(`Invalid environment configuration:\n${problems.map((p) => `  - ${p}`).join('\n')}\nSee .env.example.`);
+    super(
+      `Invalid environment configuration:\n${problems.map((p) => `  - ${p}`).join('\n')}\nSee .env.example.`,
+    );
   }
 }
 
@@ -154,7 +168,10 @@ export function parseEnv(source: Record<string, string | undefined>): ServerEnv 
   const isProd = e.NODE_ENV === 'production';
   const isTest = e.NODE_ENV === 'test';
 
-  const appUrl = (e.APP_URL ?? e.NEXT_PUBLIC_APP_URL ?? e.BETTER_AUTH_URL ?? 'http://localhost:3000').replace(/\/+$/, '');
+  const appUrl = (e.APP_URL ?? e.NEXT_PUBLIC_APP_URL ?? e.BETTER_AUTH_URL ?? 'http://localhost:3000').replace(
+    /\/+$/,
+    '',
+  );
   try {
     new URL(appUrl);
   } catch {
@@ -178,31 +195,38 @@ export function parseEnv(source: Record<string, string | undefined>): ServerEnv 
 
   // ----- auth -----
   const secret = e.BETTER_AUTH_SECRET ?? (isProd ? undefined : DEV_AUTH_SECRET);
-  if (!secret) problems.push('BETTER_AUTH_SECRET: required in production (generate with `openssl rand -base64 32`)');
+  if (!secret)
+    problems.push('BETTER_AUTH_SECRET: required in production (generate with `openssl rand -base64 32`)');
   else if (isProd && secret.length < 32) problems.push('BETTER_AUTH_SECRET: must be at least 32 characters');
-  else if (isProd && secret === DEV_AUTH_SECRET) problems.push('BETTER_AUTH_SECRET: replace the development default');
+  else if (isProd && secret === DEV_AUTH_SECRET)
+    problems.push('BETTER_AUTH_SECRET: replace the development default');
   if (Boolean(e.GOOGLE_CLIENT_ID) !== Boolean(e.GOOGLE_CLIENT_SECRET)) {
     problems.push('GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET: set both or neither');
   }
 
   // ----- AI -----
   const aiProvider = e.AI_PROVIDER ?? (e.OPENROUTER_API_KEY ? 'openrouter' : isProd ? undefined : 'fake');
-  if (!aiProvider) problems.push('OPENROUTER_API_KEY: required in production (or set AI_PROVIDER=fake explicitly)');
-  if (aiProvider === 'openrouter' && !e.OPENROUTER_API_KEY) problems.push('OPENROUTER_API_KEY: required when AI_PROVIDER=openrouter');
+  if (!aiProvider)
+    problems.push('OPENROUTER_API_KEY: required in production (or set AI_PROVIDER=fake explicitly)');
+  if (aiProvider === 'openrouter' && !e.OPENROUTER_API_KEY)
+    problems.push('OPENROUTER_API_KEY: required when AI_PROVIDER=openrouter');
 
   // ----- Recall -----
   const recallProvider = e.RECALL_PROVIDER ?? (e.RECALL_API_KEY ? 'recall' : isProd ? undefined : 'fake');
-  if (!recallProvider) problems.push('RECALL_API_KEY: required in production (or set RECALL_PROVIDER=fake explicitly)');
+  if (!recallProvider)
+    problems.push('RECALL_API_KEY: required in production (or set RECALL_PROVIDER=fake explicitly)');
   const webhookSecrets = (e.RECALL_WEBHOOK_SECRET ?? '')
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean);
   if (recallProvider === 'recall') {
     if (!e.RECALL_API_KEY) problems.push('RECALL_API_KEY: required when RECALL_PROVIDER=recall');
-    if (webhookSecrets.length === 0) problems.push('RECALL_WEBHOOK_SECRET: required when RECALL_PROVIDER=recall');
+    if (webhookSecrets.length === 0)
+      problems.push('RECALL_WEBHOOK_SECRET: required when RECALL_PROVIDER=recall');
   }
   for (const s of webhookSecrets) {
-    if (!s.startsWith('whsec_')) problems.push('RECALL_WEBHOOK_SECRET: every secret must start with "whsec_"');
+    if (!s.startsWith('whsec_'))
+      problems.push('RECALL_WEBHOOK_SECRET: every secret must start with "whsec_"');
   }
 
   // ----- storage -----
@@ -223,7 +247,8 @@ export function parseEnv(source: Record<string, string | undefined>): ServerEnv 
       maxUploadBytes,
     };
   } else if (storageProvider === 'local-fs') {
-    if (isProd) problems.push('STORAGE_PROVIDER=local-fs is for development only; configure S3 in production');
+    if (isProd)
+      problems.push('STORAGE_PROVIDER=local-fs is for development only; configure S3 in production');
     storage = { provider: 'local-fs', dir: e.LOCAL_FILES_DIR, maxUploadBytes };
   } else {
     storage = { provider: 'none', maxUploadBytes };
@@ -231,12 +256,16 @@ export function parseEnv(source: Record<string, string | undefined>): ServerEnv 
 
   // ----- email -----
   const emailProvider = e.EMAIL_PROVIDER ?? (e.RESEND_API_KEY ? 'resend' : isProd ? undefined : 'console');
-  if (!emailProvider) problems.push('RESEND_API_KEY: required in production (or set EMAIL_PROVIDER=console explicitly)');
-  if (emailProvider === 'resend' && !e.RESEND_API_KEY) problems.push('RESEND_API_KEY: required when EMAIL_PROVIDER=resend');
+  if (!emailProvider)
+    problems.push('RESEND_API_KEY: required in production (or set EMAIL_PROVIDER=console explicitly)');
+  if (emailProvider === 'resend' && !e.RESEND_API_KEY)
+    problems.push('RESEND_API_KEY: required when EMAIL_PROVIDER=resend');
 
   // ----- jobs -----
-  if (isProd && !e.CRON_SECRET) problems.push('CRON_SECRET: required in production (protects /api/cron/jobs)');
-  if (e.CRON_SECRET && e.CRON_SECRET.length < 16) problems.push('CRON_SECRET: must be at least 16 characters');
+  if (isProd && !e.CRON_SECRET)
+    problems.push('CRON_SECRET: required in production (protects /api/cron/jobs)');
+  if (e.CRON_SECRET && e.CRON_SECRET.length < 16)
+    problems.push('CRON_SECRET: must be at least 16 characters');
 
   if (problems.length) throw new EnvError(problems);
 

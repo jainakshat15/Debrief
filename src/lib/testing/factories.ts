@@ -28,7 +28,9 @@ import { resetTestRequest, setTestCookie, setTestSession } from './request';
 let counter = 0;
 const unique = () => `${Date.now().toString(36)}${(counter++).toString(36)}`;
 
-export async function makeUser(overrides: { name?: string; email?: string; platformRole?: 'admin' | null } = {}) {
+export async function makeUser(
+  overrides: { name?: string; email?: string; platformRole?: 'admin' | null } = {},
+) {
   const id = unique();
   return createUserRecord({
     name: overrides.name ?? `User ${id}`,
@@ -73,16 +75,32 @@ export async function makeInstitute(ownerId: string, name = `Institute ${unique(
 }
 
 /** A student with an account enrolled in a new batch taught by `teacherId` in `orgId`. */
-export async function makeStudent(input: { orgId: string; teacherId: string; batchId?: string; name?: string }) {
+export async function makeStudent(input: {
+  orgId: string;
+  teacherId: string;
+  batchId?: string;
+  name?: string;
+}) {
   const user = await makeUser({ name: input.name ?? 'Student' });
-  const batchId = input.batchId ?? (await createBatch({ orgId: input.orgId, name: `Batch ${unique()}`, teacherId: input.teacherId })).batchId;
-  const { studentId } = await upsertRosterStudent({ orgId: input.orgId, name: user.name, email: user.email, userId: user.id });
+  const batchId =
+    input.batchId ??
+    (await createBatch({ orgId: input.orgId, name: `Batch ${unique()}`, teacherId: input.teacherId }))
+      .batchId;
+  const { studentId } = await upsertRosterStudent({
+    orgId: input.orgId,
+    name: user.name,
+    email: user.email,
+    userId: user.id,
+  });
   await enrollStudent({ batchId, studentId });
   return { user, userId: user.id, studentId, batchId };
 }
 
 /** Signs in as `user` for subsequent context/action calls; optionally sets the active workspace cookie. */
-export function actAs(user: { id: string; name: string; email: string } | null, options: { workspace?: string } = {}) {
+export function actAs(
+  user: { id: string; name: string; email: string } | null,
+  options: { workspace?: string } = {},
+) {
   resetTestRequest();
   if (!user) return;
   setTestSession({

@@ -32,7 +32,11 @@ export interface AiCaller {
 }
 
 /** Builds a caller for background work (jobs) from the owning teacher. */
-export async function aiCallerForTeacher(teacherId: string, orgId: string | null, orgMaxTier: string | null = null) {
+export async function aiCallerForTeacher(
+  teacherId: string,
+  orgId: string | null,
+  orgMaxTier: string | null = null,
+) {
   return {
     userId: teacherId,
     orgId,
@@ -183,10 +187,24 @@ async function chatMetered(opts: AiCallOptions, req: ProviderRequest): Promise<P
   const started = performance.now();
   try {
     const res = await provider().chat(req);
-    await meter({ opts, model: res.model, usage: res.usage, latencyMs: performance.now() - started, error: null, generationId: res.generationId });
+    await meter({
+      opts,
+      model: res.model,
+      usage: res.usage,
+      latencyMs: performance.now() - started,
+      error: null,
+      generationId: res.generationId,
+    });
     return res;
   } catch (error) {
-    await meter({ opts, model: req.model, usage: null, latencyMs: performance.now() - started, error, generationId: null });
+    await meter({
+      opts,
+      model: req.model,
+      usage: null,
+      latencyMs: performance.now() - started,
+      error,
+      generationId: null,
+    });
     if (isAppError(error)) throw error;
     throw external('openrouter', error);
   }
@@ -207,7 +225,13 @@ export async function generateText(
     ...(opts.tools?.length ? { tools: opts.tools.map(toolSpec), toolChoice: opts.toolChoice ?? 'auto' } : {}),
   };
   const res = await chatMetered(opts, req);
-  return { text: res.text, toolCalls: res.toolCalls, finishReason: res.finishReason, usage: res.usage, model: res.model };
+  return {
+    text: res.text,
+    toolCalls: res.toolCalls,
+    finishReason: res.finishReason,
+    usage: res.usage,
+    model: res.model,
+  };
 }
 
 /** Extracts the JSON value from a model reply (tolerates code fences and leading prose). */
@@ -243,13 +267,20 @@ export async function generateObject<S extends z.ZodType>(
   const jsonSchema = z.toJSONSchema(opts.schema, { target: 'draft-7', io: 'output', unrepresentable: 'any' });
   const req: ProviderRequest = {
     ...baseRequest(opts),
-    responseFormat: { name: (opts.schemaName ?? opts.task).replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 64), schema: jsonSchema, strict: opts.strict ?? false },
+    responseFormat: {
+      name: (opts.schemaName ?? opts.task).replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 64),
+      schema: jsonSchema,
+      strict: opts.strict ?? false,
+    },
   };
   const first = await chatMetered(opts, req);
   const firstTry = validate(opts.schema, first.text);
   if (firstTry.ok) return { object: firstTry.value, usage: first.usage, model: first.model, repaired: false };
 
-  logger.warn({ task: opts.task, problem: firstTry.problem.slice(0, 300) }, 'ai: invalid structured output, repairing');
+  logger.warn(
+    { task: opts.task, problem: firstTry.problem.slice(0, 300) },
+    'ai: invalid structured output, repairing',
+  );
   const repairReq: ProviderRequest = {
     ...req,
     messages: [
@@ -264,7 +295,12 @@ export async function generateObject<S extends z.ZodType>(
   const second = await chatMetered(opts, repairReq);
   const secondTry = validate(opts.schema, second.text);
   if (secondTry.ok) {
-    return { object: secondTry.value, usage: addUsage(first.usage, second.usage), model: second.model, repaired: true };
+    return {
+      object: secondTry.value,
+      usage: addUsage(first.usage, second.usage),
+      model: second.model,
+      repaired: true,
+    };
   }
   throw external('openrouter', new Error(secondTry.problem), {
     message: 'The AI returned an answer we could not use. Please try again.',
@@ -331,7 +367,11 @@ export function streamText(
             text += chunk.delta;
             controller.enqueue({ type: 'text', delta: chunk.delta });
           } else if (chunk.type === 'tool_call') {
-            const c = calls.get(chunk.index) ?? { id: chunk.id ?? `call_${chunk.index}`, name: '', arguments: '' };
+            const c = calls.get(chunk.index) ?? {
+              id: chunk.id ?? `call_${chunk.index}`,
+              name: '',
+              arguments: '',
+            };
             if (chunk.id) c.id = chunk.id;
             if (chunk.name) c.name = chunk.name;
             c.arguments += chunk.argumentsDelta;
@@ -339,14 +379,39 @@ export function streamText(
           } else {
             const toolCalls = [...calls.entries()].sort(([a], [b]) => a - b).map(([, c]) => c);
             for (const call of toolCalls) controller.enqueue({ type: 'tool_call', call });
-            await meter({ opts, model: chunk.model, usage: chunk.usage, latencyMs: performance.now() - started, error: null, generationId: chunk.generationId });
-            controller.enqueue({ type: 'done', finishReason: chunk.finishReason, usage: chunk.usage, model: chunk.model });
-            resolveFinal({ text, toolCalls, finishReason: chunk.finishReason, usage: chunk.usage, model: chunk.model });
+            await meter({
+              opts,
+              model: chunk.model,
+              usage: chunk.usage,
+              latencyMs: performance.now() - started,
+              error: null,
+              generationId: chunk.generationId,
+            });
+            controller.enqueue({
+              type: 'done',
+              finishReason: chunk.finishReason,
+              usage: chunk.usage,
+              model: chunk.model,
+            });
+            resolveFinal({
+              text,
+              toolCalls,
+              finishReason: chunk.finishReason,
+              usage: chunk.usage,
+              model: chunk.model,
+            });
           }
         }
         controller.close();
       } catch (error) {
-        await meter({ opts, model: req.model, usage: null, latencyMs: performance.now() - started, error, generationId: null });
+        await meter({
+          opts,
+          model: req.model,
+          usage: null,
+          latencyMs: performance.now() - started,
+          error,
+          generationId: null,
+        });
         const appError = isAppError(error) ? error : external('openrouter', error);
         logger.error({ task: opts.task, err: errorForLog(error) }, 'ai: stream failed');
         controller.enqueue({ type: 'error', code: appError.code, message: appError.message });

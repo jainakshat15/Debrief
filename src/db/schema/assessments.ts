@@ -40,7 +40,10 @@ export const assignments = pgTable(
     classId: text().references(() => classes.id, { onDelete: 'set null' }),
     subjectId: text().references(() => subjects.id, { onDelete: 'set null' }),
     chapterId: text().references(() => chapters.id, { onDelete: 'set null' }),
-    topicIds: text().array().notNull().default(sql`'{}'::text[]`),
+    topicIds: text()
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
     difficulty: difficultyEnum(),
     marks: integer().notNull().default(10),
     dueAt: tstz(),
@@ -48,9 +51,15 @@ export const assignments = pgTable(
     allowFiles: boolean().notNull().default(true),
     status: assignmentStatusEnum().notNull().default('draft'),
     /** Teacher's attachments (files ids). */
-    attachmentFileIds: text().array().notNull().default(sql`'{}'::text[]`),
+    attachmentFileIds: text()
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
     /** Attached study material (content item ids). */
-    contentItemIds: text().array().notNull().default(sql`'{}'::text[]`),
+    contentItemIds: text()
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
     publishedAt: tstz(),
     ...timestamps(),
   },
@@ -108,7 +117,10 @@ export const submissions = pgTable(
       .references(() => students.id, { onDelete: 'cascade' }),
     status: submissionStatusEnum().notNull().default('opened'),
     text: text(),
-    fileIds: text().array().notNull().default(sql`'{}'::text[]`),
+    fileIds: text()
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
     openedAt: tstz(),
     submittedAt: tstz(),
     late: boolean().notNull().default(false),
@@ -227,7 +239,10 @@ export const grades = pgTable(
     sourceId: text().notNull(),
     title: text().notNull(),
     classId: text().references(() => classes.id, { onDelete: 'set null' }),
-    topicIds: text().array().notNull().default(sql`'{}'::text[]`),
+    topicIds: text()
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
     score: real().notNull(),
     maxScore: real().notNull(),
     gradedAt: tstz().notNull(),

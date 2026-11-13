@@ -7,7 +7,13 @@ import { createTestDb, type TestDb } from '@/lib/db/test-db';
 import { AppError } from '@/lib/errors';
 import { actAs, makeInstitute, makeStudent, makeTeacher, platformOn, setBeta } from '@/lib/testing';
 import { addMember, setTeacherFeatures } from '@/lib/tenancy';
-import { isEnabled, isFeatureEnabledFor, requireFeature, studentFeaturesFor, validateTeacherSelection } from './engine';
+import {
+  isEnabled,
+  isFeatureEnabledFor,
+  requireFeature,
+  studentFeaturesFor,
+  validateTeacherSelection,
+} from './engine';
 
 let t: TestDb;
 beforeAll(async () => {
@@ -40,7 +46,9 @@ describe('feature engine on the database', () => {
     const inst = await makeInstitute(teacher.userId);
     await addMember(inst.orgId, teacher.userId, 'teacher');
     await platformOn();
-    await getDb().insert(orgFeaturePolicies).values({ orgId: inst.orgId, featureKey: 'quizzes', allowed: false });
+    await getDb()
+      .insert(orgFeaturePolicies)
+      .values({ orgId: inst.orgId, featureKey: 'quizzes', allowed: false });
 
     actAs(teacher.user, { workspace: inst.orgId });
     const inInstitute = await getTeacherContext();
@@ -68,7 +76,9 @@ describe('feature engine on the database', () => {
   });
 
   it('students inherit the student side of their teacher’s effective features', async () => {
-    const teacher = await makeTeacher({ features: ['scheduling', 'planner', 'syllabus', 'quizzes', 'content_library', 'student_portal'] });
+    const teacher = await makeTeacher({
+      features: ['scheduling', 'planner', 'syllabus', 'quizzes', 'content_library', 'student_portal'],
+    });
     await platformOn();
     const s = await makeStudent({ orgId: teacher.orgId, teacherId: teacher.userId });
     const side = await studentFeaturesFor({ teacherId: teacher.userId, orgId: teacher.orgId });
@@ -81,7 +91,9 @@ describe('feature engine on the database', () => {
     expect(ctx.studentIds).toEqual([s.studentId]);
     expect(ctx.teachers).toEqual([{ teacherId: teacher.userId, orgId: teacher.orgId }]);
     expect(ctx.features.has('quizzes')).toBe(true);
-    await expect(requireStudentFeature(ctx, 'quizzes', { teacherId: teacher.userId, orgId: teacher.orgId })).resolves.toBeUndefined();
+    await expect(
+      requireStudentFeature(ctx, 'quizzes', { teacherId: teacher.userId, orgId: teacher.orgId }),
+    ).resolves.toBeUndefined();
 
     // Teacher drops quizzes → students lose it immediately.
     await setTeacherFeatures(teacher.userId, ['scheduling', 'content_library', 'student_portal']);
@@ -100,15 +112,26 @@ describe('feature engine on the database', () => {
     const teacher = await makeTeacher();
     await platformOn(FEATURE_KEYS_WITHOUT_SYLLABUS);
     const v = await validateTeacherSelection({ userId: teacher.userId, orgId: teacher.orgId }, ['planner']);
-    expect(v).toMatchObject({ ok: false, rejected: ['syllabus', 'planner'], added: ['scheduling', 'syllabus'] });
+    expect(v).toMatchObject({
+      ok: false,
+      rejected: ['syllabus', 'planner'],
+      added: ['scheduling', 'syllabus'],
+    });
   });
 
   it('turning the platform switch off applies on the next request', async () => {
     const teacher = await makeTeacher({ features: ['messaging'] });
     await platformOn(['messaging']);
-    expect(await isFeatureEnabledFor({ teacherId: teacher.userId, orgId: teacher.orgId }, 'messaging')).toBe(true);
-    await getDb().update(platformFeatures).set({ status: 'off' }).where(eq(platformFeatures.key, 'messaging'));
-    expect(await isFeatureEnabledFor({ teacherId: teacher.userId, orgId: teacher.orgId }, 'messaging')).toBe(false);
+    expect(await isFeatureEnabledFor({ teacherId: teacher.userId, orgId: teacher.orgId }, 'messaging')).toBe(
+      true,
+    );
+    await getDb()
+      .update(platformFeatures)
+      .set({ status: 'off' })
+      .where(eq(platformFeatures.key, 'messaging'));
+    expect(await isFeatureEnabledFor({ teacherId: teacher.userId, orgId: teacher.orgId }, 'messaging')).toBe(
+      false,
+    );
   });
 
   it('rejects non-teachers and anonymous callers', async () => {

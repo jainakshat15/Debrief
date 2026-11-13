@@ -87,7 +87,9 @@ export function sampleFromSchema(schema: JsonSchema, depth = 0, key = 'value'): 
     }
     case 'array': {
       const n = Math.max(s.minItems ?? 0, 2);
-      return Array.from({ length: n }, (_, i) => sampleFromSchema(s.items ?? {}, depth + 1, `${key} ${i + 1}`));
+      return Array.from({ length: n }, (_, i) =>
+        sampleFromSchema(s.items ?? {}, depth + 1, `${key} ${i + 1}`),
+      );
     }
     case 'string':
       if (s.format === 'date-time') return '2026-01-01T00:00:00.000Z';
@@ -166,7 +168,13 @@ export function createFakeProvider(): AiProvider {
       for (const [index, c] of res.toolCalls.entries()) {
         yield { type: 'tool_call', index, id: c.id, name: c.name, argumentsDelta: c.arguments };
       }
-      yield { type: 'done', finishReason: res.finishReason, usage: res.usage, model: res.model, generationId: res.generationId };
+      yield {
+        type: 'done',
+        finishReason: res.finishReason,
+        usage: res.usage,
+        model: res.model,
+        generationId: res.generationId,
+      };
     },
   };
 }

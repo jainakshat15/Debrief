@@ -73,6 +73,9 @@ export function hasRole(subject: RbacSubject, orgId: string, ...roles: Membershi
 }
 
 /** Resource ownership helper: teachers may change their own rows; workspace admins may change any. */
-export function canManageOwned(subject: RbacSubject & { userId: string }, row: { orgId: string; ownerId: string }) {
+export function canManageOwned(
+  subject: RbacSubject & { userId: string },
+  row: { orgId: string; ownerId: string },
+) {
   return row.ownerId === subject.userId || can(subject, 'batches.manage_any', row);
 }

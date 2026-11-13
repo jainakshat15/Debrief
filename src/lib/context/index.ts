@@ -188,7 +188,10 @@ export function teachingWorkspaces(viewer: Viewer): WorkspaceMembership[] {
 }
 
 /** Picks the active teaching workspace: the cookie if valid, else personal, else the first. Pure. */
-export function pickTeachingWorkspace(viewer: Viewer, cookieOrgId: string | null): WorkspaceMembership | null {
+export function pickTeachingWorkspace(
+  viewer: Viewer,
+  cookieOrgId: string | null,
+): WorkspaceMembership | null {
   const teaching = teachingWorkspaces(viewer);
   return (
     teaching.find((m) => m.orgId === cookieOrgId) ??
@@ -297,7 +300,11 @@ const loadStudentContext = cache(async (): Promise<StudentContext> => {
     .from(enrollments)
     .innerJoin(batches, eq(batches.id, enrollments.batchId))
     .where(
-      and(inArray(enrollments.studentId, studentIds), eq(enrollments.status, 'active'), isNull(batches.archivedAt)),
+      and(
+        inArray(enrollments.studentId, studentIds),
+        eq(enrollments.status, 'active'),
+        isNull(batches.archivedAt),
+      ),
     );
   const batchIds = [...new Set(enrollmentRows.map((e) => e.batchId))];
   const teacherRows = batchIds.length
@@ -380,7 +387,11 @@ async function instituteContextFor(viewer: Viewer, org: OrgSummary | null): Prom
 
 const loadInstituteBySlug = cache(async (slug: string): Promise<InstituteContext> => {
   const viewer = await getViewer();
-  const [row] = await getDb().select({ id: organizations.id }).from(organizations).where(eq(organizations.slug, slug)).limit(1);
+  const [row] = await getDb()
+    .select({ id: organizations.id })
+    .from(organizations)
+    .where(eq(organizations.slug, slug))
+    .limit(1);
   return instituteContextFor(viewer, row ? await loadOrgSummary(row.id) : null);
 });
 

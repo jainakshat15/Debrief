@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { formatDate, formatSeconds, fromZonedDateTime, startOfDayInZone, timeZoneOffsetMinutes, toDateKey } from './dates';
+import {
+  formatDate,
+  formatSeconds,
+  fromZonedDateTime,
+  startOfDayInZone,
+  timeZoneOffsetMinutes,
+  toDateKey,
+} from './dates';
 import { idFor, isId, newId, randomToken } from './ids';
 import { applyBps, formatINR, paiseToRupees, rupeesToPaise } from './money';
 import { zEmail, zId, zPagination, zSlug, toLimitOffset, zDateRange } from './validation';
@@ -35,13 +42,19 @@ describe('dates', () => {
     expect(d.toISOString()).toBe('2026-11-14T12:30:00.000Z');
     expect(timeZoneOffsetMinutes(d, 'Asia/Kolkata')).toBe(330);
     expect(toDateKey(new Date('2026-11-14T20:00:00Z'), 'Asia/Kolkata')).toBe('2026-11-15');
-    expect(startOfDayInZone(new Date('2026-11-14T20:00:00Z'), 'Asia/Kolkata').toISOString()).toBe('2026-11-14T18:30:00.000Z');
+    expect(startOfDayInZone(new Date('2026-11-14T20:00:00Z'), 'Asia/Kolkata').toISOString()).toBe(
+      '2026-11-14T18:30:00.000Z',
+    );
     expect(formatDate('2026-11-14T12:30:00Z')).toMatch(/14 Nov 2026/);
   });
 
   it('handles DST zones', () => {
-    expect(fromZonedDateTime('2026-07-01', '09:00', 'Europe/London').toISOString()).toBe('2026-07-01T08:00:00.000Z');
-    expect(fromZonedDateTime('2026-12-01', '09:00', 'Europe/London').toISOString()).toBe('2026-12-01T09:00:00.000Z');
+    expect(fromZonedDateTime('2026-07-01', '09:00', 'Europe/London').toISOString()).toBe(
+      '2026-07-01T08:00:00.000Z',
+    );
+    expect(fromZonedDateTime('2026-12-01', '09:00', 'Europe/London').toISOString()).toBe(
+      '2026-12-01T09:00:00.000Z',
+    );
   });
 
   it('formats seconds as a timestamp', () => {

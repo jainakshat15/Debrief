@@ -43,12 +43,15 @@ export async function dailyActiveUsers(
   db: Db = getDb(),
 ): Promise<{ day: string; count: number }[]> {
   const day = dayBucket(range);
-  return db
-    .select({ day, count: sql<number>`count(distinct ${usageEvents.userId})::int` })
-    .from(usageEvents)
-    .where(and(eventFilters(range, filter), eq(usageEvents.role, role), isNotNull(usageEvents.userId)))
-    .groupBy(day)
-    .orderBy(day);
+  return (
+    db
+      .select({ day, count: sql<number>`count(distinct ${usageEvents.userId})::int` })
+      .from(usageEvents)
+      .where(and(eventFilters(range, filter), eq(usageEvents.role, role), isNotNull(usageEvents.userId)))
+      // Group/order by position: the bucket expression carries a bound parameter (time zone).
+      .groupBy(sql`1`)
+      .orderBy(sql`1`)
+  );
 }
 
 /** Event counts (and quantity sums) by feature. */
@@ -198,8 +201,8 @@ export async function aiUsageSummary(
     })
     .from(aiUsage)
     .where(and(...conds.filter((c): c is SQL => c !== undefined)))
-    .groupBy(keyExpr)
-    .orderBy(keyExpr);
+    .groupBy(sql`1`)
+    .orderBy(sql`1`);
   return rows.flatMap((r) =>
     r.key === null ? [] : [{ ...r, key: r.key, costMicroUsd: Number(r.costMicroUsd) }],
   );

@@ -39,12 +39,18 @@ export interface FormatOptions {
 }
 
 /** "14 Nov 2026" */
-export function formatDate(input: DateInput, { timeZone = DEFAULT_TIME_ZONE, locale = DEFAULT_LOCALE }: FormatOptions = {}) {
+export function formatDate(
+  input: DateInput,
+  { timeZone = DEFAULT_TIME_ZONE, locale = DEFAULT_LOCALE }: FormatOptions = {},
+) {
   return fmt(locale, { timeZone, day: 'numeric', month: 'short', year: 'numeric' }).format(toDate(input));
 }
 
 /** "6:00 pm" */
-export function formatTime(input: DateInput, { timeZone = DEFAULT_TIME_ZONE, locale = DEFAULT_LOCALE }: FormatOptions = {}) {
+export function formatTime(
+  input: DateInput,
+  { timeZone = DEFAULT_TIME_ZONE, locale = DEFAULT_LOCALE }: FormatOptions = {},
+) {
   return fmt(locale, { timeZone, hour: 'numeric', minute: '2-digit' }).format(toDate(input));
 }
 
@@ -131,7 +137,11 @@ export function addDays(input: DateInput, days: number): Date {
 }
 
 /** "in 3 hours", "2 days ago" */
-export function formatRelative(input: DateInput, now: DateInput = Date.now(), locale = DEFAULT_LOCALE): string {
+export function formatRelative(
+  input: DateInput,
+  now: DateInput = Date.now(),
+  locale = DEFAULT_LOCALE,
+): string {
   const diffSec = Math.round((toDate(input).getTime() - toDate(now).getTime()) / 1000);
   const rtf = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
   const abs = Math.abs(diffSec);

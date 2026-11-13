@@ -107,8 +107,7 @@ export const external = (
   cause?: unknown,
   options: Omit<AppErrorOptions, 'provider' | 'cause'> = {},
 ) => new AppError('EXTERNAL_SERVICE', { ...options, provider, cause });
-export const internal = (message?: string, cause?: unknown) =>
-  new AppError('INTERNAL', { message, cause });
+export const internal = (message?: string, cause?: unknown) => new AppError('INTERNAL', { message, cause });
 
 /** Converts a zod error into a VALIDATION AppError with dot-path field errors. */
 export function fromZodError(error: ZodError, message?: string): AppError {

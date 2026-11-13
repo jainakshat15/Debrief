@@ -85,5 +85,8 @@ export const assistantActions = pgTable(
     completedAt: tstz(),
     ...timestamps(),
   },
-  (t) => [index('assistant_actions_thread_idx').on(t.threadId), index('assistant_actions_user_status_idx').on(t.userId, t.status)],
+  (t) => [
+    index('assistant_actions_thread_idx').on(t.threadId),
+    index('assistant_actions_user_status_idx').on(t.userId, t.status),
+  ],
 );

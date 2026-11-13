@@ -80,11 +80,21 @@ export interface PaymentProvider {
     /** Idempotency key for the provider. */
     key: string;
   }): Promise<{ subscriptionId: string; checkoutUrl: string | null }>;
-  updateSubscription(input: { subscriptionId: string; breakdown: PriceBreakdown; key: string }): Promise<void>;
+  updateSubscription(input: {
+    subscriptionId: string;
+    breakdown: PriceBreakdown;
+    key: string;
+  }): Promise<void>;
   cancelSubscription(input: { subscriptionId: string; atPeriodEnd: boolean }): Promise<void>;
   /** Verify and parse a provider webhook. */
-  parseWebhook(input: { headers: Headers; rawBody: string }): Promise<
-    | { type: 'subscription.active' | 'subscription.past_due' | 'subscription.cancelled'; subscriptionId: string }
+  parseWebhook(input: {
+    headers: Headers;
+    rawBody: string;
+  }): Promise<
+    | {
+        type: 'subscription.active' | 'subscription.past_due' | 'subscription.cancelled';
+        subscriptionId: string;
+      }
     | { type: 'ignored' }
   >;
 }

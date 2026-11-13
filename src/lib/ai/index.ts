@@ -33,6 +33,13 @@ export {
   type AiTaskKind,
   type AiTier,
 } from './tiers';
-export { clearAiFixtures, getFakeAiRequests, registerAiFixture, sampleFromSchema, type FakeFixture, type FakeResponse } from './fake';
+export {
+  clearAiFixtures,
+  getFakeAiRequests,
+  registerAiFixture,
+  sampleFromSchema,
+  type FakeFixture,
+  type FakeResponse,
+} from './fake';
 export { defineAssistantTool, type AssistantTool } from './tools';
 export type { AiMessage, AiToolCall, ProviderUsage } from './types';

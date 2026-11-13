@@ -139,7 +139,11 @@ export function toOpenRouterBody(req: ProviderRequest, stream: boolean): Record<
   if (req.responseFormat) {
     body.response_format = {
       type: 'json_schema',
-      json_schema: { name: req.responseFormat.name, strict: req.responseFormat.strict, schema: req.responseFormat.schema },
+      json_schema: {
+        name: req.responseFormat.name,
+        strict: req.responseFormat.strict,
+        schema: req.responseFormat.schema,
+      },
     };
   }
   if (req.tools?.length) {
@@ -227,7 +231,8 @@ export function createOpenRouterProvider(opts: OpenRouterOptions): AiProvider {
         throw toAppError(res.status, message);
       } catch (error) {
         if (error instanceof AppError) throw error;
-        if (signal?.aborted) throw external('openrouter', error, { message: 'The AI request was cancelled.', retryable: false });
+        if (signal?.aborted)
+          throw external('openrouter', error, { message: 'The AI request was cancelled.', retryable: false });
         lastError = error;
         if (attempt < opts.maxRetries) {
           logger.warn({ attempt, timeout: timeout.aborted }, 'openrouter: network error, retrying');
@@ -236,7 +241,9 @@ export function createOpenRouterProvider(opts: OpenRouterOptions): AiProvider {
         }
       }
     }
-    throw external('openrouter', lastError, { message: 'The AI service is not responding. Please try again shortly.' });
+    throw external('openrouter', lastError, {
+      message: 'The AI service is not responding. Please try again shortly.',
+    });
   }
 
   return {
@@ -245,7 +252,10 @@ export function createOpenRouterProvider(opts: OpenRouterOptions): AiProvider {
     async chat(req) {
       const res = await post(toOpenRouterBody(req, false), req.signal);
       const json = completionSchema.safeParse(await res.json().catch(() => null));
-      if (!json.success) throw external('openrouter', json.error, { message: 'The AI service returned an unexpected response.' });
+      if (!json.success)
+        throw external('openrouter', json.error, {
+          message: 'The AI service returned an unexpected response.',
+        });
       const data = json.data;
       if (data.error) throw toAppError(Number(data.error.code) || 502, data.error.message);
       const choice = data.choices[0];
@@ -268,7 +278,8 @@ export function createOpenRouterProvider(opts: OpenRouterOptions): AiProvider {
 
     async *stream(req): AsyncIterable<ProviderStreamChunk> {
       const res = await post(toOpenRouterBody(req, true), req.signal);
-      if (!res.body) throw external('openrouter', undefined, { message: 'The AI service returned no stream.' });
+      if (!res.body)
+        throw external('openrouter', undefined, { message: 'The AI service returned no stream.' });
       let finishReason: FinishReason = 'unknown';
       let usage: ProviderUsage = mapUsage(null);
       let model = req.model;
@@ -324,7 +335,7 @@ function toAppError(status: number, message: string | undefined): AppError {
   return external('openrouter', new Error(`OpenRouter ${status}: ${message ?? 'error'}`));
 }
 
-function safeJson(text: string): { error?: unknown } & Record<string, unknown> | null {
+function safeJson(text: string): ({ error?: unknown } & Record<string, unknown>) | null {
   try {
     const v: unknown = JSON.parse(text);
     return v && typeof v === 'object' ? (v as Record<string, unknown>) : null;

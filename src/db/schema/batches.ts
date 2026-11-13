@@ -91,7 +91,10 @@ export const batchTeachers = pgTable(
     role: batchTeacherRoleEnum().notNull().default('lead'),
     createdAt: createdAt(),
   },
-  (t) => [primaryKey({ columns: [t.batchId, t.userId] }), index('batch_teachers_user_idx').on(t.userId, t.orgId)],
+  (t) => [
+    primaryKey({ columns: [t.batchId, t.userId] }),
+    index('batch_teachers_user_idx').on(t.userId, t.orgId),
+  ],
 );
 
 export const ENROLLMENT_STATUSES = ['active', 'removed'] as const;
@@ -114,5 +117,8 @@ export const enrollments = pgTable(
     joinedAt: createdAt(),
     removedAt: tstz(),
   },
-  (t) => [primaryKey({ columns: [t.batchId, t.studentId] }), index('enrollments_student_idx').on(t.studentId)],
+  (t) => [
+    primaryKey({ columns: [t.batchId, t.studentId] }),
+    index('enrollments_student_idx').on(t.studentId),
+  ],
 );

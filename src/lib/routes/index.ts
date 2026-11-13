@@ -6,6 +6,7 @@ import { resolveAuth, type AuthContextFor, type AuthKind } from '@/lib/actions/r
 import { getEnv } from '@/lib/env';
 import {
   AppError,
+  featureDisabled,
   fromZodError,
   isAppError,
   isNextControlFlowError,
@@ -13,6 +14,7 @@ import {
   unauthenticated,
   validation,
 } from '@/lib/errors';
+import { isPlatformEnabled } from '@/lib/features/engine';
 import type { FeatureKey } from '@/lib/features/keys';
 import { childLogger, errorForLog, newRequestId, type Logger } from '@/lib/logger';
 
@@ -124,8 +126,8 @@ export function defineRoute<
     } catch (error) {
       if (isNextControlFlowError(error)) throw error;
       if (isAppError(error)) {
-        const level = error.status >= 500 ? 'error' : 'info';
-        log[level]({ code: error.code, err: errorForLog(error) }, 'route failed');
+        if (error.status >= 500) log.error({ code: error.code, err: errorForLog(error) }, 'route failed');
+        else log.info({ code: error.code, reason: error.message }, 'route rejected');
       } else {
         log.error({ err: errorForLog(error) }, 'route crashed');
       }
@@ -140,12 +142,14 @@ export function defineRoute<
 }
 
 async function resolveRouteAuth(auth: RouteAuth, feature: FeatureKey | undefined, request: Request) {
-  if (auth === 'none') return { kind: 'none' as const };
-  if (auth === 'cron') {
-    verifyCronSecret(request);
-    return { kind: 'cron' as const };
+  if (auth === 'none' || auth === 'cron') {
+    if (auth === 'cron') verifyCronSecret(request);
+    // No caller identity: only the platform switch can be checked (handlers re-check per tenant).
+    if (feature && !(await isPlatformEnabled(feature))) throw featureDisabled(feature);
+    return { kind: auth };
   }
-  const orgId = auth === 'institute-admin' ? (new URL(request.url).searchParams.get('orgId') ?? undefined) : undefined;
+  const orgId =
+    auth === 'institute-admin' ? (new URL(request.url).searchParams.get('orgId') ?? undefined) : undefined;
   return resolveAuth(auth, feature, orgId);
 }
 
@@ -172,7 +176,8 @@ function parseWith<S extends z.ZodType>(schema: S, value: unknown, where: string
 
 async function readText(request: Request, max: number): Promise<string> {
   const len = Number(request.headers.get('content-length') ?? '0');
-  if (len > max) throw new AppError('VALIDATION', { message: 'Request body is too large.', retryable: false });
+  if (len > max)
+    throw new AppError('VALIDATION', { message: 'Request body is too large.', retryable: false });
   const text = await request.text();
   if (Buffer.byteLength(text) > max) {
     throw new AppError('VALIDATION', { message: 'Request body is too large.', retryable: false });

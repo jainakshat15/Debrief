@@ -95,10 +95,15 @@ export function mergeTiers(
  * The tier a teacher actually gets: their chosen tier (or the default), capped by the workspace's max tier.
  * Falls back to the highest tier not above the cap. Pure.
  */
-export function effectiveTier(tiers: readonly AiTier[], chosen: string | null, orgMax: string | null): AiTier {
+export function effectiveTier(
+  tiers: readonly AiTier[],
+  chosen: string | null,
+  orgMax: string | null,
+): AiTier {
   if (tiers.length === 0) throw new Error('No AI tiers configured');
   const sorted = [...tiers].sort((a, b) => a.rank - b.rank);
-  const pick = sorted.find((t) => t.key === chosen) ?? sorted.find((t) => t.key === DEFAULT_TIER_KEY) ?? sorted[0]!;
+  const pick =
+    sorted.find((t) => t.key === chosen) ?? sorted.find((t) => t.key === DEFAULT_TIER_KEY) ?? sorted[0]!;
   const cap = orgMax ? sorted.find((t) => t.key === orgMax) : undefined;
   if (!cap || pick.rank <= cap.rank) return pick;
   return [...sorted].reverse().find((t) => t.rank <= cap.rank) ?? sorted[0]!;

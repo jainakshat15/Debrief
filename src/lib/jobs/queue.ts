@@ -40,7 +40,11 @@ export async function enqueue<S extends z.ZodType>(
   payload: z.input<S>,
   options?: EnqueueOptions,
 ): Promise<EnqueueResult>;
-export async function enqueue(name: string, payload: unknown, options?: EnqueueOptions): Promise<EnqueueResult>;
+export async function enqueue(
+  name: string,
+  payload: unknown,
+  options?: EnqueueOptions,
+): Promise<EnqueueResult>;
 export async function enqueue(
   jobOrName: JobDefinition | string,
   payload: unknown,

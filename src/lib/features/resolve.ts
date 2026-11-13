@@ -164,7 +164,10 @@ export function dependantsToDeselect(key: FeatureKey, selection: Iterable<Featur
 }
 
 /** Student-side features of a teacher's effective set; `portal` false = email-only delivery. */
-export function studentSide(effective: ReadonlySet<FeatureKey>): { features: Set<FeatureKey>; portal: boolean } {
+export function studentSide(effective: ReadonlySet<FeatureKey>): {
+  features: Set<FeatureKey>;
+  portal: boolean;
+} {
   const features = new Set<FeatureKey>();
   for (const k of effective) if (FEATURE_CATALOG[k].studentFacing) features.add(k);
   return { features, portal: effective.has('student_portal') };

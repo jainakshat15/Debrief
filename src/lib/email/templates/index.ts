@@ -29,7 +29,10 @@ export const EMAIL_TEMPLATE_SCHEMAS = {
 
 export type EmailTemplateName = keyof typeof EMAIL_TEMPLATE_SCHEMAS;
 export type EmailTemplates = { [K in EmailTemplateName]: z.infer<(typeof EMAIL_TEMPLATE_SCHEMAS)[K]> };
-export const EMAIL_TEMPLATE_NAMES = Object.keys(EMAIL_TEMPLATE_SCHEMAS) as [EmailTemplateName, ...EmailTemplateName[]];
+export const EMAIL_TEMPLATE_NAMES = Object.keys(EMAIL_TEMPLATE_SCHEMAS) as [
+  EmailTemplateName,
+  ...EmailTemplateName[],
+];
 
 type Renderers = { [K in EmailTemplateName]: (data: EmailTemplates[K]) => RenderedEmail };
 
@@ -79,14 +82,20 @@ export const renderers: Renderers = {
     render(
       `${inviterName} invited you to ${workspaceName}`,
       `Join ${workspaceName} on Debrief`,
-      [`${inviterName} invited you to join ${workspaceName} as ${role}.`, ...(message ? [`“${message}”`] : [])],
+      [
+        `${inviterName} invited you to join ${workspaceName} as ${role}.`,
+        ...(message ? [`“${message}”`] : []),
+      ],
       { label: `Join ${workspaceName}`, url },
     ),
   notification: ({ title, body, actionLabel, url }) =>
     render(title, title, body ? [body] : [], url ? { label: actionLabel ?? 'Open Debrief', url } : undefined),
 };
 
-export function renderEmail<K extends EmailTemplateName>(template: K, data: EmailTemplates[K]): RenderedEmail {
+export function renderEmail<K extends EmailTemplateName>(
+  template: K,
+  data: EmailTemplates[K],
+): RenderedEmail {
   const renderer = renderers[template] as (d: EmailTemplates[K]) => RenderedEmail;
   return renderer(data);
 }

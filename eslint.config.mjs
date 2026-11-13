@@ -98,7 +98,8 @@ const eslintConfig = defineConfig([
           patterns: [
             {
               group: ['@/features/*', '@/features/**'],
-              message: 'lib/* never imports features; pass registries in from src/features (see docs/platform-api.md).',
+              message:
+                'lib/* never imports features; pass registries in from src/features (see docs/platform-api.md).',
             },
             { group: ['@/app/*', '@/app/**'], message: 'lib/* never imports app routes.' },
             { group: ['@/components/*', '@/components/**'], message: 'lib/* never imports UI components.' },

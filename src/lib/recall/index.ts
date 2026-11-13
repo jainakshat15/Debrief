@@ -79,3 +79,4 @@ export {
   type VerifiedRecallWebhook,
   type VerifyRecallWebhookInput,
 } from './webhook';
+export { attachWebhookJob, ingestRecallWebhook, type IngestedRecallWebhook } from './intake';

@@ -25,8 +25,14 @@ export const classSummaries = pgTable(
       .references(() => classes.id, { onDelete: 'cascade' }),
     status: summaryStatusEnum().notNull().default('pending'),
     tldr: text(),
-    decisions: text().array().notNull().default(sql`'{}'::text[]`),
-    nextPrep: text().array().notNull().default(sql`'{}'::text[]`),
+    decisions: text()
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    nextPrep: text()
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
     /** Which AI context layers were used ("lens"). */
     lens: text(),
     version: integer().notNull().default(1),
@@ -65,15 +71,24 @@ export const classTopics = pgTable(
     /** Teacher-only note about understanding. */
     teacherNote: text(),
     summary: text(),
-    points: text().array().notNull().default(sql`'{}'::text[]`),
-    examples: text().array().notNull().default(sql`'{}'::text[]`),
+    points: text()
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    examples: text()
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
     position: integer().notNull().default(0),
     source: authorSourceEnum().notNull().default('ai'),
     /** "Check AI's list": the teacher can exclude topics. */
     included: boolean().notNull().default(true),
     ...timestamps(),
   },
-  (t) => [index('class_topics_class_idx').on(t.classId, t.position), index('class_topics_topic_idx').on(t.topicId)],
+  (t) => [
+    index('class_topics_class_idx').on(t.classId, t.position),
+    index('class_topics_topic_idx').on(t.topicId),
+  ],
 );
 
 export const MOMENT_KINDS = ['key', 'comment', 'highlight'] as const;

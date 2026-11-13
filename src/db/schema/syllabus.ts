@@ -60,7 +60,10 @@ export const topics = pgTable(
     position: integer().notNull().default(0),
     ...timestamps(),
   },
-  (t) => [index('topics_chapter_idx').on(t.chapterId, t.position), index('topics_subject_idx').on(t.subjectId)],
+  (t) => [
+    index('topics_chapter_idx').on(t.chapterId, t.position),
+    index('topics_subject_idx').on(t.subjectId),
+  ],
 );
 
 /** Which subjects a batch studies (many-to-many). */
@@ -78,5 +81,8 @@ export const batchSubjects = pgTable(
       .references(() => organizations.id, { onDelete: 'cascade' }),
     createdAt: createdAt(),
   },
-  (t) => [primaryKey({ columns: [t.batchId, t.subjectId] }), index('batch_subjects_subject_idx').on(t.subjectId)],
+  (t) => [
+    primaryKey({ columns: [t.batchId, t.subjectId] }),
+    index('batch_subjects_subject_idx').on(t.subjectId),
+  ],
 );

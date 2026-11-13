@@ -28,7 +28,10 @@ interface DbHandle {
   migrate: () => Promise<void>;
 }
 
-const globalForDb = globalThis as unknown as { __debriefDb?: DbHandle; __debriefDbOverride?: DbHandle | null };
+const globalForDb = globalThis as unknown as {
+  __debriefDb?: DbHandle;
+  __debriefDbOverride?: DbHandle | null;
+};
 
 /** Creates a handle for a PGlite instance (in memory when `dataDir` is null). */
 export function createPgliteHandle(client: PGlite): DbHandle {

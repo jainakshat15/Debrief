@@ -32,15 +32,17 @@ export function requireFeature(scope: FeatureScope, key: FeatureKey): void {
 // ---------------------------------------------------------------- loaders (cached per request)
 
 /** All platform switches. Missing rows count as `off`. */
-export const loadPlatformFeatures = cache(async (): Promise<Partial<Record<FeatureKey, PlatformFeatureState>>> => {
-  const rows = await getDb().select().from(platformFeatures);
-  const out: Partial<Record<FeatureKey, PlatformFeatureState>> = {};
-  for (const r of rows) {
-    if (!isFeatureKey(r.key)) continue;
-    out[r.key] = { status: r.status, betaUserIds: r.betaUserIds, betaOrgIds: r.betaOrgIds };
-  }
-  return out;
-});
+export const loadPlatformFeatures = cache(
+  async (): Promise<Partial<Record<FeatureKey, PlatformFeatureState>>> => {
+    const rows = await getDb().select().from(platformFeatures);
+    const out: Partial<Record<FeatureKey, PlatformFeatureState>> = {};
+    for (const r of rows) {
+      if (!isFeatureKey(r.key)) continue;
+      out[r.key] = { status: r.status, betaUserIds: r.betaUserIds, betaOrgIds: r.betaOrgIds };
+    }
+    return out;
+  },
+);
 
 const loadOrg = cache(async (orgId: string) => {
   const [org] = await getDb()

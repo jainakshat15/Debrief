@@ -70,8 +70,8 @@ export function defineAction<S extends z.ZodType, O, A extends AuthKind>(
 
 function mapError(error: unknown, requestId: string, log: Logger): PublicError {
   if (isAppError(error)) {
-    const level = error.code === 'INTERNAL' || error.code === 'EXTERNAL_SERVICE' ? 'error' : 'info';
-    log[level]({ code: error.code, err: errorForLog(error) }, 'action failed');
+    if (error.status >= 500) log.error({ code: error.code, err: errorForLog(error) }, 'action failed');
+    else log.info({ code: error.code, reason: error.message }, 'action rejected');
   } else {
     log.error({ err: errorForLog(error) }, 'action crashed');
   }

@@ -49,8 +49,15 @@ describe('toPublicError', () => {
   it('hides INTERNAL AppError messages but keeps safe fields of others', () => {
     expect(toPublicError(internal('db exploded: password=secret')).message).not.toContain('secret');
     const pub = toPublicError(validation({ title: ['Required'] }, 'Check it'));
-    expect(pub).toMatchObject({ code: 'VALIDATION', message: 'Check it', fieldErrors: { title: ['Required'] } });
-    expect(toPublicError(featureDisabled('summaries'))).toMatchObject({ code: 'FEATURE_DISABLED', feature: 'summaries' });
+    expect(pub).toMatchObject({
+      code: 'VALIDATION',
+      message: 'Check it',
+      fieldErrors: { title: ['Required'] },
+    });
+    expect(toPublicError(featureDisabled('summaries'))).toMatchObject({
+      code: 'FEATURE_DISABLED',
+      feature: 'summaries',
+    });
     expect(toPublicError(rateLimited(12))).toMatchObject({ retryAfterSec: 12 });
     const ext = toPublicError(external('recall', new Error('token abc')));
     expect(ext).toMatchObject({ code: 'EXTERNAL_SERVICE', provider: 'recall' });
@@ -84,6 +91,9 @@ describe('next control flow detection', () => {
 describe('result helpers', () => {
   it('wraps data and errors', () => {
     expect(ok(1)).toEqual({ ok: true, data: 1 });
-    expect(fail({ code: 'NOT_FOUND', message: 'x' })).toEqual({ ok: false, error: { code: 'NOT_FOUND', message: 'x' } });
+    expect(fail({ code: 'NOT_FOUND', message: 'x' })).toEqual({
+      ok: false,
+      error: { code: 'NOT_FOUND', message: 'x' },
+    });
   });
 });

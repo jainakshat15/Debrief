@@ -118,3 +118,4 @@ export type {
   StorageProvider,
   StoredObject,
 } from './types';
+export { assertCanManageFile, assertCanReadFile, assertCanUploadTo } from './access';

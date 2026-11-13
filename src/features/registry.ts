@@ -5,6 +5,7 @@ import type {
   ContributionOf,
   CoreModuleManifest,
   FeatureManifest,
+  FileAccessRequest,
   NavAudience,
   NavItem,
 } from '@/lib/features/types';
@@ -158,4 +159,17 @@ export async function loadAssistantToolsFor(effective: ReadonlySet<FeatureKey>):
     .flatMap((mod) => mod.assistantTools)
     .filter(isAssistantTool)
     .filter((tool) => effective.has(tool.feature));
+}
+
+/**
+ * Asks the module that owns a file (`files.feature`) whether a viewer may read it. Owners and workspace admins are
+ * checked by the files route before this; returns false when the module has no checker.
+ */
+export async function canReadFileViaModule(req: FileAccessRequest): Promise<boolean> {
+  const key = req.file.feature;
+  if (!key) return false;
+  const owner = isFeatureKey(key) ? featureManifests[key] : coreModules.find((m) => m.key === key);
+  if (!owner?.fileAccess) return false;
+  const { canReadFile } = await owner.fileAccess();
+  return canReadFile(req);
 }

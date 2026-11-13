@@ -91,7 +91,9 @@ describe('resolveFeatures — single feature, every switch combination', () => {
 
 describe('resolveFeatures — dependencies', () => {
   it('turns off dependants when a dependency is off at platform level', () => {
-    const r = resolveFeatures(input({ platform: { ...ALL_ON, recording: { status: 'off', betaUserIds: [], betaOrgIds: [] } } }));
+    const r = resolveFeatures(
+      input({ platform: { ...ALL_ON, recording: { status: 'off', betaUserIds: [], betaOrgIds: [] } } }),
+    );
     expect(r.effective.has('recording')).toBe(false);
     for (const k of ['attendance', 'summaries', 'class_qa'] as const) {
       expect(r.effective.has(k)).toBe(false);
@@ -112,7 +114,9 @@ describe('resolveFeatures — dependencies', () => {
   });
 
   it('blocks transitively through an institute policy', () => {
-    const r = resolveFeatures(input({ org: { id: 'org_i', type: 'institute' }, institutePolicy: { scheduling: false } }));
+    const r = resolveFeatures(
+      input({ org: { id: 'org_i', type: 'institute' }, institutePolicy: { scheduling: false } }),
+    );
     for (const k of ['scheduling', 'planner', 'recording', 'attendance', 'summaries', 'class_qa'] as const) {
       expect(r.effective.has(k)).toBe(false);
     }
@@ -133,9 +137,16 @@ describe('resolveFeatures — dependencies', () => {
   });
 
   it('beta allow-list by org applies only in that workspace', () => {
-    const platform = { ...ALL_ON, quizzes: { status: 'beta' as const, betaUserIds: [], betaOrgIds: ['org_a'] } };
-    expect(resolveFeatures(input({ platform, org: { id: 'org_a', type: 'institute' } })).effective.has('quizzes')).toBe(true);
-    expect(resolveFeatures(input({ platform, org: { id: 'org_b', type: 'institute' } })).effective.has('quizzes')).toBe(false);
+    const platform = {
+      ...ALL_ON,
+      quizzes: { status: 'beta' as const, betaUserIds: [], betaOrgIds: ['org_a'] },
+    };
+    expect(
+      resolveFeatures(input({ platform, org: { id: 'org_a', type: 'institute' } })).effective.has('quizzes'),
+    ).toBe(true);
+    expect(
+      resolveFeatures(input({ platform, org: { id: 'org_b', type: 'institute' } })).effective.has('quizzes'),
+    ).toBe(false);
   });
 });
 
@@ -156,10 +167,9 @@ describe('validateSelection', () => {
   });
 
   it('lists dependants to deselect with a dependency', () => {
-    expect(dependantsToDeselect('recording', ['scheduling', 'recording', 'summaries', 'class_qa', 'quizzes'])).toEqual([
-      'summaries',
-      'class_qa',
-    ]);
+    expect(
+      dependantsToDeselect('recording', ['scheduling', 'recording', 'summaries', 'class_qa', 'quizzes']),
+    ).toEqual(['summaries', 'class_qa']);
   });
 });
 

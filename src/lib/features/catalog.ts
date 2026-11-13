@@ -21,7 +21,8 @@ export const FEATURE_CATALOG = {
   syllabus: {
     key: 'syllabus',
     name: 'Syllabus with AI',
-    description: 'Build a subject → chapter → topic tree (or import it with AI) and map classes and content to topics.',
+    description:
+      'Build a subject → chapter → topic tree (or import it with AI) and map classes and content to topics.',
     category: 'classes',
     dependsOn: [],
     defaultPricePaise: 14_900,
@@ -43,7 +44,8 @@ export const FEATURE_CATALOG = {
   recording: {
     key: 'recording',
     name: 'Recording bot',
-    description: 'A notetaker bot joins your class link and records it, or record by link or upload a recording.',
+    description:
+      'A notetaker bot joins your class link and records it, or record by link or upload a recording.',
     category: 'recording',
     dependsOn: ['scheduling'],
     defaultPricePaise: 49_900,
@@ -54,7 +56,8 @@ export const FEATURE_CATALOG = {
   attendance: {
     key: 'attendance',
     name: 'Automatic attendance',
-    description: "Attendance, time in class and talk time from the bot's participant data, with manual overrides.",
+    description:
+      "Attendance, time in class and talk time from the bot's participant data, with manual overrides.",
     category: 'recording',
     dependsOn: ['recording'],
     defaultPricePaise: 14_900,
@@ -109,7 +112,8 @@ export const FEATURE_CATALOG = {
   quizzes: {
     key: 'quizzes',
     name: 'Quiz builder',
-    description: 'Build timed quizzes (per quiz or per question) with several question types and auto-grading.',
+    description:
+      'Build timed quizzes (per quiz or per question) with several question types and auto-grading.',
     category: 'content',
     dependsOn: ['content_library'],
     defaultPricePaise: 24_900,
@@ -120,7 +124,8 @@ export const FEATURE_CATALOG = {
   difficulty: {
     key: 'difficulty',
     name: 'Difficulty levels',
-    description: 'Easy, medium and hard on questions, quizzes, practice and assignments, with "balance difficulty".',
+    description:
+      'Easy, medium and hard on questions, quizzes, practice and assignments, with "balance difficulty".',
     category: 'content',
     dependsOn: ['content_library'],
     defaultPricePaise: 9_900,
@@ -164,7 +169,8 @@ export const FEATURE_CATALOG = {
   dashboard: {
     key: 'dashboard',
     name: 'Teacher dashboard',
-    description: 'Work to grade, classes to review, waiting for your reply, students falling behind, and your week.',
+    description:
+      'Work to grade, classes to review, waiting for your reply, students falling behind, and your week.',
     category: 'insights',
     dependsOn: [],
     defaultPricePaise: 9_900,
@@ -175,7 +181,8 @@ export const FEATURE_CATALOG = {
   student_insights: {
     key: 'student_insights',
     name: 'Student profiles and insights',
-    description: 'Student profiles with attendance, marks and weak topics, private notes and falling-behind flags.',
+    description:
+      'Student profiles with attendance, marks and weak topics, private notes and falling-behind flags.',
     category: 'insights',
     dependsOn: [],
     defaultPricePaise: 24_900,
@@ -186,7 +193,8 @@ export const FEATURE_CATALOG = {
   assistant: {
     key: 'assistant',
     name: 'AI assistant',
-    description: 'A chat that answers, plans and takes actions (after you confirm) using your enabled features.',
+    description:
+      'A chat that answers, plans and takes actions (after you confirm) using your enabled features.',
     category: 'ai',
     dependsOn: [],
     defaultPricePaise: 39_900,

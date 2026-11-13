@@ -32,7 +32,12 @@ export interface NotifyInput {
 
 export type NotifyResult =
   | { delivered: number; emailed: number; suppressed: false }
-  | { delivered: 0; emailed: 0; suppressed: true; reason: 'feature_off' | 'notifications_off' | 'no_recipients' };
+  | {
+      delivered: 0;
+      emailed: 0;
+      suppressed: true;
+      reason: 'feature_off' | 'notifications_off' | 'no_recipients';
+    };
 
 /**
  * Writes in-app notifications (and queues email copies). Suppressed entirely when the emitting feature is not
@@ -91,7 +96,9 @@ export async function notify(input: NotifyInput): Promise<NotifyResult> {
           data: {
             title: input.title,
             ...(input.body ? { body: input.body } : {}),
-            ...(input.href ? { url: `${appUrl}${input.href}`, actionLabel: actionLabel ?? 'Open in Debrief' } : {}),
+            ...(input.href
+              ? { url: `${appUrl}${input.href}`, actionLabel: actionLabel ?? 'Open in Debrief' }
+              : {}),
           },
           idempotencyKey: `notification:${row.id}`,
         },

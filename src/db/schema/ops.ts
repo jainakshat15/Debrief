@@ -6,7 +6,15 @@ import { createdAt, idPk, timestamps, tstz } from './_shared';
 
 // ---------------------------------------------------------------- jobs
 
-export const JOB_STATUSES = ['queued', 'running', 'succeeded', 'failed', 'skipped', 'dead', 'cancelled'] as const;
+export const JOB_STATUSES = [
+  'queued',
+  'running',
+  'succeeded',
+  'failed',
+  'skipped',
+  'dead',
+  'cancelled',
+] as const;
 export type JobStatus = (typeof JOB_STATUSES)[number];
 export const jobStatusEnum = pgEnum('job_status', JOB_STATUSES);
 

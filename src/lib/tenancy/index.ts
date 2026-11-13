@@ -51,8 +51,18 @@ export function slugify(input: string): string {
 export async function uniqueSlug(base: string, db: Db = getDb()): Promise<string> {
   const root = slugify(base);
   for (let i = 0; i < 6; i++) {
-    const candidate = i === 0 ? root : `${root}-${randomToken(4).toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 4)}`;
-    const [hit] = await db.select({ id: organizations.id }).from(organizations).where(eq(organizations.slug, candidate)).limit(1);
+    const candidate =
+      i === 0
+        ? root
+        : `${root}-${randomToken(4)
+            .toLowerCase()
+            .replace(/[^a-z0-9]/g, '')
+            .slice(0, 4)}`;
+    const [hit] = await db
+      .select({ id: organizations.id })
+      .from(organizations)
+      .where(eq(organizations.slug, candidate))
+      .limit(1);
     if (!hit) return candidate;
   }
   throw conflict('Could not find a free workspace address. Try another name.');
@@ -101,13 +111,23 @@ export async function createUserRecord(input: CreateUserInput, db: Db = getDb())
 }
 
 export async function setPlatformRole(userId: string, role: 'admin' | null, db: Db = getDb()) {
-  const rows = await db.update(users).set({ platformRole: role }).where(eq(users.id, userId)).returning({ id: users.id });
+  const rows = await db
+    .update(users)
+    .set({ platformRole: role })
+    .where(eq(users.id, userId))
+    .returning({ id: users.id });
   if (!rows.length) throw notFound('User');
 }
 
 // ---------------------------------------------------------------- workspaces
 
-async function addRole(orgId: string, userId: string, role: MembershipRole, db: Db, invitedById?: string | null) {
+async function addRole(
+  orgId: string,
+  userId: string,
+  role: MembershipRole,
+  db: Db,
+  invitedById?: string | null,
+) {
   await db
     .insert(memberships)
     .values({ orgId, userId, role, invitedById: invitedById ?? null })
@@ -128,7 +148,12 @@ export async function addMember(
 }
 
 /** Removes one role (soft: membership status → suspended). */
-export async function removeMemberRole(orgId: string, userId: string, role: MembershipRole, db: Db = getDb()) {
+export async function removeMemberRole(
+  orgId: string,
+  userId: string,
+  role: MembershipRole,
+  db: Db = getDb(),
+) {
   await db
     .update(memberships)
     .set({ status: 'suspended' })
@@ -144,7 +169,11 @@ export async function ensureTeacher(
   options: { workspaceName?: string; db?: Db } = {},
 ): Promise<{ orgId: string; created: boolean }> {
   return withTransaction(async (tx) => {
-    const [user] = await tx.select({ id: users.id, name: users.name, timeZone: users.timeZone }).from(users).where(eq(users.id, userId)).limit(1);
+    const [user] = await tx
+      .select({ id: users.id, name: users.name, timeZone: users.timeZone })
+      .from(users)
+      .where(eq(users.id, userId))
+      .limit(1);
     if (!user) throw notFound('User');
     await tx.insert(teacherProfiles).values({ userId }).onConflictDoNothing();
     const [existing] = await tx
@@ -160,7 +189,13 @@ export async function ensureTeacher(
     const name = options.workspaceName?.trim() || `${user.name}'s classes`;
     const [org] = await tx
       .insert(organizations)
-      .values({ type: 'personal', name, slug: await uniqueSlug(user.name, tx), ownerId: userId, timeZone: user.timeZone })
+      .values({
+        type: 'personal',
+        name,
+        slug: await uniqueSlug(user.name, tx),
+        ownerId: userId,
+        timeZone: user.timeZone,
+      })
       .returning({ id: organizations.id });
     if (!org) throw new Error('ensureTeacher: insert returned nothing');
     await addRole(org.id, userId, 'owner', tx);
@@ -176,7 +211,11 @@ export async function createInstitute(
 ): Promise<{ orgId: string; slug: string }> {
   return withTransaction(async (tx) => {
     const slug = input.slug ?? (await uniqueSlug(input.name, tx));
-    const [taken] = await tx.select({ id: organizations.id }).from(organizations).where(eq(organizations.slug, slug)).limit(1);
+    const [taken] = await tx
+      .select({ id: organizations.id })
+      .from(organizations)
+      .where(eq(organizations.slug, slug))
+      .limit(1);
     if (taken) throw validation({ slug: ['This address is taken'] });
     const [org] = await tx
       .insert(organizations)
@@ -198,7 +237,14 @@ export async function createInstitute(
 // ---------------------------------------------------------------- rosters and batches
 
 export async function createBatch(
-  input: { orgId: string; name: string; teacherId: string; kind?: BatchKind; expectedSize?: number | null; color?: (typeof batches.$inferInsert)['color'] },
+  input: {
+    orgId: string;
+    name: string;
+    teacherId: string;
+    kind?: BatchKind;
+    expectedSize?: number | null;
+    color?: (typeof batches.$inferInsert)['color'];
+  },
   db: Db = getDb(),
 ): Promise<{ batchId: string }> {
   return withTransaction(async (tx) => {
@@ -220,14 +266,24 @@ export async function createBatch(
       })
       .returning({ id: batches.id });
     if (!batch) throw new Error('createBatch: insert returned nothing');
-    await tx.insert(batchTeachers).values({ batchId: batch.id, userId: input.teacherId, orgId: input.orgId, role: 'lead' });
+    await tx
+      .insert(batchTeachers)
+      .values({ batchId: batch.id, userId: input.teacherId, orgId: input.orgId, role: 'lead' });
     return { batchId: batch.id };
   }, db);
 }
 
 /** Adds a person to a workspace roster (upsert by email). Links the account and membership when `userId` is given. */
 export async function upsertRosterStudent(
-  input: { orgId: string; name: string; email: string; phone?: string | null; userId?: string | null; addedVia?: StudentSource; addedById?: string | null },
+  input: {
+    orgId: string;
+    name: string;
+    email: string;
+    phone?: string | null;
+    userId?: string | null;
+    addedVia?: StudentSource;
+    addedById?: string | null;
+  },
   db: Db = getDb(),
 ): Promise<{ studentId: string; created: boolean }> {
   const email = normalizeEmail(input.email);
@@ -271,9 +327,14 @@ export async function upsertRosterStudent(
 
 /** Links a roster entry to an account and makes the user a `student` member of that workspace. */
 export async function linkStudentAccount(input: { studentId: string; userId: string }, db: Db = getDb()) {
-  const [row] = await db.select({ orgId: students.orgId, userId: students.userId }).from(students).where(eq(students.id, input.studentId)).limit(1);
+  const [row] = await db
+    .select({ orgId: students.orgId, userId: students.userId })
+    .from(students)
+    .where(eq(students.id, input.studentId))
+    .limit(1);
   if (!row) throw notFound('Student');
-  if (row.userId && row.userId !== input.userId) throw conflict('This roster entry belongs to another account.');
+  if (row.userId && row.userId !== input.userId)
+    throw conflict('This roster entry belongs to another account.');
   await db
     .update(students)
     .set({ userId: input.userId, joinedAt: sql`coalesce(${students.joinedAt}, now())` })
@@ -281,9 +342,20 @@ export async function linkStudentAccount(input: { studentId: string; userId: str
   await addRole(row.orgId, input.userId, 'student', db);
 }
 
-export async function enrollStudent(input: { batchId: string; studentId: string }, db: Db = getDb()): Promise<void> {
-  const [batch] = await db.select({ orgId: batches.orgId }).from(batches).where(eq(batches.id, input.batchId)).limit(1);
-  const [student] = await db.select({ orgId: students.orgId }).from(students).where(eq(students.id, input.studentId)).limit(1);
+export async function enrollStudent(
+  input: { batchId: string; studentId: string },
+  db: Db = getDb(),
+): Promise<void> {
+  const [batch] = await db
+    .select({ orgId: batches.orgId })
+    .from(batches)
+    .where(eq(batches.id, input.batchId))
+    .limit(1);
+  const [student] = await db
+    .select({ orgId: students.orgId })
+    .from(students)
+    .where(eq(students.id, input.studentId))
+    .limit(1);
   if (!batch) throw notFound('Batch');
   if (!student || student.orgId !== batch.orgId) throw notFound('Student');
   await db
@@ -298,14 +370,24 @@ export async function enrollStudent(input: { batchId: string; studentId: string 
 // ---------------------------------------------------------------- feature selection
 
 /** Replaces a teacher's selection (callers validate with `validateTeacherSelection` first). */
-export async function setTeacherFeatures(userId: string, keys: readonly FeatureKey[], db: Db = getDb()): Promise<void> {
+export async function setTeacherFeatures(
+  userId: string,
+  keys: readonly FeatureKey[],
+  db: Db = getDb(),
+): Promise<void> {
   await withTransaction(async (tx) => {
     await tx.delete(teacherFeatures).where(eq(teacherFeatures.userId, userId));
-    if (keys.length) await tx.insert(teacherFeatures).values([...new Set(keys)].map((featureKey) => ({ userId, featureKey })));
+    if (keys.length)
+      await tx
+        .insert(teacherFeatures)
+        .values([...new Set(keys)].map((featureKey) => ({ userId, featureKey })));
   }, db);
 }
 
 export async function getUsersByEmail(emails: readonly string[], db: Db = getDb()) {
   if (emails.length === 0) return [];
-  return db.select().from(users).where(inArray(users.email, emails.map(normalizeEmail)));
+  return db
+    .select()
+    .from(users)
+    .where(inArray(users.email, emails.map(normalizeEmail)));
 }

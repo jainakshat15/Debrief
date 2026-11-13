@@ -42,7 +42,11 @@ describe('parseEnv', () => {
   it('picks real providers when keys are present', () => {
     const env = parseEnv(prodBase);
     expect(env.ai.provider).toBe('openrouter');
-    expect(env.recall).toMatchObject({ provider: 'recall', baseUrl: 'https://us-east-1.recall.ai', webhookSecrets: ['whsec_dGVzdA=='] });
+    expect(env.recall).toMatchObject({
+      provider: 'recall',
+      baseUrl: 'https://us-east-1.recall.ai',
+      webhookSecrets: ['whsec_dGVzdA=='],
+    });
     expect(env.email.provider).toBe('resend');
     expect(env.storage.provider).toBe('s3');
     expect(env.db.kind).toBe('postgres');

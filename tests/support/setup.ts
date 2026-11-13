@@ -1,3 +1,4 @@
+import type * as NextServer from 'next/server';
 import { afterEach, vi } from 'vitest';
 
 /**
@@ -24,7 +25,7 @@ vi.mock('@/lib/auth/session', async () => {
 });
 
 vi.mock('next/server', async (importOriginal) => {
-  const original = await importOriginal<typeof import('next/server')>();
+  const original = await importOriginal<typeof NextServer>();
   return {
     ...original,
     after: (task: (() => unknown) | Promise<unknown>) => {

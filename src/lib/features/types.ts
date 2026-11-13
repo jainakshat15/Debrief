@@ -2,14 +2,7 @@ import type { ComponentType } from 'react';
 import type { CoreModuleKey, FeatureKey } from './keys';
 
 export type FeatureCategory =
-  | 'classes'
-  | 'recording'
-  | 'content'
-  | 'work'
-  | 'communication'
-  | 'insights'
-  | 'ai'
-  | 'students';
+  'classes' | 'recording' | 'content' | 'work' | 'communication' | 'insights' | 'ai' | 'students';
 
 /** Static facts about a feature (see ./catalog.ts). */
 export interface FeatureDefinition {
@@ -103,6 +96,18 @@ export interface SettingsSection {
 /** A module's assistant tools, loaded lazily. The tool type lives in `@/lib/ai/tools`. */
 export type AssistantToolsLoader = () => Promise<{ assistantTools: readonly unknown[] }>;
 
+/** The file and viewer an access check is about (`/api/files/[id]`). */
+export interface FileAccessRequest {
+  file: { id: string; orgId: string | null; ownerId: string | null; purpose: string; feature: string | null };
+  viewer: { userId: string; isPlatformAdmin: boolean };
+}
+
+/**
+ * Lets a feature grant read access to files it owns (e.g. a student opening a content file shared with them).
+ * The file's owner and workspace admins always have access; everyone else needs a checker to say yes.
+ */
+export type FileAccessLoader = () => Promise<{ canReadFile: (req: FileAccessRequest) => Promise<boolean> }>;
+
 /** UI and integration points a module contributes. All optional. */
 export interface ModuleContributions {
   nav?: {
@@ -116,9 +121,11 @@ export interface ModuleContributions {
   studentHomeWidgets?: readonly StudentHomeWidget[];
   settingsSections?: readonly SettingsSection[];
   assistantTools?: AssistantToolsLoader;
+  /** Read access to files with `files.feature = <this key>`. */
+  fileAccess?: FileAccessLoader;
 }
 
-export type ContributionKind = Exclude<keyof ModuleContributions, 'nav' | 'assistantTools'>;
+export type ContributionKind = Exclude<keyof ModuleContributions, 'nav' | 'assistantTools' | 'fileAccess'>;
 export type ContributionOf<K extends ContributionKind> = NonNullable<ModuleContributions[K]>[number];
 
 /** A switchable feature module (src/features/<key>/manifest.ts). */

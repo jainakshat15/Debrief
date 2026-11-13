@@ -58,7 +58,13 @@ export interface ProviderResponse {
 export type ProviderStreamChunk =
   | { type: 'text'; delta: string }
   | { type: 'tool_call'; index: number; id?: string; name?: string; argumentsDelta: string }
-  | { type: 'done'; finishReason: FinishReason; usage: ProviderUsage; model: string; generationId: string | null };
+  | {
+      type: 'done';
+      finishReason: FinishReason;
+      usage: ProviderUsage;
+      model: string;
+      generationId: string | null;
+    };
 
 export interface AiProvider {
   readonly name: 'openrouter' | 'fake';

@@ -77,7 +77,11 @@ export async function reapStuckJobs(lockTimeoutMs = getEnv().jobs.lockTimeoutMs)
   return rows.length;
 }
 
-async function finish(row: JobRow, workerId: string, patch: Partial<typeof jobs.$inferInsert>): Promise<void> {
+async function finish(
+  row: JobRow,
+  workerId: string,
+  patch: Partial<typeof jobs.$inferInsert>,
+): Promise<void> {
   await getDb()
     .update(jobs)
     .set({ lockedAt: null, lockedBy: null, ...patch })
@@ -132,7 +136,10 @@ export async function runClaimedJob(
   const parsed = def.schema.safeParse(row.payload);
   if (!parsed.success) {
     log.error({ issues: parsed.error.issues.length }, 'jobs: invalid payload, dead-lettering');
-    await finish(row, workerId, { status: 'dead', lastError: `Invalid payload: ${parsed.error.message}`.slice(0, ERROR_MAX) });
+    await finish(row, workerId, {
+      status: 'dead',
+      lastError: `Invalid payload: ${parsed.error.message}`.slice(0, ERROR_MAX),
+    });
     return 'dead';
   }
 
@@ -149,7 +156,10 @@ export async function runClaimedJob(
   const controller = new AbortController();
   const onShutdown = () => controller.abort(new Error('Worker shutting down'));
   shutdown?.addEventListener('abort', onShutdown, { once: true });
-  const timer = setTimeout(() => controller.abort(new Error(`Job timed out after ${def.timeoutMs}ms`)), def.timeoutMs);
+  const timer = setTimeout(
+    () => controller.abort(new Error(`Job timed out after ${def.timeoutMs}ms`)),
+    def.timeoutMs,
+  );
   const started = Date.now();
   try {
     const result = await Promise.race([
@@ -218,7 +228,15 @@ export async function drainJobs(registry: JobRegistry, options: DrainOptions = {
   const timeMs = options.timeMs ?? 50_000;
   const concurrency = Math.max(1, options.concurrency ?? getEnv().jobs.concurrency);
   const workerId = options.workerId ?? newWorkerId();
-  const stats: DrainStats = { claimed: 0, succeeded: 0, failed: 0, dead: 0, skipped: 0, reaped: 0, durationMs: 0 };
+  const stats: DrainStats = {
+    claimed: 0,
+    succeeded: 0,
+    failed: 0,
+    dead: 0,
+    skipped: 0,
+    reaped: 0,
+    durationMs: 0,
+  };
 
   stats.reaped = await reapStuckJobs();
   while (stats.claimed < max && Date.now() - started < timeMs) {

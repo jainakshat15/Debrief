@@ -97,8 +97,14 @@ export const contentItems = pgTable(
     folderId: text().references(() => contentFolders.id, { onDelete: 'set null' }),
     subjectId: text().references(() => subjects.id, { onDelete: 'set null' }),
     chapterId: text().references(() => chapters.id, { onDelete: 'set null' }),
-    topicIds: text().array().notNull().default(sql`'{}'::text[]`),
-    classTopicIds: text().array().notNull().default(sql`'{}'::text[]`),
+    topicIds: text()
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    classTopicIds: text()
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
     difficulty: difficultyEnum(),
     fileId: text().references(() => files.id, { onDelete: 'set null' }),
     body: jsonb().$type<ContentBody>(),
@@ -166,11 +172,20 @@ export const quizQuestions = pgTable(
     position: integer().notNull().default(0),
     kind: questionKindEnum().notNull(),
     prompt: text().notNull(),
-    options: text().array().notNull().default(sql`'{}'::text[]`),
+    options: text()
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
     /** Correct option indexes (single/true_false: one; multi: several, compared as a set). */
-    correctIndexes: integer().array().notNull().default(sql`'{}'::integer[]`),
+    correctIndexes: integer()
+      .array()
+      .notNull()
+      .default(sql`'{}'::integer[]`),
     /** Accepted answers for short questions (compared trimmed, lower-cased, spaces collapsed). */
-    acceptedAnswers: text().array().notNull().default(sql`'{}'::text[]`),
+    acceptedAnswers: text()
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
     explanation: text(),
     hint: text(),
     marks: integer().notNull().default(1),

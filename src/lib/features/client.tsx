@@ -17,7 +17,13 @@ import type { FeatureKey } from './keys';
  */
 const FeaturesContext = createContext<ReadonlySet<FeatureKey> | null>(null);
 
-export function FeaturesProvider({ features, children }: { features: readonly FeatureKey[]; children: ReactNode }) {
+export function FeaturesProvider({
+  features,
+  children,
+}: {
+  features: readonly FeatureKey[];
+  children: ReactNode;
+}) {
   const set = useMemo(() => new Set(features), [features]);
   return <FeaturesContext value={set}>{children}</FeaturesContext>;
 }

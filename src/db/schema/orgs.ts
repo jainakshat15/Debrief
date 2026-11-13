@@ -153,15 +153,27 @@ export const teacherProfiles = pgTable('teacher_profiles', {
     .references(() => users.id, { onDelete: 'cascade' }),
   title: text(),
   subjectLabel: text(),
-  exams: text().array().notNull().default(sql`'{}'::text[]`),
+  exams: text()
+    .array()
+    .notNull()
+    .default(sql`'{}'::text[]`),
   institutionKind: text(),
-  teachingStyle: text().array().notNull().default(sql`'{}'::text[]`),
-  emphasis: text().array().notNull().default(sql`'{}'::text[]`),
+  teachingStyle: text()
+    .array()
+    .notNull()
+    .default(sql`'{}'::text[]`),
+  emphasis: text()
+    .array()
+    .notNull()
+    .default(sql`'{}'::text[]`),
   tone: text().notNull().default('Encouraging'),
   language: text().notNull().default('English'),
   defaultMeetingPlatform: meetingPlatformEnum().notNull().default('google_meet'),
   /** Content types the AI creates by default after a class ("quiz", "flashcards", "notes"…). */
-  defaultContentTypes: text().array().notNull().default(sql`'{quiz,flashcards,notes}'::text[]`),
+  defaultContentTypes: text()
+    .array()
+    .notNull()
+    .default(sql`'{quiz,flashcards,notes}'::text[]`),
   /** AI tier key (see ai_tiers / lib/ai/tiers.ts). */
   aiTier: text().notNull().default('standard'),
   /** Teacher-level AI context layer. */
