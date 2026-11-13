@@ -1,0 +1,23 @@
+import { FEATURE_CATALOG } from '@/lib/features/catalog';
+import type { FeatureManifest } from '@/lib/features/types';
+
+export const manifest = {
+  ...FEATURE_CATALOG.recording,
+  classTabs: [
+    {
+      id: 'recording.recording',
+      label: 'Recording',
+      order: 20,
+      audience: 'teacher',
+      component: () => import('./recording-tab.contribution'),
+    },
+    {
+      id: 'recording.recording-student',
+      label: 'Recording',
+      order: 20,
+      audience: 'student',
+      component: () => import('./recording-tab.contribution'),
+    },
+  ],
+  assistantTools: () => import('./assistant'),
+} satisfies FeatureManifest;

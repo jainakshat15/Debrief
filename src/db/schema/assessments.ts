@@ -1,0 +1,241 @@
+import { sql } from 'drizzle-orm';
+import {
+  boolean,
+  check,
+  index,
+  integer,
+  jsonb,
+  pgEnum,
+  pgTable,
+  real,
+  text,
+  uniqueIndex,
+} from 'drizzle-orm/pg-core';
+import { users } from './auth';
+import { batches, students } from './batches';
+import { classes } from './classes';
+import { contentItems, contentShares, quizzes } from './content';
+import { organizations } from './orgs';
+import { chapters, subjects } from './syllabus';
+import { audienceKindEnum, difficultyEnum, idPk, timestamps, tstz } from './_shared';
+
+/** Features `assignments` (assignments, assignment_audiences, submissions), `quizzes` (quiz_attempts), grades. */
+
+export const ASSIGNMENT_STATUSES = ['draft', 'published', 'closed'] as const;
+export type AssignmentStatus = (typeof ASSIGNMENT_STATUSES)[number];
+export const assignmentStatusEnum = pgEnum('assignment_status', ASSIGNMENT_STATUSES);
+
+export const assignments = pgTable(
+  'assignments',
+  {
+    id: idPk('asg'),
+    orgId: text()
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    teacherId: text()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    title: text().notNull(),
+    instructions: text(),
+    classId: text().references(() => classes.id, { onDelete: 'set null' }),
+    subjectId: text().references(() => subjects.id, { onDelete: 'set null' }),
+    chapterId: text().references(() => chapters.id, { onDelete: 'set null' }),
+    topicIds: text().array().notNull().default(sql`'{}'::text[]`),
+    difficulty: difficultyEnum(),
+    marks: integer().notNull().default(10),
+    dueAt: tstz(),
+    allowText: boolean().notNull().default(true),
+    allowFiles: boolean().notNull().default(true),
+    status: assignmentStatusEnum().notNull().default('draft'),
+    /** Teacher's attachments (files ids). */
+    attachmentFileIds: text().array().notNull().default(sql`'{}'::text[]`),
+    /** Attached study material (content item ids). */
+    contentItemIds: text().array().notNull().default(sql`'{}'::text[]`),
+    publishedAt: tstz(),
+    ...timestamps(),
+  },
+  (t) => [
+    index('assignments_org_teacher_idx').on(t.orgId, t.teacherId),
+    index('assignments_class_idx').on(t.classId),
+    check('assignments_marks_nonneg', sql`${t.marks} >= 0`),
+  ],
+);
+
+/** Who an assignment is for: whole batches and/or specific students. */
+export const assignmentAudiences = pgTable(
+  'assignment_audiences',
+  {
+    id: idPk('aau'),
+    orgId: text()
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    assignmentId: text()
+      .notNull()
+      .references(() => assignments.id, { onDelete: 'cascade' }),
+    audienceKind: audienceKindEnum().notNull(),
+    batchId: text().references(() => batches.id, { onDelete: 'cascade' }),
+    studentId: text().references(() => students.id, { onDelete: 'cascade' }),
+    ...timestamps(),
+  },
+  (t) => [
+    index('assignment_audiences_assignment_idx').on(t.assignmentId),
+    index('assignment_audiences_student_idx').on(t.studentId),
+    index('assignment_audiences_batch_idx').on(t.batchId),
+    check(
+      'assignment_audiences_one_target',
+      sql`(${t.audienceKind} = 'batch' and ${t.batchId} is not null and ${t.studentId} is null) or (${t.audienceKind} = 'student' and ${t.studentId} is not null and ${t.batchId} is null)`,
+    ),
+  ],
+);
+
+/** opened → submitted → graded (→ returned when the teacher asks for a redo). "Overdue" is derived from dueAt. */
+export const SUBMISSION_STATUSES = ['opened', 'submitted', 'graded', 'returned'] as const;
+export type SubmissionStatus = (typeof SUBMISSION_STATUSES)[number];
+export const submissionStatusEnum = pgEnum('submission_status', SUBMISSION_STATUSES);
+
+export const submissions = pgTable(
+  'submissions',
+  {
+    id: idPk('smb'),
+    orgId: text()
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    assignmentId: text()
+      .notNull()
+      .references(() => assignments.id, { onDelete: 'cascade' }),
+    studentId: text()
+      .notNull()
+      .references(() => students.id, { onDelete: 'cascade' }),
+    status: submissionStatusEnum().notNull().default('opened'),
+    text: text(),
+    fileIds: text().array().notNull().default(sql`'{}'::text[]`),
+    openedAt: tstz(),
+    submittedAt: tstz(),
+    late: boolean().notNull().default(false),
+    score: real(),
+    feedback: text(),
+    gradedAt: tstz(),
+    gradedById: text().references(() => users.id, { onDelete: 'set null' }),
+    ...timestamps(),
+  },
+  (t) => [
+    uniqueIndex('submissions_assignment_student_uq').on(t.assignmentId, t.studentId),
+    index('submissions_student_idx').on(t.studentId),
+    index('submissions_org_status_idx').on(t.orgId, t.status),
+  ],
+);
+
+export const QUIZ_ATTEMPT_STATUSES = ['in_progress', 'submitted', 'auto_submitted'] as const;
+export type QuizAttemptStatus = (typeof QUIZ_ATTEMPT_STATUSES)[number];
+export const quizAttemptStatusEnum = pgEnum('quiz_attempt_status', QUIZ_ATTEMPT_STATUSES);
+
+export interface QuizAnswer {
+  questionId: string;
+  /** Selected option indexes (single/multi/true_false). */
+  selected?: number[];
+  /** Typed answer (short). */
+  text?: string;
+  correct?: boolean;
+  earned?: number;
+  usedSec?: number;
+}
+
+export type ScoreByDifficulty = Partial<Record<'easy' | 'medium' | 'hard', { right: number; total: number }>>;
+
+export const quizAttempts = pgTable(
+  'quiz_attempts',
+  {
+    id: idPk('qat'),
+    orgId: text()
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    quizId: text()
+      .notNull()
+      .references(() => quizzes.id, { onDelete: 'cascade' }),
+    contentItemId: text()
+      .notNull()
+      .references(() => contentItems.id, { onDelete: 'cascade' }),
+    shareId: text().references(() => contentShares.id, { onDelete: 'set null' }),
+    studentId: text()
+      .notNull()
+      .references(() => students.id, { onDelete: 'cascade' }),
+    attemptNo: integer().notNull().default(1),
+    status: quizAttemptStatusEnum().notNull().default('in_progress'),
+    startedAt: tstz().notNull().defaultNow(),
+    submittedAt: tstz(),
+    usedSec: integer(),
+    answers: jsonb().$type<QuizAnswer[]>().notNull().default([]),
+    score: real(),
+    maxScore: real(),
+    correctCount: integer(),
+    questionCount: integer(),
+    byDifficulty: jsonb().$type<ScoreByDifficulty>(),
+    ...timestamps(),
+  },
+  (t) => [
+    uniqueIndex('quiz_attempts_quiz_student_no_uq').on(t.quizId, t.studentId, t.attemptNo),
+    index('quiz_attempts_student_idx').on(t.studentId),
+  ],
+);
+
+/** Progress on shared non-graded content (opened / done). */
+export const CONTENT_PROGRESS_STATUSES = ['opened', 'done'] as const;
+export const contentProgressStatusEnum = pgEnum('content_progress_status', CONTENT_PROGRESS_STATUSES);
+
+export const contentProgress = pgTable(
+  'content_progress',
+  {
+    id: idPk('cpg'),
+    orgId: text()
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    contentItemId: text()
+      .notNull()
+      .references(() => contentItems.id, { onDelete: 'cascade' }),
+    studentId: text()
+      .notNull()
+      .references(() => students.id, { onDelete: 'cascade' }),
+    status: contentProgressStatusEnum().notNull().default('opened'),
+    openedAt: tstz(),
+    doneAt: tstz(),
+    ...timestamps(),
+  },
+  (t) => [
+    uniqueIndex('content_progress_item_student_uq').on(t.contentItemId, t.studentId),
+    index('content_progress_student_idx').on(t.studentId),
+  ],
+);
+
+export const GRADE_SOURCES = ['assignment', 'quiz', 'practice', 'manual'] as const;
+export type GradeSource = (typeof GRADE_SOURCES)[number];
+export const gradeSourceEnum = pgEnum('grade_source', GRADE_SOURCES);
+
+/** Flattened marks ledger (one row per graded thing per student) for insights and report cards. */
+export const grades = pgTable(
+  'grades',
+  {
+    id: idPk('grd'),
+    orgId: text()
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    studentId: text()
+      .notNull()
+      .references(() => students.id, { onDelete: 'cascade' }),
+    teacherId: text().references(() => users.id, { onDelete: 'set null' }),
+    source: gradeSourceEnum().notNull(),
+    /** Id of the submission / quiz attempt / content item. */
+    sourceId: text().notNull(),
+    title: text().notNull(),
+    classId: text().references(() => classes.id, { onDelete: 'set null' }),
+    topicIds: text().array().notNull().default(sql`'{}'::text[]`),
+    score: real().notNull(),
+    maxScore: real().notNull(),
+    gradedAt: tstz().notNull(),
+    ...timestamps(),
+  },
+  (t) => [
+    uniqueIndex('grades_source_student_uq').on(t.source, t.sourceId, t.studentId),
+    index('grades_student_idx').on(t.studentId, t.gradedAt),
+    index('grades_org_teacher_idx').on(t.orgId, t.teacherId),
+  ],
+);
