@@ -1,6 +1,7 @@
 import 'server-only';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
+import { connection } from 'next/server';
 import type { ReactNode } from 'react';
 import { Button, ErrorState, FeatureOffState, Page } from '@/components/ui';
 import { getStudentContext, getTeacherContext, type StudentContext, type TeacherContext } from '@/lib/context';
@@ -21,6 +22,8 @@ function signIn(next: string): never {
 }
 
 export async function teacherPage(path: string, features: readonly FeatureKey[]): Promise<Guarded<TeacherContext>> {
+  // Per-request data: opt out of prerendering before touching the session or env.
+  await connection();
   let ctx: TeacherContext;
   try {
     ctx = await getTeacherContext();
@@ -35,6 +38,7 @@ export async function teacherPage(path: string, features: readonly FeatureKey[])
 }
 
 export async function studentPage(path: string, features: readonly FeatureKey[]): Promise<Guarded<StudentContext>> {
+  await connection();
   let ctx: StudentContext;
   try {
     ctx = await getStudentContext();
