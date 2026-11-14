@@ -77,8 +77,20 @@ export function MediaPlayer({
   actions,
   className,
 }: MediaPlayerProps) {
-  const player = usePlayer();
-  const { time, duration, playing } = player;
+  const {
+    time,
+    duration,
+    playing,
+    speed,
+    hasMedia,
+    seek,
+    toggle,
+    cycleSpeed,
+    videoRef,
+    onVideoTime,
+    onVideoPlaying,
+    onVideoDuration,
+  } = usePlayer();
   const [hover, setHover] = useState<number | null>(null);
 
   const speakers = useMemo(() => {
@@ -111,11 +123,11 @@ export function MediaPlayer({
     else if (e.key === 'PageUp') t = starts.filter((s) => s < time - 2).pop() ?? 0;
     else if (e.key === ' ' || e.key === 'Enter') {
       e.preventDefault();
-      player.toggle();
+      toggle();
       return;
     } else return;
     e.preventDefault();
-    player.seek(t);
+    seek(t);
   };
 
   const hoverTopic = hover !== null ? topics[topicIndexAt(topics, hover)] : undefined;
@@ -124,18 +136,17 @@ export function MediaPlayer({
     <div data-slot="media-player" className={cn('grid gap-3', className)}>
       <div className="relative overflow-hidden rounded-lg bg-ink text-ink-inverse">
         {src ? (
-          // eslint-disable-next-line jsx-a11y/media-has-caption -- the transcript next to the player is the caption track
           <video
-            ref={player.videoRef}
+            ref={videoRef}
             className="aspect-video w-full bg-ink"
             preload="metadata"
             playsInline
-            onTimeUpdate={(e) => player.onVideoTime(e.currentTarget.currentTime)}
-            onPlay={() => player.onVideoPlaying(true)}
-            onPause={() => player.onVideoPlaying(false)}
-            onEnded={() => player.onVideoPlaying(false)}
-            onLoadedMetadata={(e) => player.onVideoDuration(e.currentTarget.duration)}
-            onClick={() => player.toggle()}
+            onTimeUpdate={(e) => onVideoTime(e.currentTarget.currentTime)}
+            onPlay={() => onVideoPlaying(true)}
+            onPause={() => onVideoPlaying(false)}
+            onEnded={() => onVideoPlaying(false)}
+            onLoadedMetadata={(e) => onVideoDuration(e.currentTarget.duration)}
+            onClick={() => toggle()}
           >
             <source src={src} type={mimeType ?? undefined} />
           </video>
@@ -209,7 +220,7 @@ export function MediaPlayer({
           onKeyDown={onKey}
           onPointerDown={(e) => {
             const t = fromPointer(e);
-            if (t !== null) player.seek(t);
+            if (t !== null) seek(t);
           }}
           onPointerMove={(e) => setHover(fromPointer(e))}
           onPointerLeave={() => setHover(null)}
@@ -267,7 +278,7 @@ export function MediaPlayer({
           label={playing ? 'Pause' : 'Play'}
           icon={playing ? <Pause /> : <Play />}
           variant="primary"
-          onClick={() => player.toggle()}
+          onClick={() => toggle()}
         />
         <span className="font-mono text-small tabular-nums text-ink-2">
           {fmtClock(time)} / {fmtClock(duration)}
@@ -286,10 +297,10 @@ export function MediaPlayer({
           </span>
         )}
         <span className="ms-auto flex flex-wrap items-center gap-2">
-          <Button size="sm" variant="secondary" onClick={() => player.cycleSpeed()} aria-label={`Playback speed ${player.speed}×`}>
-            {player.speed}×
+          <Button size="sm" variant="secondary" onClick={() => cycleSpeed()} aria-label={`Playback speed ${speed}×`}>
+            {speed}×
           </Button>
-          {!player.hasMedia && (
+          {!hasMedia && (
             <Badge tone="neutral" size="sm">
               Transcript replay
             </Badge>

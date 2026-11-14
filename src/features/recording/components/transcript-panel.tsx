@@ -77,6 +77,15 @@ export function TranscriptPanel({
       ),
     [lines, speaker, query],
   );
+  const withHeads = useMemo(() => {
+    const idx = visible.map((l) => (topics.length ? topicIndexAt(topics, l.startSec) : -1));
+    return visible.map((l, i) => {
+      const ti = idx[i] ?? -1;
+      const prev = i > 0 ? (idx[i - 1] ?? -2) : -2;
+      const head = ti !== prev && ti >= 0 && !query ? { index: ti, title: topics[ti]?.title ?? '' } : null;
+      return { l, head };
+    });
+  }, [visible, topics, query]);
   const current = player ? segmentIndexAt(lines, player.time) : -1;
   const currentId = current >= 0 ? lines[current]?.id : undefined;
 
@@ -103,7 +112,6 @@ export function TranscriptPanel({
     return <EmptyState size="compact" title="No transcript yet" description="The transcript appears here once the recording is processed." />;
   }
 
-  let lastTopic = -2;
   return (
     <div className="grid min-w-0 gap-3">
       <div className="flex flex-wrap items-center gap-2">
@@ -138,16 +146,13 @@ export function TranscriptPanel({
         {visible.length === 0 && (
           <p className="py-6 text-center text-small text-ink-3">No lines mention “{query}”.</p>
         )}
-        {visible.map((l) => {
-          const ti = topics.length ? topicIndexAt(topics, l.startSec) : -1;
-          const head = ti !== lastTopic && ti >= 0 && !query ? topics[ti] : undefined;
-          lastTopic = ti;
+        {withHeads.map(({ l, head }) => {
           const on = l.id === currentId;
           return (
             <div key={l.id}>
               {head && (
                 <p className="eyebrow mt-3 mb-1 px-2">
-                  {ti + 1}. {head.title}
+                  {head.index + 1}. {head.title}
                 </p>
               )}
               <div
