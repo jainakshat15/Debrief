@@ -193,6 +193,17 @@ describe('notify', () => {
 });
 
 describe('usage + audit + billing', () => {
+  it('records platform.signed_in with the person’s main role', async () => {
+    const { trackSignIn } = await import('@/lib/auth/server');
+    const teacher = await makeTeacher();
+    const s = await makeStudent({ orgId: teacher.orgId, teacherId: teacher.userId });
+    await trackSignIn(teacher.userId);
+    await trackSignIn(s.userId);
+    const rows = await getDb().select().from(usageEvents).where(eq(usageEvents.event, 'platform.signed_in'));
+    expect(rows.find((r) => r.userId === teacher.userId)).toMatchObject({ role: 'teacher', orgId: teacher.orgId });
+    expect(rows.find((r) => r.userId === s.userId)).toMatchObject({ role: 'student' });
+  });
+
   it('tracks events and aggregates them for the dashboard', async () => {
     const teacher = await makeTeacher({ features: ['quizzes', 'content_library', 'student_portal'] });
     const s = await makeStudent({ orgId: teacher.orgId, teacherId: teacher.userId });
