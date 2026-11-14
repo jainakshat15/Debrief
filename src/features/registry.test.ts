@@ -83,12 +83,17 @@ describe('feature registry', () => {
     expect(getContributions(NONE, 'classTabs')).toEqual([]);
     const teacherTabs = getContributions(ALL, 'classTabs', { audience: 'teacher' });
     expect(teacherTabs.every((t) => t.audience === 'teacher')).toBe(true);
-    expect(teacherTabs.map((t) => t.id)).toEqual([
-      'summaries.summary',
-      'recording.recording',
-      'class_qa.questions',
-      'attendance.attendance',
-    ]);
+    expect(teacherTabs.map((t) => t.id)).toEqual(
+      expect.arrayContaining([
+        'summaries.summary',
+        'recording.recording',
+        'class_qa.questions',
+        'attendance.attendance',
+      ]),
+    );
+    expect(teacherTabs.map((t) => t.order)).toEqual(
+      [...teacherTabs.map((t) => t.order)].sort((a, b) => a - b),
+    );
     const studentTabs = getContributions(new Set<FeatureKey>(['recording']), 'classTabs', {
       audience: 'student',
     });
@@ -126,10 +131,14 @@ describe('feature registry', () => {
     for (const mod of mods) expect(typeof mod.default).toBe('function');
   });
 
-  it('has no assistant tools yet', async () => {
-    expect(await loadAssistantToolsFor(ALL)).toEqual([]);
-    expect(allAssistantTools).toEqual([]);
-    expect(assistantToolsFor(ALL)).toEqual([]);
+  it('offers assistant tools only for effective features, with unique names', async () => {
+    const names = allAssistantTools.map((t) => t.name);
+    expect(new Set(names).size).toBe(names.length);
+    expect((await loadAssistantToolsFor(ALL)).length).toBe(allAssistantTools.length);
+    expect(assistantToolsFor(NONE)).toEqual([]);
+    expect(assistantToolsFor(new Set<FeatureKey>(['quizzes'])).every((t) => t.feature === 'quizzes')).toBe(
+      true,
+    );
   });
 
   it('registers platform and module jobs', () => {
