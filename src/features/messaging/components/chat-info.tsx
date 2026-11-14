@@ -6,7 +6,7 @@ import { Pencil, Plus, Users, Video, X } from 'lucide-react';
 import {
   Avatar,
   Button,
-  Checkbox,
+  CheckboxCard,
   Chip,
   Dialog,
   DialogBody,
@@ -305,9 +305,14 @@ function AddPeopleDialog({
               <p className="text-small text-ink-3">Everyone is already in this chat.</p>
             ) : (
               pool.map((s) => (
-                <Checkbox
+                <CheckboxCard
                   key={s.studentId}
-                  label={s.name}
+                  label={
+                    <span className="flex items-center gap-2">
+                      <Avatar name={s.name} size="xs" decorative />
+                      {s.name}
+                    </span>
+                  }
                   description={s.batches.join(', ') || 'No batch'}
                   checked={picked.includes(s.studentId)}
                   onCheckedChange={(v) =>

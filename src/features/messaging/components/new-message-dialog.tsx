@@ -5,7 +5,7 @@ import { MessageSquare, Users, Video } from 'lucide-react';
 import {
   Avatar,
   Button,
-  Checkbox,
+  CheckboxCard,
   Dialog,
   DialogBody,
   DialogContent,
@@ -124,10 +124,15 @@ function TeacherNew({
                 />
               ) : (
                 pool.map((s) => (
-                  <Checkbox
+                  <CheckboxCard
                     key={s.studentId}
                     disabled={!s.joined}
-                    label={s.name}
+                    label={
+                      <span className="flex items-center gap-2">
+                        <Avatar name={s.name} size="xs" decorative />
+                        {s.name}
+                      </span>
+                    }
                     description={
                       s.joined
                         ? s.batches.join(', ') || 'No batch'
