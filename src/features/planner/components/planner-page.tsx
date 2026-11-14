@@ -1,6 +1,7 @@
 import 'server-only';
 import NextLink from 'next/link';
 import { notFound, redirect } from 'next/navigation';
+import { connection } from 'next/server';
 import { Button, FeatureOffState, Page } from '@/components/ui';
 import { getSyllabusPickerData } from '@/features/syllabus';
 import { scheduleFormOptions } from '@/features/scheduling';
@@ -13,6 +14,8 @@ import { checkPlanRows, getPlan, listHolidays, listPlans } from '../server/servi
 import { PlannerEditor } from './planner-editor';
 
 async function context(): Promise<TeacherContext> {
+  // Per-request page: never prerender (the session and env are only known at request time).
+  await connection();
   try {
     return await getTeacherContext();
   } catch (error) {

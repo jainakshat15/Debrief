@@ -1,5 +1,6 @@
 import 'server-only';
 import { redirect } from 'next/navigation';
+import { connection } from 'next/server';
 import { getSyllabusPickerData } from '@/features/syllabus';
 import { getStudentContext, getTeacherContext, type StudentContext, type TeacherContext } from '@/lib/context';
 import { isAppError } from '@/lib/errors';
@@ -9,6 +10,8 @@ import { scheduleFormOptions } from './queries';
 
 /** Teacher context for a page; signed-out visitors go to sign-in (and come back). */
 export async function teacherPageContext(next: string): Promise<TeacherContext> {
+  // Per-request page: never prerender (the session and env are only known at request time).
+  await connection();
   try {
     return await getTeacherContext();
   } catch (error) {
@@ -18,6 +21,7 @@ export async function teacherPageContext(next: string): Promise<TeacherContext> 
 }
 
 export async function studentPageContext(next: string): Promise<StudentContext> {
+  await connection();
   try {
     return await getStudentContext();
   } catch (error) {

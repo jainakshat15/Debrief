@@ -1,4 +1,5 @@
 import NextLink from 'next/link';
+import { connection } from 'next/server';
 import { CalendarDays } from 'lucide-react';
 import { Button, Card, EmptyState, Section, Stack } from '@/components/ui';
 import { getStudentContext } from '@/lib/context';
@@ -9,6 +10,7 @@ import { listStudentClasses } from './server/queries';
 
 /** Student home: "Your classes" — the next upcoming classes, then the latest past ones. */
 export default async function UpcomingClassesWidget(_props: StudentHomeWidgetProps) {
+  await connection();
   const ctx = await getStudentContext();
   const now = new Date();
   const list = await listStudentClasses(ctx, { from: addDays(now, -30), to: addDays(now, 60) });
