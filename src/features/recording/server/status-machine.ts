@@ -1,30 +1,22 @@
 import type { ClassStatus } from '@/db/schema';
 import type { RecordingStatus } from '@/db/schema';
+import { canTransition } from '@/features/scheduling';
 
 /**
  * Pure state machines for a class and its recording (no I/O, unit tested).
  *
  * Class:     scheduled → bot_joining → recording → processing → needs_review → ready
  *            any active state → failed | cancelled;  failed → scheduled | bot_joining | processing (retry / upload)
+ *            (the table itself lives in scheduling's CLASS_TRANSITIONS; past classes without a recording are `completed`)
  * Recording: pending → joining → waiting_room → recording → processing → done;  any active → failed | deleted
  *
  * Webhooks can arrive late, twice or out of order, so transitions only ever move forward: a `bot.joining_call`
  * that arrives after `bot.in_call_recording` is ignored instead of moving the class backwards.
  */
 
-const CLASS_NEXT: Record<ClassStatus, readonly ClassStatus[]> = {
-  scheduled: ['bot_joining', 'recording', 'processing', 'failed', 'cancelled'],
-  bot_joining: ['recording', 'processing', 'failed', 'cancelled', 'scheduled'],
-  recording: ['processing', 'failed'],
-  processing: ['needs_review', 'failed'],
-  needs_review: ['ready', 'processing'],
-  ready: ['processing', 'needs_review'],
-  failed: ['scheduled', 'bot_joining', 'processing'],
-  cancelled: ['scheduled'],
-};
-
+/** Class transitions have one source of truth: scheduling's `CLASS_TRANSITIONS` (recording depends on scheduling). */
 export function canTransitionClass(from: ClassStatus, to: ClassStatus): boolean {
-  return from === to || CLASS_NEXT[from].includes(to);
+  return canTransition(from, to);
 }
 
 const RECORDING_RANK: Record<RecordingStatus, number> = {

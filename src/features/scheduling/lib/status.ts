@@ -9,12 +9,12 @@ import type { ClassStatus } from '@/db/schema/classes';
  */
 export const CLASS_TRANSITIONS: Readonly<Record<ClassStatus, readonly ClassStatus[]>> = {
   scheduled: ['bot_joining', 'recording', 'processing', 'cancelled', 'completed', 'failed'],
-  bot_joining: ['recording', 'failed', 'scheduled', 'completed', 'cancelled'],
+  bot_joining: ['recording', 'processing', 'failed', 'scheduled', 'completed', 'cancelled'],
   recording: ['processing', 'failed'],
-  processing: ['needs_review', 'ready', 'failed'],
+  processing: ['needs_review', 'failed'],
   needs_review: ['ready', 'processing', 'failed'],
   ready: ['processing', 'needs_review'],
-  failed: ['processing', 'scheduled', 'completed'],
+  failed: ['processing', 'scheduled', 'bot_joining', 'completed'],
   cancelled: ['scheduled'],
   completed: ['processing'],
 };
