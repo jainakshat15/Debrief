@@ -8,7 +8,7 @@ import { createTestDb, type TestDb } from '@/lib/db/test-db';
 import type { FeatureKey } from '@/lib/features/keys';
 import { actAs, makeTeacher, platformOn } from '@/lib/testing';
 import { setTeacherFeatures } from '@/lib/tenancy';
-import { loadQuiz } from '@/features/quizzes/server/builder';
+import { loadQuiz } from '@/features/quizzes';
 import { draftQuestionsAction, refineAction, startGenerationAction } from './actions';
 import type { AiQuestion } from './schemas';
 import { distribute, sanitizeQuestion, sanitizeQuestions } from './lib/sanitize';

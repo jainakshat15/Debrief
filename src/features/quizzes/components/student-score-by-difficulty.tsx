@@ -2,7 +2,7 @@ import 'server-only';
 import { Card, CardBody, CardHeader } from '@/components/ui';
 import type { TeacherContext } from '@/lib/context';
 import { isEnabled } from '@/lib/features';
-import { ScoreByDifficulty } from '@/features/difficulty/components/score-by-difficulty';
+import { ScoreByDifficulty } from '@/features/difficulty';
 import { getStudentScoreByDifficulty } from '../server/results';
 
 /**

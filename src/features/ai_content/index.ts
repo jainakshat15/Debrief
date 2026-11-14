@@ -1,5 +1,8 @@
 /**
- * Public API of this module. Other features may import only from here (and must list this feature in
- * manifest.dependsOn or check isEnabled() first). Export types and server functions only — never components.
+ * Public API of ai_content (isomorphic: client components only — server logic stays behind its actions and job).
+ * Callers must only render these when `ai_content` is effective for the teacher.
  */
 export { manifest } from './manifest';
+export { GenerateDialog, type GenerateDialogProps } from './components/generate-dialog';
+export { GenerationProgress } from './components/generation-progress';
+export { RefineMenu } from './components/refine-menu';
