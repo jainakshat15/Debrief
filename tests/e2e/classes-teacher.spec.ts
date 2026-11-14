@@ -95,7 +95,9 @@ test('planner: fill from a chapter and schedule the plan', async ({ page }, info
   const fill = page.getByRole('dialog', { name: 'Fill from chapter' });
   await fill.getByRole('button', { name: 'Grade 10-A' }).click();
   await pick(page, /^Chapter/, 'Argumentative Writing');
-  await fill.getByLabel('Time').fill(info.project.name === 'phone' ? '20:10' : '19:05');
+  // A time no earlier run used, so the rows are ready (not clashing with classes from previous runs).
+  const t = Math.floor(Date.now() / 60_000);
+  await fill.getByLabel('Time').fill(`${String(6 + (t % 15)).padStart(2, '0')}:${String(Math.floor(t / 15) % 60).padStart(2, '0')}`);
   await fill.getByRole('button', { name: 'Add classes to the plan' }).click();
   await expect(page.getByText(/classes added to the plan/)).toBeVisible({ timeout: 20_000 });
   await page.getByLabel('Plan name').fill(`Essay plan ${info.project.name} ${Date.now() % 100000}`);
@@ -103,6 +105,6 @@ test('planner: fill from a chapter and schedule the plan', async ({ page }, info
   await expect(page.getByText('Draft saved').first()).toBeVisible();
   await page.getByRole('button', { name: /Schedule all \(\d+\)/ }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: /^Schedule \d+ class/ }).click();
-  await expect(page.getByText(/classes scheduled/)).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText(/[1-9]\d* classes scheduled/)).toBeVisible({ timeout: 30_000 });
   await expect(page.getByRole('link', { name: 'Scheduled ✓' }).first()).toBeVisible();
 });
