@@ -423,6 +423,16 @@
 
   /* Height of the phone bottom tab bar. Anything fixed to the bottom sits at calc(16px + var(--mob-bottom)). */
   --mob-bottom: 0px;
+  /* Extra room toasts leave above a sticky footer action bar on phones (see [data-sticky-footer] below). */
+  --toast-bottom: 0px;
+}
+
+/* Phones: a sticky footer action bar (onboarding, long forms) marks itself with data-sticky-footer so toasts sit
+   above it instead of covering its buttons. */
+@media (max-width: 639px) {
+  :root:has([data-sticky-footer]) {
+    --toast-bottom: calc(var(--control-h) + 28px + env(safe-area-inset-bottom, 0px));
+  }
 }
 
 @media (max-width: 900px) {

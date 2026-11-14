@@ -22,7 +22,7 @@ const steps: StepperStep[] = [
 const navGroups: NavGroup[] = [
   {
     items: [
-      { label: "Dashboard", href: "/dev/ui", icon: "house", match: "exact" },
+      { label: "Dashboard", href: "/dev/ui", icon: "House", match: "exact" },
       { label: "Classes", href: "/dev/ui/classes", icon: <CalendarDays aria-hidden className="size-[18px]" />, badge: 7 },
       { label: "Messages", href: "/dev/ui/messages", icon: <MessageSquare aria-hidden className="size-[18px]" />, badge: 3, badgeTone: "danger" },
     ],
@@ -145,13 +145,13 @@ export function NavigationSection() {
 
       <Demo title="NavList" note="Longest matching href is current. Collapsed shows icons with tooltips; grid is used in the phone More sheet.">
         <div className="w-60 rounded-md border border-line bg-surface p-3">
-          <NavList groups={navGroups} pathname="/dev/ui/classes/cls_1" iconMap={{ house: House }} label="Gallery nav" />
+          <NavList groups={navGroups} pathname="/dev/ui/classes/cls_1" iconMap={{ House }} label="Gallery nav" />
         </div>
         <div className="rounded-md border border-line bg-surface p-3">
-          <NavList groups={navGroups} pathname="/dev/ui/messages" iconMap={{ house: House }} collapsed label="Collapsed gallery nav" />
+          <NavList groups={navGroups} pathname="/dev/ui/messages" iconMap={{ House }} collapsed label="Collapsed gallery nav" />
         </div>
         <div className="w-full max-w-sm rounded-md border border-line bg-surface p-3">
-          <NavList groups={navGroups} pathname="/dev/ui" iconMap={{ house: House }} layout="grid" label="Grid gallery nav" />
+          <NavList groups={navGroups} pathname="/dev/ui" iconMap={{ House }} layout="grid" label="Grid gallery nav" />
         </div>
       </Demo>
     </DemoSection>

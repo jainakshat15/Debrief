@@ -16,6 +16,7 @@ import {
 } from "./calendar-utils";
 import { Popover, PopoverContent, PopoverTrigger } from "./popover";
 import { useIsPhone } from "./use-media-query";
+import { useViewerLocale, wallClockIn } from "./viewer-locale";
 
 export interface CalendarMonthProps {
   /** Any date inside the month to show. */
@@ -33,7 +34,7 @@ export interface CalendarMonthProps {
   renderEvent?: (event: CalendarEvent) => ReactNode;
   /** Events shown per day before "+N more". */
   maxEventsPerDay?: number;
-  /** Today's date (pass it for deterministic rendering; defaults to the current date). */
+  /** Today's date (pass it for deterministic rendering; defaults to today in the viewer's time zone). */
   today?: Date;
   className?: string;
 }
@@ -47,14 +48,16 @@ export function CalendarMonth({
   selectedDate,
   onSelectedDateChange,
   weekStartsOn = 1,
-  locale,
+  locale: localeProp,
   renderEvent,
   maxEventsPerDay = 3,
   today: todayProp,
   className,
 }: CalendarMonthProps) {
   const isPhone = useIsPhone();
-  const [fallbackToday] = useState(() => new Date());
+  const viewer = useViewerLocale();
+  const locale = localeProp ?? viewer.locale;
+  const [fallbackToday] = useState(() => wallClockIn(viewer.timeZone));
   const today = todayProp ?? fallbackToday;
   const weeks = useMemo(() => monthMatrix(month, weekStartsOn), [month, weekStartsOn]);
   const [innerSelected, setInnerSelected] = useState<Date>(() => (sameMonth(today, month) ? today : new Date(month.getFullYear(), month.getMonth(), 1)));

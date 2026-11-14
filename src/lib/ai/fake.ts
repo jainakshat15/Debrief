@@ -1,4 +1,6 @@
+import { contentText } from './content';
 import type {
+  AiMessage,
   AiProvider,
   AiToolCall,
   JsonSchema,
@@ -109,10 +111,16 @@ export function sampleFromSchema(schema: JsonSchema, depth = 0, key = 'value'): 
   }
 }
 
+/** Rough prompt size: text length, plus a fixed 1000 characters per image or PDF part. */
+function messageChars(m: AiMessage): number {
+  if (typeof m.content === 'string') return m.content.length;
+  return m.content.reduce((n, p) => n + (p.type === 'text' ? p.text.length : 1000), 0);
+}
+
 function lastUserText(req: ProviderRequest): string {
   for (let i = req.messages.length - 1; i >= 0; i--) {
     const m = req.messages[i];
-    if (m?.role === 'user') return m.content;
+    if (m?.role === 'user') return contentText(m.content);
   }
   return '';
 }
@@ -138,7 +146,7 @@ function respond(req: ProviderRequest): ProviderResponse {
   } else {
     text = `[fake:${req.task}] ${lastUserText(req).slice(0, 200)}`.trim();
   }
-  const promptChars = req.messages.reduce((n, m) => n + m.content.length, 0);
+  const promptChars = req.messages.reduce((n, m) => n + messageChars(m), 0);
   const promptTokens = Math.ceil(promptChars / 4);
   const completionTokens = Math.ceil(text.length / 4);
   return {

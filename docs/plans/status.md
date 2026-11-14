@@ -30,21 +30,21 @@ Updated 2026-11-14.
 13. DONE: `digest` email template (intro + titled item lists with links + button); the daily digest uses it.
 14. DONE: `notify()` resolves each recipient's preferences (type → feature → caller default), emails instantly only when wanted and marks `emailedAt`; `notifyUsers()` is a thin layer (catalog defaults, dedupe, bell data).
 15. DONE: the student home shows one block per concept: "Due next" (student_portal), "Your classes" (scheduling), "New for you" (content_library). All three are gated per teacher with the portal.
-16. Teachers default to their personal workspace; seed/demo should open Priya in BrightPath (set default active workspace to last used).
+16. DONE: no cookie → last-used workspace (`teacher_profiles.lastActiveOrgId`, saved by `setActiveWorkspace`) → most active (batches + classes) → personal; seed opens Priya/Rahul/Fatima in BrightPath (migration `0002_last_active_workspace`).
 17. OPEN (assistant agent): messaging assistant tools (list chats, post to batch) — owned by the phase-3 assistant work.
-18. Shell: accept manifest (PascalCase lucide) icon names directly; remove the mapping in _platform/shell/nav.tsx.
+18. DONE: manifests' PascalCase lucide names go straight to the shell; `NAV_ICONS` is now a PascalCase-keyed typed map (only nav icons bundled), mapping removed from nav.tsx, `shell/nav.test.ts` checks every manifest icon resolves.
 19. DONE: `src/proxy.ts` sets `x-pathname`/`x-search` and redirects signed-out visitors with the real `next`; the teacher shell redirects to onboarding on the server (`getRequestPathname()`). The route guard stays a `usePathname()` client check (server-rendered correctly) because layouts don't re-render on soft navigation.
 20. OPEN (assistant agent): `shellSlots` contribution kind for the assistant panel (_platform/shell/slots.tsx).
 21. DONE: PGlite and local files default to `DATA_DIR` (per-checkout folder in the user data dir, outside the repo).
-22. Toasts overlap sticky footer actions on phone pages without a tab bar (onboarding) — offset the Toaster.
-23. Hydration warning on /teach/settings?section=account at 390px (ThemeSwitch).
+22. DONE: elements with `data-sticky-footer` (FormActions sticky, onboarding footers) raise `--toast-bottom` on phones; the Toaster adds it to its offset.
+23. DONE: cause was ThemeProvider's context changing after hydration and leaking into late-hydrating Suspense sections; `useTheme()` now reads the store per component with useSyncExternalStore (repro test in theme-switch.test.tsx).
 24. DONE: removed "Quizzes to take" and "Work due"; "Due next" is built on `listStudentWork` + `listStudentQuizzes`. "Work to grade" now reads `listUngradedQuizAnswers` (one item per attempt) and its own quiz query is deleted.
 25. DONE: assignment form uses `DifficultyField` and the content_library material picker (see #5).
 26. DONE: quiz questions have a Section input; the quiz intro shows topic names; library filters live in the URL and there is a "Highest average score" sort.
 27. DONE: the generate job checks the feature itself and marks drafts `skipped` (new generation state; the UI shows a warning with Try again).
 28. DONE: kept `scheduling.upcoming-classes` and gave it portal gating and a "Live now" badge; removed `student_portal.your-classes` and its `upcomingClasses` query.
-29. ClassTab: optional `statuses` filter to hide tabs per class status.
-30. Contribution points: classes-page header actions (recording: "Record by link", "Upload a recording"); calendar events (assignment deadlines).
-31. lib/ai: multimodal messages (scanned syllabus import from images/PDF scans).
-32. CalendarEventChip: dashed "planned" variant; date components should take the viewer's locale by default (hydration mismatch otherwise).
+29. DONE: `ClassTab.statuses?: ClassStatus[]`, applied by `getClassTabs(features, audience, { status })` on the class page; documented in scheduling.md.
+30. DONE: `classesHeaderActions` (rendered in the /teach/classes header — recording should contribute "Record by link" / "Upload a recording" there) and `calendarEvents` (teacher + student calendars, per-teacher student gating); assignments contributes deadlines.
+31. DONE: `AiContentPart` (text / image / PDF `file`) for generate/generateObject/stream + `pdfEngine`; fake records parts; syllabus import reads scanned PDFs and photos (upload, ≤ 8 MB).
+32. DONE: `variant: 'planned'` (dashed) on CalendarEventChip/CalendarAgenda, used for planner rows and draft deadlines; `ViewerLocaleProvider` (shells pass viewer zone) gives date components locale + "today/now" instead of device defaults.
 33. DONE: `AUTH_RATE_LIMIT` (default on in production) and `AUTH_SIGN_IN_MAX_PER_MINUTE`; Playwright turns the limit off.

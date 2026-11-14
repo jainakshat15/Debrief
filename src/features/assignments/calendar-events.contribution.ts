@@ -12,7 +12,9 @@ import { audienceMatches } from './server/roster';
  * see shared or closed assignments for their batches or them, only from teachers the calendar passed in (those with
  * the student side of `assignments` on). The calendar only calls this when `assignments` is effective.
  */
-export default async function loadCalendarEvents(query: CalendarEventsQuery): Promise<ContributedCalendarEvent[]> {
+export default async function loadCalendarEvents(
+  query: CalendarEventsQuery,
+): Promise<ContributedCalendarEvent[]> {
   return query.audience === 'teacher' ? teacherDeadlines(query) : studentDeadlines(query);
 }
 
@@ -25,7 +27,9 @@ async function batchIdsOf(assignmentIds: string[]): Promise<Map<string, string[]
   const rows = await getDb()
     .select({ assignmentId: assignmentAudiences.assignmentId, batchId: assignmentAudiences.batchId })
     .from(assignmentAudiences)
-    .where(and(inArray(assignmentAudiences.assignmentId, assignmentIds), isNotNull(assignmentAudiences.batchId)));
+    .where(
+      and(inArray(assignmentAudiences.assignmentId, assignmentIds), isNotNull(assignmentAudiences.batchId)),
+    );
   for (const r of rows) {
     if (!r.batchId) continue;
     const list = out.get(r.assignmentId) ?? [];

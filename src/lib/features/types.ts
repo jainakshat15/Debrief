@@ -1,4 +1,5 @@
 import type { ComponentType } from 'react';
+import type { ClassStatus } from '@/db/schema/classes';
 import type { CoreModuleKey, FeatureKey } from './keys';
 
 export type FeatureCategory =
@@ -20,7 +21,7 @@ export interface FeatureDefinition {
   studentBenefit: string | null;
 }
 
-/** lucide-react icon name in PascalCase, e.g. "CalendarDays". The shell resolves it. */
+/** lucide-react icon name in PascalCase, e.g. "CalendarDays". The shell resolves it with NAV_ICONS (components/shell/nav-icons.ts). */
 export type IconName = string;
 
 export type NavAudience = 'teacher' | 'student' | 'admin' | 'institute';
@@ -53,6 +54,11 @@ export interface ClassTab {
   label: string;
   order: number;
   audience: 'teacher' | 'student';
+  /**
+   * Class statuses the tab shows for (e.g. a Recording tab only once the class was recorded). Omit to show the tab
+   * for every status. Applied by the class page (`getClassTabs(effective, audience, { status })`).
+   */
+  statuses?: readonly ClassStatus[];
   component: LazyComponent<ClassTabProps>;
 }
 
@@ -93,6 +99,84 @@ export interface SettingsSection {
   load: LazyComponent<SettingsSectionProps>;
 }
 
+/** Props of a classes-page header action (`/teach/classes`). */
+export interface ClassesHeaderActionProps {
+  orgId: string;
+  teacherId: string;
+}
+
+/**
+ * A button (or small menu) in the teacher classes page header, next to "Calendar" and "Schedule class" — e.g.
+ * recording's "Record by link" / "Upload a recording". The component renders its own dialog and must handle its errors.
+ */
+export interface ClassesHeaderAction {
+  id: string;
+  order: number;
+  load: LazyComponent<ClassesHeaderActionProps>;
+}
+
+/** Who a calendar is for and which window it shows. */
+export type CalendarEventsQuery =
+  | {
+      audience: 'teacher';
+      userId: string;
+      /** The teacher's active workspace. */
+      orgId: string;
+      teacherId: string;
+      from: Date;
+      to: Date;
+      /** The viewer's IANA time zone. */
+      timeZone: string;
+    }
+  | {
+      audience: 'student';
+      userId: string;
+      /** The student's roster entries across workspaces (roster id, workspace, active batches). */
+      rosters: { studentId: string; orgId: string; batchIds: string[] }[];
+      /**
+       * Only the (teacher, workspace) pairs for which the contributing feature's student side is on — the calendar has
+       * already filtered them. Return only events owned by these teachers.
+       */
+      teachers: { teacherId: string; orgId: string }[];
+      from: Date;
+      to: Date;
+      timeZone: string;
+    };
+
+/** One event a feature adds to the scheduling calendar (teacher `/teach/calendar`, student `/learn/calendar`). */
+export interface ContributedCalendarEvent {
+  /** Unique across contributors, e.g. "asg_01…:due". */
+  id: string;
+  title: string;
+  start: Date;
+  /** 0 for a moment in time (a deadline). */
+  durationMin: number;
+  /** Short status/kind text, also read out to screen readers ("Due", "Planned"). */
+  status?: string;
+  subtitle?: string;
+  href?: string;
+  /** A calendar tone (see CalendarTone in components/ui); default "warning". */
+  tone?: 'accent' | 'info' | 'warning' | 'danger' | 'success' | 'neutral';
+  /** `planned` draws a dashed chip (not scheduled yet). Default `solid`. */
+  variant?: 'solid' | 'planned';
+  /** For the calendar's batch / subject filters. */
+  batchIds: string[];
+  subjectId: string | null;
+}
+
+/** The contributing module's default export. Must scope its queries by the query's teacher/workspace or students. */
+export type CalendarEventsLoaderFn = (query: CalendarEventsQuery) => Promise<ContributedCalendarEvent[]>;
+
+/**
+ * Extra events on the scheduling calendar (e.g. assignment deadlines). Only effective features' contributions run;
+ * for students, the calendar passes only the teachers whose student side of the feature is on.
+ */
+export interface CalendarEventsContribution {
+  id: string;
+  order: number;
+  load: () => Promise<{ default: CalendarEventsLoaderFn }>;
+}
+
 /** A module's assistant tools, loaded lazily. The tool type lives in `@/lib/ai/tools`. */
 export type AssistantToolsLoader = () => Promise<{ assistantTools: readonly unknown[] }>;
 
@@ -120,6 +204,10 @@ export interface ModuleContributions {
   dashboardWidgets?: readonly DashboardWidget[];
   studentHomeWidgets?: readonly StudentHomeWidget[];
   settingsSections?: readonly SettingsSection[];
+  /** Buttons in the teacher classes page header. */
+  classesHeaderActions?: readonly ClassesHeaderAction[];
+  /** Extra events on the scheduling calendar (teacher and student). */
+  calendarEvents?: readonly CalendarEventsContribution[];
   assistantTools?: AssistantToolsLoader;
   /** Read access to files with `files.feature = <this key>`. */
   fileAccess?: FileAccessLoader;

@@ -1,0 +1,2 @@
+ALTER TABLE "teacher_profiles" ADD COLUMN "last_active_org_id" text;--> statement-breakpoint
+ALTER TABLE "teacher_profiles" ADD CONSTRAINT "teacher_profiles_last_active_org_id_organizations_id_fk" FOREIGN KEY ("last_active_org_id") REFERENCES "public"."organizations"("id") ON DELETE set null ON UPDATE no action;

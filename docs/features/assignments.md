@@ -81,6 +81,13 @@ difficulty only with `difficulty` on; class picker only with `scheduling` on; su
 with `syllabus` on (student topic names: the teacher's `syllabus` student side); study material picker, sharing and the
 student's material list only with `content_library` on (`server/material.ts` checks `isEnabled` itself).
 
+**Deadlines on the calendar** (`calendarEvents: assignments.deadlines` → `calendar-events.contribution.ts`): teachers
+see their own assignments due in the calendar window in the active workspace (drafts dashed, "Draft due"; shared and
+closed ones solid, "Due"), linking to `/teach/assignments/[id]`; students see shared/closed assignments for their
+batches or them, only from teachers whose student side of `assignments` is on (the calendar passes those teachers),
+linking to `/learn/assignments/[id]`. Only when `assignments` and `scheduling` are effective. Tested in
+`src/features/scheduling/server/calendar-events.test.ts`.
+
 ## Assistant tools
 
 Read: `assignments_work_to_grade`, `assignments_status`. Action (confirmation): `assignments_create`,

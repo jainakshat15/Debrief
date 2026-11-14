@@ -71,13 +71,13 @@ export async function InstituteShell({ slug, children }: { slug: string; childre
                 id: m.orgId,
                 label: `Open ${m.orgName}`,
                 href: `/institute/${m.orgSlug}`,
-                icon: 'institutes',
+                icon: 'Building2',
               }))
             : undefined
         }
         accountItems={[
           ...(teachingWorkspaces(viewer).length
-            ? [{ id: 'teach', label: 'Back to teaching', href: '/teach', icon: 'teachers' }]
+            ? [{ id: 'teach', label: 'Back to teaching', href: '/teach', icon: 'GraduationCap' }]
             : []),
           ...crossRoleLinks(viewer, 'teacher').filter((i) => i.id !== `inst-${ctx.orgId}`),
         ]}

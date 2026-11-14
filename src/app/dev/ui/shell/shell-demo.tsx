@@ -18,52 +18,52 @@ const NAV: Record<ShellVariant, NavGroup[]> = {
   teacher: [
     {
       items: [
-        { label: "Dashboard", href: "/dev/ui/shell", icon: "dashboard", match: "exact" },
-        { label: "Classes", href: "/dev/ui/shell/classes", icon: "classes", badge: 7 },
-        { label: "Calendar", href: "/dev/ui/shell/calendar", icon: "calendar" },
-        { label: "Messages", href: "/dev/ui/shell/messages", icon: "messages", badge: 11, badgeTone: "accent" },
-        { label: "Plan classes", href: "/dev/ui/shell/plan", icon: "planner" },
-        { label: "Content library", href: "/dev/ui/shell/library", icon: "library", badge: 14 },
-        { label: "Assignments", href: "/dev/ui/shell/assignments", icon: "assignments", badge: "1 to grade" },
-        { label: "Students", href: "/dev/ui/shell/students", icon: "students", badge: 10 },
+        { label: "Dashboard", href: "/dev/ui/shell", icon: "LayoutDashboard", match: "exact" },
+        { label: "Classes", href: "/dev/ui/shell/classes", icon: "Video", badge: 7 },
+        { label: "Calendar", href: "/dev/ui/shell/calendar", icon: "Calendar" },
+        { label: "Messages", href: "/dev/ui/shell/messages", icon: "MessageSquare", badge: 11, badgeTone: "accent" },
+        { label: "Plan classes", href: "/dev/ui/shell/plan", icon: "CalendarClock" },
+        { label: "Content library", href: "/dev/ui/shell/library", icon: "Library", badge: 14 },
+        { label: "Assignments", href: "/dev/ui/shell/assignments", icon: "ClipboardList", badge: "1 to grade" },
+        { label: "Students", href: "/dev/ui/shell/students", icon: "Users", badge: 10 },
       ],
     },
-    { label: "Settings", items: [{ label: "Features & billing", href: "/dev/ui/shell/features", icon: "features" }] },
+    { label: "Settings", items: [{ label: "Features & billing", href: "/dev/ui/shell/features", icon: "ToggleRight" }] },
   ],
   student: [
     {
       items: [
-        { label: "Home", href: "/dev/ui/shell", icon: "home", match: "exact" },
-        { label: "Assignments", href: "/dev/ui/shell/assignments", icon: "assignments" },
-        { label: "Marks", href: "/dev/ui/shell/marks", icon: "marks" },
-        { label: "Messages", href: "/dev/ui/shell/messages", icon: "messages", badge: 3 },
-        { label: "Classes", href: "/dev/ui/shell/classes", icon: "classes" },
-        { label: "Library", href: "/dev/ui/shell/library", icon: "library" },
+        { label: "Home", href: "/dev/ui/shell", icon: "House", match: "exact" },
+        { label: "Assignments", href: "/dev/ui/shell/assignments", icon: "ClipboardList" },
+        { label: "Marks", href: "/dev/ui/shell/marks", icon: "Trophy" },
+        { label: "Messages", href: "/dev/ui/shell/messages", icon: "MessageSquare", badge: 3 },
+        { label: "Classes", href: "/dev/ui/shell/classes", icon: "Video" },
+        { label: "Library", href: "/dev/ui/shell/library", icon: "Library" },
       ],
     },
   ],
   admin: [
     {
       items: [
-        { label: "Overview", href: "/dev/ui/shell", icon: "dashboard", match: "exact" },
-        { label: "Features", href: "/dev/ui/shell/features", icon: "features" },
-        { label: "Pricing", href: "/dev/ui/shell/pricing", icon: "billing" },
-        { label: "AI tiers", href: "/dev/ui/shell/ai", icon: "assistant" },
-        { label: "Usage", href: "/dev/ui/shell/usage", icon: "usage" },
-        { label: "Institutes", href: "/dev/ui/shell/institutes", icon: "institutes" },
-        { label: "Teachers", href: "/dev/ui/shell/teachers", icon: "teachers" },
+        { label: "Overview", href: "/dev/ui/shell", icon: "LayoutDashboard", match: "exact" },
+        { label: "Features", href: "/dev/ui/shell/features", icon: "ToggleRight" },
+        { label: "Pricing", href: "/dev/ui/shell/pricing", icon: "CreditCard" },
+        { label: "AI tiers", href: "/dev/ui/shell/ai", icon: "Sparkles" },
+        { label: "Usage", href: "/dev/ui/shell/usage", icon: "BarChart3" },
+        { label: "Institutes", href: "/dev/ui/shell/institutes", icon: "Building2" },
+        { label: "Teachers", href: "/dev/ui/shell/teachers", icon: "GraduationCap" },
       ],
     },
   ],
   institute: [
     {
       items: [
-        { label: "Overview", href: "/dev/ui/shell", icon: "dashboard", match: "exact" },
-        { label: "Teachers", href: "/dev/ui/shell/teachers", icon: "teachers" },
-        { label: "Batches", href: "/dev/ui/shell/batches", icon: "batches" },
-        { label: "Students", href: "/dev/ui/shell/students", icon: "students" },
-        { label: "Features", href: "/dev/ui/shell/features", icon: "features" },
-        { label: "Settings", href: "/dev/ui/shell/settings", icon: "settings" },
+        { label: "Overview", href: "/dev/ui/shell", icon: "LayoutDashboard", match: "exact" },
+        { label: "Teachers", href: "/dev/ui/shell/teachers", icon: "GraduationCap" },
+        { label: "Batches", href: "/dev/ui/shell/batches", icon: "Layers" },
+        { label: "Students", href: "/dev/ui/shell/students", icon: "Users" },
+        { label: "Features", href: "/dev/ui/shell/features", icon: "ToggleRight" },
+        { label: "Settings", href: "/dev/ui/shell/settings", icon: "Settings" },
       ],
     },
   ],
@@ -76,8 +76,8 @@ const WORKSPACES: Workspace[] = [
 ];
 
 const ACCOUNT: AccountItem[] = [
-  { label: "Profile", href: "/dev/ui/shell/profile", icon: "profile" },
-  { label: "Settings", href: "/dev/ui/shell/settings", icon: "settings" },
+  { label: "Profile", href: "/dev/ui/shell/profile", icon: "User" },
+  { label: "Settings", href: "/dev/ui/shell/settings", icon: "Settings" },
 ];
 
 function isVariant(v: string | null): v is ShellVariant {
@@ -104,7 +104,7 @@ export function ShellDemo() {
         setActive(id);
         toast.success(`Switched to ${WORKSPACES.find((w) => w.id === id)?.name ?? "workspace"}`);
       }}
-      workspaceLinks={[{ label: "Join an institute", href: "/dev/ui/shell/join", icon: "institutes" }]}
+      workspaceLinks={[{ label: "Join an institute", href: "/dev/ui/shell/join", icon: "Building2" }]}
       accountItems={ACCOUNT}
       onSignOut={async () => {
         await new Promise((r) => setTimeout(r, 400));

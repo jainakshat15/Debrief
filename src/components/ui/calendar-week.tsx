@@ -7,6 +7,7 @@ import { CalendarEventChip } from "./calendar-event";
 import { dateKey, layoutDayEvents, minutesFromMidnight, sameDay, weekDays, type CalendarEvent } from "./calendar-utils";
 import { IconButton } from "./icon-button";
 import { useIsPhone } from "./use-media-query";
+import { useViewerLocale, wallClockIn } from "./viewer-locale";
 
 export interface CalendarWeekProps {
   /** First day of the week to show (use startOfWeek()). */
@@ -19,7 +20,7 @@ export interface CalendarWeekProps {
   onEventClick?: (event: CalendarEvent) => void;
   /** Makes each hour slot a button (e.g. "Schedule a class at 9:00"). */
   onSlotClick?: (start: Date) => void;
-  /** Current time for the "now" line and today highlight (pass it for deterministic rendering). */
+  /** Current time for the "now" line and today highlight (defaults to now in the viewer's time zone). */
   now?: Date;
   locale?: string;
   /** Height of one hour row in px. */
@@ -36,12 +37,14 @@ export function CalendarWeek({
   onEventClick,
   onSlotClick,
   now: nowProp,
-  locale,
+  locale: localeProp,
   hourHeight = 44,
   className,
 }: CalendarWeekProps) {
   const isPhone = useIsPhone();
-  const [fallbackNow] = useState(() => new Date());
+  const viewer = useViewerLocale();
+  const locale = localeProp ?? viewer.locale;
+  const [fallbackNow] = useState(() => wallClockIn(viewer.timeZone));
   const now = nowProp ?? fallbackNow;
   const days = useMemo(() => weekDays(weekStart), [weekStart]);
   const todayIndex = days.findIndex((d) => sameDay(d, now));

@@ -28,7 +28,9 @@ renders inside. Not switchable and not priced. Code: `src/features/_platform/**`
 
 - `teach/layout.tsx` → `TeacherShell`: signed-in check; until onboarding is done every `/teach/*` path goes to
   `/teach/onboarding` (rendered without the shell). Nav = `getNav('teacher', ctx.features)`; workspace switcher
-  (personal + institutes, `switchWorkspaceAction`); notification bell / assistant launcher only when `notifications` /
+  (personal + institutes, `switchWorkspaceAction`, which also saves `teacher_profiles.lastActiveOrgId` so the next
+  session without the cookie opens the last-used workspace; the demo seed opens Priya, Rahul and Fatima in
+  BrightPath); notification bell / assistant launcher only when `notifications` /
   `assistant` are effective; "Class recorder" footer when `recording` is on; role switch and institute console links in
   the user menu.
 - `learn/layout.tsx` → `StudentShell`: nav from the union of the student's teachers' student-side features. Without a
@@ -36,6 +38,11 @@ renders inside. Not switchable and not priced. Code: `src/features/_platform/**`
   email". `/learn/settings` and `/learn/join` always work.
 - `institute/[orgSlug]/layout.tsx` → `InstituteShell`: owners/admins (and platform admins); everyone else gets 404.
   The institute’s brand colour is applied through the workspace brand.
+- **Nav icons**: manifests name lucide icons in PascalCase (`'CalendarDays'`); `toShellNav` passes them through and
+  the shell resolves them with `NAV_ICONS` (`components/shell/nav-icons.ts`, only the icons nav uses).
+  `shell/nav.test.ts` fails when a manifest names an icon that isn't there.
+- **Viewer locale**: both shells mount `ViewerLocaleProvider` with the viewer's time zone, so date components render
+  the same on the server and in the browser.
 - **Route guard**: `route-features.ts` maps a path to its feature from the manifests' nav hrefs plus the route ownership
   table (`/teach/grading` → assignments, `/learn/marks` → assignments, …). The shells render `FeatureOffState` when the
   feature is off (teachers get "Open feature settings" when they can turn it on). Pages must still check on the server.

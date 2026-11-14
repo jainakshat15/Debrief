@@ -15,6 +15,13 @@
       "when": 1794679318708,
       "tag": "0001_phase2",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1794680117419,
+      "tag": "0002_last_active_workspace",
+      "breakpoints": true
     }
   ]
 }

@@ -1,7 +1,7 @@
-"use client";
+'use client';
 
-import { createContext, useContext, useLayoutEffect, useMemo, useSyncExternalStore, type ReactNode } from "react";
-import type { BrandPreset, ResolvedTheme, ThemePreference } from "./brand-presets";
+import { useLayoutEffect, useMemo, useSyncExternalStore, type ReactNode } from 'react';
+import type { BrandPreset, ResolvedTheme, ThemePreference } from './brand-presets';
 import {
   applyToDocument,
   getBrand,
@@ -10,7 +10,7 @@ import {
   setBrand,
   setPreference,
   subscribe,
-} from "./theme-store";
+} from './theme-store';
 
 export interface ThemeContextValue {
   /** What the user chose: light, dark or system. */
@@ -23,13 +23,20 @@ export interface ThemeContextValue {
   setBrand: (brand: BrandPreset) => void;
 }
 
-const ThemeContext = createContext<ThemeContextValue | null>(null);
+const serverPreference = (): ThemePreference => 'system';
+const serverResolved = (): ResolvedTheme => 'light';
+const serverBrand = (): BrandPreset => 'teal';
 
-const serverPreference = (): ThemePreference => "system";
-const serverResolved = (): ResolvedTheme => "light";
-const serverBrand = (): BrandPreset => "teal";
-
-function useThemeState(): ThemeContextValue {
+/**
+ * Theme state and setters, read straight from the cookie-backed store with `useSyncExternalStore`.
+ *
+ * Every consumer subscribes itself instead of reading a React context: a context value that changes right after the
+ * root hydrates (the device's saved theme differs from the server default) would propagate into Suspense boundaries
+ * that haven't hydrated yet (streamed sections such as /teach/settings?section=account) and make them render the new
+ * value against server HTML rendered with the default — a hydration mismatch. `useSyncExternalStore` renders the
+ * server snapshot while each component hydrates and switches to the real value right after.
+ */
+export function useTheme(): ThemeContextValue {
   const theme = useSyncExternalStore(subscribe, getPreference, serverPreference);
   const resolvedTheme = useSyncExternalStore(subscribe, getResolvedTheme, serverResolved);
   const brand = useSyncExternalStore(subscribe, getBrand, serverBrand);
@@ -40,20 +47,13 @@ function useThemeState(): ThemeContextValue {
 }
 
 /**
- * Provides theme state. The no-flash script in the root layout applies the theme before paint; this
- * provider keeps <html> in sync afterwards (system changes, dev Strict Mode remounts).
+ * Keeps <html> in sync with the theme store (system changes, dev Strict Mode remounts). The no-flash script in the
+ * root layout applies the theme before paint. Mount once, in the root layout; `useTheme()` works anywhere.
  */
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const value = useThemeState();
+  const { theme, resolvedTheme, brand } = useTheme();
   useLayoutEffect(() => {
     applyToDocument();
-  }, [value.theme, value.resolvedTheme, value.brand]);
-  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
-}
-
-/** Theme state and setters. Works inside or outside ThemeProvider (state lives in a cookie-backed store). */
-export function useTheme(): ThemeContextValue {
-  const ctx = useContext(ThemeContext);
-  const own = useThemeState();
-  return ctx ?? own;
+  }, [theme, resolvedTheme, brand]);
+  return children;
 }

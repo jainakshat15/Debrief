@@ -1,14 +1,16 @@
 import 'server-only';
-import { and, eq, inArray, isNull } from 'drizzle-orm';
+import { and, count, eq, inArray, isNull } from 'drizzle-orm';
 import { cookies } from 'next/headers';
 import { cache } from 'react';
 import {
   batches,
   batchTeachers,
+  classes,
   enrollments,
   memberships,
   organizations,
   students,
+  teacherProfiles,
   users,
   type MembershipRole,
   type OrgType,
@@ -187,18 +189,80 @@ export function teachingWorkspaces(viewer: Viewer): WorkspaceMembership[] {
   return viewer.memberships.filter((m) => m.roles.includes('teacher'));
 }
 
-/** Picks the active teaching workspace: the cookie if valid, else personal, else the first. Pure. */
+/** What to fall back on when the active-workspace cookie is missing or no longer valid. */
+export interface WorkspaceFallback {
+  /** `teacher_profiles.lastActiveOrgId` — the workspace the teacher last switched to. */
+  lastActiveOrgId?: string | null;
+  /** Teaching activity per workspace (batches taught + classes hosted). */
+  activity?: ReadonlyMap<string, number>;
+}
+
+/**
+ * Picks the active teaching workspace. Pure. Order: the cookie if valid → the last-used workspace (persisted by
+ * `setActiveWorkspace`) → the workspace with the most teaching activity (ties keep the personal-first order) →
+ * personal → the first teaching workspace. Every candidate is validated against the viewer's `teacher` memberships.
+ */
 export function pickTeachingWorkspace(
   viewer: Viewer,
   cookieOrgId: string | null,
+  fallback: WorkspaceFallback = {},
 ): WorkspaceMembership | null {
   const teaching = teachingWorkspaces(viewer);
+  const byId = (orgId: string | null | undefined) =>
+    orgId ? teaching.find((m) => m.orgId === orgId) : undefined;
   return (
-    teaching.find((m) => m.orgId === cookieOrgId) ??
+    byId(cookieOrgId) ??
+    byId(fallback.lastActiveOrgId) ??
+    mostActive(teaching, fallback.activity) ??
     teaching.find((m) => m.orgType === 'personal') ??
     teaching[0] ??
     null
   );
+}
+
+function mostActive(
+  teaching: WorkspaceMembership[],
+  activity: ReadonlyMap<string, number> | undefined,
+): WorkspaceMembership | undefined {
+  if (!activity) return undefined;
+  let best: WorkspaceMembership | undefined;
+  let bestScore = 0;
+  for (const m of teaching) {
+    const score = activity.get(m.orgId) ?? 0;
+    if (score > bestScore) {
+      best = m;
+      bestScore = score;
+    }
+  }
+  return best;
+}
+
+/** Loads the fallback inputs for `pickTeachingWorkspace` (only needed when the cookie doesn't resolve). */
+export async function loadWorkspaceFallback(userId: string): Promise<WorkspaceFallback> {
+  const db = getDb();
+  const [profileRows, batchRows, classRows] = await Promise.all([
+    db
+      .select({ lastActiveOrgId: teacherProfiles.lastActiveOrgId })
+      .from(teacherProfiles)
+      .where(eq(teacherProfiles.userId, userId))
+      .limit(1),
+    db
+      .select({ orgId: batchTeachers.orgId, n: count() })
+      .from(batchTeachers)
+      .innerJoin(batches, eq(batches.id, batchTeachers.batchId))
+      .where(and(eq(batchTeachers.userId, userId), isNull(batches.archivedAt)))
+      .groupBy(batchTeachers.orgId),
+    db
+      .select({ orgId: classes.orgId, n: count() })
+      .from(classes)
+      .where(eq(classes.teacherId, userId))
+      .groupBy(classes.orgId),
+  ]);
+  const activity = new Map<string, number>();
+  for (const r of [...batchRows, ...classRows]) {
+    activity.set(r.orgId, (activity.get(r.orgId) ?? 0) + Number(r.n));
+  }
+  return { lastActiveOrgId: profileRows[0]?.lastActiveOrgId ?? null, activity };
 }
 
 async function loadOrgSummary(orgId: string): Promise<OrgSummary | null> {
@@ -223,7 +287,12 @@ async function loadOrgSummary(orgId: string): Promise<OrgSummary | null> {
 const loadTeacherContext = cache(async (): Promise<TeacherContext> => {
   const viewer = await getViewer();
   const cookieStore = await cookies();
-  const active = pickTeachingWorkspace(viewer, cookieStore.get(ACTIVE_WORKSPACE_COOKIE)?.value ?? null);
+  const cookieOrgId = cookieStore.get(ACTIVE_WORKSPACE_COOKIE)?.value ?? null;
+  const teaching = teachingWorkspaces(viewer);
+  // Only hit the database for the fallback when the cookie doesn't name a workspace the viewer teaches in.
+  const needsFallback = teaching.length > 1 && !teaching.some((m) => m.orgId === cookieOrgId);
+  const fallback = needsFallback ? await loadWorkspaceFallback(viewer.userId) : {};
+  const active = pickTeachingWorkspace(viewer, cookieOrgId, fallback);
   if (!active) throw forbidden("You don't teach in any workspace yet.");
   return buildTeacherContext(viewer, active);
 });
@@ -251,8 +320,8 @@ async function buildTeacherContext(viewer: Viewer, active: WorkspaceMembership):
 }
 
 /**
- * The teacher's context in their active workspace (cookie validated against memberships; falls back to the personal
- * workspace). Requires the `teacher` role. Cached per request.
+ * The teacher's context in their active workspace (cookie validated against memberships; without a valid cookie:
+ * the last-used workspace, then the most active one, then personal — see `pickTeachingWorkspace`). Requires the `teacher` role. Cached per request.
  */
 export function getTeacherContext(): Promise<TeacherContext> {
   return loadTeacherContext();
@@ -266,12 +335,19 @@ export async function getTeacherContextFor(orgId: string): Promise<TeacherContex
   return buildTeacherContext(viewer, m);
 }
 
-/** Sets the active workspace cookie after checking the viewer teaches there. Call from a server action. */
+/**
+ * Sets the active workspace cookie after checking the viewer teaches there, and remembers it as the teacher's
+ * last-used workspace (a new device or session opens there too). Call from a server action.
+ */
 export async function setActiveWorkspace(orgId: string): Promise<void> {
   const viewer = await getViewer();
   if (!teachingWorkspaces(viewer).some((w) => w.orgId === orgId)) {
     throw forbidden("You don't teach in this workspace.");
   }
+  await getDb()
+    .update(teacherProfiles)
+    .set({ lastActiveOrgId: orgId })
+    .where(eq(teacherProfiles.userId, viewer.userId));
   const cookieStore = await cookies();
   cookieStore.set(ACTIVE_WORKSPACE_COOKIE, orgId, {
     httpOnly: true,

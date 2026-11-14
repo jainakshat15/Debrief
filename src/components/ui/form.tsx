@@ -172,6 +172,7 @@ export function FormActions({ sticky = false, align = "end", className, ...props
   return (
     <div
       data-slot="form-actions"
+      data-sticky-footer={sticky ? "" : undefined}
       className={cn(
         "flex flex-wrap items-center gap-2 max-sm:[&>*]:flex-1",
         align === "end" && "justify-end",

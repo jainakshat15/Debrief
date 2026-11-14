@@ -3,6 +3,7 @@ import NextLink from 'next/link';
 import { notFound } from 'next/navigation';
 import { Calendar, ChevronRight, Sparkles } from 'lucide-react';
 import { Button, Card, CardBody, Page, PageHeader } from '@/components/ui';
+import { getContributions } from '@/features/registry';
 import { isAppError } from '@/lib/errors';
 import { isEnabled } from '@/lib/features';
 import { formatDateTime } from '@/lib/dates';
@@ -18,7 +19,17 @@ import { ScheduleButton } from './schedule-class-dialog';
 export async function TeacherClassesPage() {
   const ctx = await teacherPageContext('/teach/classes');
   if (!isEnabled(ctx, 'scheduling')) return <FeatureOffPage feature="scheduling" audience="teacher" />;
-  const [classes, scheduleData] = await Promise.all([listClasses(ctx), loadScheduleFormData(ctx)]);
+  const [classes, scheduleData, headerActions] = await Promise.all([
+    listClasses(ctx),
+    loadScheduleFormData(ctx),
+    // Header buttons other features contribute (e.g. recording's "Record by link"), only for effective features.
+    Promise.all(
+      getContributions(ctx.features, 'classesHeaderActions').map(async (a) => ({
+        id: a.id,
+        Component: (await a.load()).default,
+      })),
+    ),
+  ]);
   const toReview = classes.filter((c) => c.phase === 'to_review');
   return (
     <Page>
@@ -30,6 +41,9 @@ export async function TeacherClassesPage() {
             <Button asChild iconLeft={<Calendar aria-hidden />}>
               <NextLink href="/teach/calendar">Calendar</NextLink>
             </Button>
+            {headerActions.map(({ id, Component }) => (
+              <Component key={id} orgId={ctx.orgId} teacherId={ctx.userId} />
+            ))}
             <ScheduleButton data={scheduleData} />
           </>
         }

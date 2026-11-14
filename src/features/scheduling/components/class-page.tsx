@@ -49,7 +49,7 @@ export function ClassPage({
   viewerTimeZone: string;
   subjects: PickerSubject[] | null;
 }) {
-  const tabs = getClassTabs(features, audience);
+  const tabs = getClassTabs(features, audience, { status: c.status });
   const upcoming = c.phase === 'upcoming';
   const active = pickClassTab(tabs, requestedTab, upcoming);
   const defaultTab = pickClassTab(tabs, null, upcoming);

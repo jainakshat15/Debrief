@@ -3,7 +3,7 @@ export { AssistantLauncher, type AssistantLauncherProps } from "./assistant-laun
 export { AuthLayout, type AuthLayoutProps } from "./auth-layout";
 export { BrandLogo, BrandMark } from "./brand-logo";
 export { MobileTabBar, type MobileTabBarProps } from "./mobile-tab-bar";
-export { NAV_ICONS, type NavIconName } from "./nav-icons";
+export { isNavIconName, NAV_ICONS, type NavIconName } from "./nav-icons";
 export { NavIcon } from "./nav-icon";
 export { NotificationBell, type NotificationBellProps } from "./notification-bell";
 export { OnboardingLayout, type OnboardingLayoutProps, type OnboardingStep } from "./onboarding-layout";

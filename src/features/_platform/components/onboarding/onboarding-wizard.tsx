@@ -549,7 +549,9 @@ function StepActions({
   skip?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-wrap items-center gap-2 border-t border-line pt-4 max-sm:sticky max-sm:bottom-0 max-sm:z-(--z-sticky) max-sm:-mx-(--gutter) max-sm:bg-surface max-sm:px-(--gutter) max-sm:pb-[calc(12px+env(safe-area-inset-bottom,0px))] max-sm:pt-3">
+    <div
+      data-sticky-footer=""
+      className="flex flex-wrap items-center gap-2 border-t border-line pt-4 max-sm:sticky max-sm:bottom-0 max-sm:z-(--z-sticky) max-sm:-mx-(--gutter) max-sm:bg-surface max-sm:px-(--gutter) max-sm:pb-[calc(12px+env(safe-area-inset-bottom,0px))] max-sm:pt-3">
       <Button variant="secondary" iconLeft={<ArrowLeft />} onClick={onBack}>
         Back
       </Button>

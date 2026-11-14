@@ -9,7 +9,8 @@ const DAY = 24 * 60 * 60 * 1000;
 /**
  * Platform demo data: every batch gets a share link (so the invite card and join codes work out of the box),
  * students without an account on DSA Batch 7 have open email invites, and BrightPath has a pending teacher invite.
- * Teachers seeded as onboarded also get `users.onboardedAt`.
+ * Teachers seeded as onboarded also get `users.onboardedAt`. BrightPath's teachers last worked in BrightPath, so the
+ * demo opens Priya (and Rahul, Fatima) there even on a fresh device.
  */
 export const seed: FeatureSeed = async ({ db, world, log }) => {
   const teacherIds = world.teachers.map((t) => t.userId);
@@ -18,6 +19,11 @@ export const seed: FeatureSeed = async ({ db, world, log }) => {
     .update(teacherProfiles)
     .set({ exams: ['Placement prep'], institutionKind: 'Coaching institute' })
     .where(eq(teacherProfiles.userId, world.institute.ownerId));
+  const brightPathTeachers = world.teachers.filter((t) => t.key !== 'elena').map((t) => t.userId);
+  await db
+    .update(teacherProfiles)
+    .set({ lastActiveOrgId: world.institute.orgId })
+    .where(inArray(teacherProfiles.userId, brightPathTeachers));
 
   const rows: (typeof invites.$inferInsert)[] = [];
   for (const b of world.batches) {
