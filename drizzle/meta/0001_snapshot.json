@@ -1,5 +1,5 @@
 {
-  "id": "6b60a9f4-e6c3-41f9-a828-c78cf66ae02b",
+  "id": "dc97d5b7-32f6-4244-83bf-c2fe1edd534e",
   "prevId": "c92f998c-9596-41f3-b551-fe340e43e095",
   "version": "7",
   "dialect": "postgresql",
@@ -1531,6 +1531,12 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "tool_call_id": {
+          "name": "tool_call_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "summary": {
           "name": "summary",

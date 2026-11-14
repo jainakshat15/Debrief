@@ -90,6 +90,7 @@ ALTER TABLE "submissions" ADD COLUMN "regrade_requested_at" timestamp with time 
 ALTER TABLE "submissions" ADD COLUMN "regrade_reason" text;--> statement-breakpoint
 ALTER TABLE "submissions" ADD COLUMN "regrade_resolved_at" timestamp with time zone;--> statement-breakpoint
 ALTER TABLE "submissions" ADD COLUMN "reminded_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "assistant_actions" ADD COLUMN "tool_call_id" text;--> statement-breakpoint
 ALTER TABLE "classes" ADD COLUMN "time_zone" text DEFAULT 'Asia/Kolkata' NOT NULL;--> statement-breakpoint
 ALTER TABLE "classes" ADD COLUMN "series_id" text;--> statement-breakpoint
 ALTER TABLE "classes" ADD COLUMN "recurrence" jsonb;--> statement-breakpoint
