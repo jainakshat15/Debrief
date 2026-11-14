@@ -10,13 +10,16 @@ import { generationStatusAction, retryGenerationAction } from '../actions';
 
 export interface GenerationProgressProps {
   itemId: string;
-  state: 'queued' | 'running' | 'failed';
+  state: 'queued' | 'running' | 'failed' | 'skipped';
   progress: number;
   message: string | null;
   error: string | null;
 }
 
-/** Shows an AI run's progress (polls every 1.5 s), refreshes the page when done, offers "Try again" on failure. */
+/**
+ * Shows an AI run's progress (polls every 1.5 s), refreshes the page when done, offers "Try again" on failure and
+ * when the run was skipped because the feature was turned off before it started.
+ */
 export function GenerationProgress({ itemId, ...initial }: GenerationProgressProps) {
   const router = useRouter();
   const [status, setStatus] = useState(initial);
@@ -30,8 +33,10 @@ export function GenerationProgress({ itemId, ...initial }: GenerationProgressPro
     onError: (e) => toast.error(e.message || 'Couldn’t try again'),
   });
 
+  const stopped = status.state === 'failed' || status.state === 'skipped';
+
   useEffect(() => {
-    if (status.state === 'failed') return;
+    if (stopped) return;
     let cancelled = false;
     const tick = async () => {
       const res = await poll.execute({ itemId });
@@ -43,8 +48,8 @@ export function GenerationProgress({ itemId, ...initial }: GenerationProgressPro
           router.refresh();
           return;
         }
-        if (s.state === 'failed') {
-          setStatus({ state: 'failed', progress: 100, message: null, error: s.error });
+        if (s.state === 'failed' || s.state === 'skipped') {
+          setStatus({ state: s.state, progress: s.state === 'failed' ? 100 : 0, message: null, error: s.error });
           return;
         }
         if (s.state) setStatus({ state: s.state, progress: s.progress, message: s.message, error: null });
@@ -57,13 +62,14 @@ export function GenerationProgress({ itemId, ...initial }: GenerationProgressPro
       if (timer.current) clearTimeout(timer.current);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- restart polling only when the run restarts
-  }, [itemId, status.state === 'failed']);
+  }, [itemId, stopped]);
 
-  if (status.state === 'failed') {
+  if (stopped) {
+    const skipped = status.state === 'skipped';
     return (
       <Alert
-        tone="danger"
-        title="The AI couldn’t finish this"
+        tone={skipped ? 'warning' : 'danger'}
+        title={skipped ? 'The AI didn’t write this draft' : 'The AI couldn’t finish this'}
         action={
           <Button
             size="sm"
@@ -75,7 +81,10 @@ export function GenerationProgress({ itemId, ...initial }: GenerationProgressPro
           </Button>
         }
       >
-        {status.error ?? 'Something went wrong while writing. Try again.'}
+        {status.error ??
+          (skipped
+            ? 'AI-made content was turned off before the AI started on this draft. Try again, or write it yourself.'
+            : 'Something went wrong while writing. Try again.')}
       </Alert>
     );
   }

@@ -10,12 +10,15 @@ Code: `src/features/student_insights/` — `risk.ts` (pure rules), `server/data.
 `actions.ts`, `schemas.ts`, `assistant.ts`, `seed.ts`, `components/`.
 
 "My students" = students actively enrolled in a batch the teacher teaches (`batch_teachers`) in the active workspace.
+The Students page and profile also show **students not in a batch** (`unbatchedStudents`): roster rows of the
+workspace with no active enrollment in a live batch — all of them for workspace owners/admins, otherwise only the ones
+the teacher added (`students.addedById`). They are not flagged (flags cover "my students" only).
 
 ## Routes and contributions
 
 | Route / contribution | What |
 |---|---|
-| `/teach/students` | list (Attendance column only with `attendance`), batch cards, search, sort Name / Risk, Falling behind only |
+| `/teach/students` | list (Attendance column only with `attendance`), batch cards + a "Not in a batch" card (`?batch=none`, with "Add to a batch" → `/teach/batches`), "Manage batches" → `/teach/batches`, search, sort Name / Risk, Falling behind only |
 | `/teach/students/[id]` | hero, falling-behind alert (Dismiss 7/14/30 days or until back on track, Reopen), KPIs, Work and marks, Topic understanding (`quizzes` + `syllabus`), Score by difficulty (`difficulty`), Classes (`scheduling`, attendance pills with `attendance`), Private notes, Recent activity, Message (`messaging`) |
 | dashboard counter `student_insights.falling-behind` | open flags, first names |
 | dashboard panel `student_insights.falling-behind-list` | top 6 with reasons, "N more to watch" |
@@ -62,7 +65,7 @@ Read: `student_insights_falling_behind`, `student_insights_student_summary`. Act
 
 `risk.test.ts` (every rule, thresholds) and `insights.integration.test.ts` (flags with reasons, idempotent,
 dismiss/snooze, thresholds resolve; job runs when on / skipped when off; private-notes isolation; gating at
-teacher and platform level; cross-workspace NOT_FOUND). E2E: `tests/e2e/work-insights.spec.ts`.
+teacher and platform level; cross-workspace NOT_FOUND; not-in-a-batch listing, profile and institute scoping). E2E: `tests/e2e/work-insights.spec.ts`.
 
 ## Prototype parity (`admin.html#students`, `#student`)
 
@@ -70,7 +73,7 @@ teacher and platform level; cross-workspace NOT_FOUND). E2E: `tests/e2e/work-ins
 |---|---|---|
 | Header copy, batch cards, search, table columns with info tips, phone cards | `/teach/students` | done (+ Marks, risk status, sort and filter) |
 | Import / Add student / New batch / Add to / Remove from batch / Invite | buttons link to `/teach/batches` | owned by the platform agent (P) |
-| "Not in a batch" card | — | gap: insights only covers students in the teacher's batches |
+| "Not in a batch" card | `/teach/students?batch=none` | done (owners/admins: whole roster; teachers: students they added) |
 | Profile hero, KPIs, Work and marks, Topic understanding, Score by difficulty, Classes | `/teach/students/[id]` | done |
 | Action items KPI/card, Share with <Name> modal | — | gap: owned by summaries / content |
 | Private notes (compose, class link, pin, edit, inline delete, toasts, empty copy) | profile right column | done |

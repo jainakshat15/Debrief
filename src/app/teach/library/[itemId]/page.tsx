@@ -63,7 +63,9 @@ async function ItemPage({
   const [batches, syllabus] = await Promise.all([teacherBatches(ctx), loadSyllabusTree(ctx)]);
   const gen = item.generation;
   const generating =
-    gen?.state === 'queued' || gen?.state === 'running' || gen?.state === 'failed' ? gen.state : null;
+    gen?.state === 'queued' || gen?.state === 'running' || gen?.state === 'failed' || gen?.state === 'skipped'
+      ? gen.state
+      : null;
   const status = item.status === 'draft' ? 'draft' : shares.length ? 'shared' : 'notshared';
   const level = flags.difficultyOn ? levelOf(item.difficulty) : null;
   const tz = ctx.timeZone;
@@ -121,7 +123,7 @@ async function ItemPage({
                 dueAt: s.dueAt?.toISOString() ?? null,
               }))}
               autoShare={sp.share === '1'}
-              canEdit={!generating || generating === 'failed'}
+              canEdit={!generating || generating === 'failed' || generating === 'skipped'}
             />
           </div>
         }
@@ -146,7 +148,7 @@ async function ItemPage({
         <Card>
           <CardHeader title="Preview" description={item.description ?? undefined} />
           <CardBody>
-            {generating && generating !== 'failed' ? (
+            {generating === 'queued' || generating === 'running' ? (
               <p className="text-small text-ink-3">The preview appears when the AI finishes.</p>
             ) : (
               <ContentBodyView body={item.body} fileId={item.fileId} fileName={fileName} mode="preview" />

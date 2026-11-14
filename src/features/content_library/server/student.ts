@@ -209,6 +209,9 @@ export async function setStudentProgress(
 
 export interface StudentContentRow {
   id: string;
+  /** The (teacher, workspace) that owns the item — for per-teacher scoping (e.g. the student portal). */
+  teacherId: string;
+  orgId: string;
   type: ContentItemRow['type'];
   title: string;
   teacherName: string;
@@ -240,6 +243,8 @@ export async function listStudentContent(ctx: StudentContext): Promise<StudentCo
   return items
     .map((s) => ({
       id: s.item.id,
+      teacherId: s.item.ownerId,
+      orgId: s.item.orgId,
       type: s.item.type,
       title: s.item.title,
       teacherName: s.teacherName,

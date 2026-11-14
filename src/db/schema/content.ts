@@ -86,7 +86,8 @@ export type ContentBody =
   | { type: 'link'; url: string; note?: string }
   | { type: 'quiz' };
 
-export const GENERATION_STATES = ['queued', 'running', 'done', 'failed'] as const;
+/** `skipped`: the job found `ai_content` (or `quizzes` for a quiz) turned off before it started writing. */
+export const GENERATION_STATES = ['queued', 'running', 'done', 'failed', 'skipped'] as const;
 export type GenerationState = (typeof GENERATION_STATES)[number];
 
 /** What the teacher asked the AI for (kept so "Try again" and refine can re-run it). */

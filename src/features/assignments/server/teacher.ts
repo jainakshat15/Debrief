@@ -3,21 +3,25 @@ import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import {
   assignmentAudiences,
   assignments,
+  chapters,
   classes,
   files,
+  subjects,
   submissions,
+  topics,
   type SubmissionFileKind,
 } from '@/db/schema';
 import type { TeacherContext } from '@/lib/context';
 import { getDb, withTransaction, type Db, type Tx } from '@/lib/db';
 import { formatDateTime } from '@/lib/dates';
 import { conflict, notFound, validation } from '@/lib/errors';
-import { requireFeature } from '@/lib/features';
+import { isEnabled, requireFeature } from '@/lib/features';
 import { notify } from '@/lib/notifications';
 import { createFileRecord } from '@/lib/storage';
 import { track } from '@/lib/usage';
 import { workState, type WorkState } from '../policy';
 import type { AssignmentFields } from '../schemas';
+import { assertMaterialOwned, shareMaterial } from './material';
 import { scheduleReminder, sendReminders } from './reminders';
 import {
   assertBatchesTaught,
@@ -58,6 +62,10 @@ async function validateRefs(ctx: TeacherContext, f: AssignmentFields, db: Db | T
       .limit(1);
     if (!c) throw validation({ classId: ['Pick one of your classes'] });
   }
+  if (isEnabled(ctx, 'syllabus')) await assertSyllabusRefs(ctx, f, db);
+  if (isEnabled(ctx, 'content_library') && f.contentItemIds.length) {
+    await assertMaterialOwned(ctx, f.contentItemIds, db);
+  }
   if (f.attachmentFileIds.length) {
     const rows = await db
       .select({ id: files.id, ownerId: files.ownerId, orgId: files.orgId, status: files.status })
@@ -70,7 +78,47 @@ async function validateRefs(ctx: TeacherContext, f: AssignmentFields, db: Db | T
   }
 }
 
-function valuesFrom(ctx: TeacherContext, f: AssignmentFields) {
+/** Subject, chapter and topics must come from this workspace's syllabus and fit together. */
+async function assertSyllabusRefs(ctx: TeacherContext, f: AssignmentFields, db: Db | Tx) {
+  const errors: Record<string, string[]> = {};
+  if (f.chapterId && !f.subjectId) errors.chapterId = ['Pick the subject first'];
+  if (f.subjectId) {
+    const [s] = await db
+      .select({ id: subjects.id })
+      .from(subjects)
+      .where(and(eq(subjects.orgId, ctx.orgId), eq(subjects.id, f.subjectId)))
+      .limit(1);
+    if (!s) errors.subjectId = ['Pick a subject from your syllabus'];
+  }
+  if (f.chapterId && f.subjectId) {
+    const [c] = await db
+      .select({ id: chapters.id })
+      .from(chapters)
+      .where(
+        and(eq(chapters.orgId, ctx.orgId), eq(chapters.id, f.chapterId), eq(chapters.subjectId, f.subjectId)),
+      )
+      .limit(1);
+    if (!c) errors.chapterId = ['Pick a chapter of this subject'];
+  }
+  if (f.topicIds.length) {
+    const ids = [...new Set(f.topicIds)];
+    const conds = [eq(topics.orgId, ctx.orgId), inArray(topics.id, ids)];
+    if (f.chapterId) conds.push(eq(topics.chapterId, f.chapterId));
+    else if (f.subjectId) conds.push(eq(topics.subjectId, f.subjectId));
+    const found = await db.select({ id: topics.id }).from(topics).where(and(...conds));
+    if (found.length !== ids.length) errors.topicIds = ['Pick topics from the chosen chapter'];
+  }
+  if (Object.keys(errors).length) throw validation(errors);
+}
+
+/**
+ * Column values from the form. Values owned by a switched-off feature are left out, so what is stored is kept and
+ * comes back when the feature is turned on again.
+ */
+function valuesFrom(ctx: TeacherContext, f: AssignmentFields, creating: boolean) {
+  const syllabusOn = isEnabled(ctx, 'syllabus');
+  const contentOn = isEnabled(ctx, 'content_library');
+  const difficultyOn = isEnabled(ctx, 'difficulty');
   return {
     title: f.title,
     instructions: f.instructions || null,
@@ -84,9 +132,12 @@ function valuesFrom(ctx: TeacherContext, f: AssignmentFields) {
     allowLate: f.allowLate,
     lateUntil: f.allowLate ? f.lateUntil : null,
     latePenaltyPct: f.allowLate ? f.latePenaltyPct : 0,
-    difficulty: ctx.features.has('difficulty') ? f.difficulty : null,
+    ...(difficultyOn ? { difficulty: f.difficulty } : creating ? { difficulty: null } : {}),
     classId: f.classId,
-    topicIds: f.topicIds,
+    ...(syllabusOn
+      ? { subjectId: f.subjectId, chapterId: f.subjectId ? f.chapterId : null, topicIds: [...new Set(f.topicIds)] }
+      : {}),
+    ...(contentOn ? { contentItemIds: [...new Set(f.contentItemIds)] } : {}),
     attachmentFileIds: f.attachmentFileIds,
     rubric: f.rubric?.length ? f.rubric : null,
     remindAt: remindAtFor(f.dueAt, f.remindBeforeHours),
@@ -112,32 +163,58 @@ export async function saveAssignment(
   if (input.share && f.batchIds.length === 0 && f.studentIds.length === 0) {
     throw validation({ batchIds: ['Pick at least one batch or student to share with'] });
   }
-  const id = await withTransaction(async (tx) => {
+  const saved = await withTransaction(async (tx) => {
     await validateRefs(ctx, f, tx);
     if (input.id) {
       const existing = await loadOwnAssignment(ctx, input.id, tx);
       if (existing.status !== 'draft' && f.batchIds.length === 0 && f.studentIds.length === 0) {
         throw validation({ batchIds: ['A shared assignment needs at least one batch or student'] });
       }
-      await tx.update(assignments).set(valuesFrom(ctx, f)).where(eq(assignments.id, existing.id));
+      const before = await tx
+        .select({ batchId: assignmentAudiences.batchId, studentId: assignmentAudiences.studentId })
+        .from(assignmentAudiences)
+        .where(eq(assignmentAudiences.assignmentId, existing.id));
+      await tx.update(assignments).set(valuesFrom(ctx, f, false)).where(eq(assignments.id, existing.id));
       await writeAudience(tx, ctx.orgId, existing.id, f);
-      return existing.id;
+      return {
+        id: existing.id,
+        before: {
+          contentItemIds: existing.contentItemIds,
+          batchIds: before.flatMap((r) => (r.batchId ? [r.batchId] : [])),
+          studentIds: before.flatMap((r) => (r.studentId ? [r.studentId] : [])),
+        },
+      };
     }
     const [row] = await tx
       .insert(assignments)
-      .values({ orgId: ctx.orgId, teacherId: ctx.userId, status: 'draft', ...valuesFrom(ctx, f) })
+      .values({ orgId: ctx.orgId, teacherId: ctx.userId, status: 'draft', ...valuesFrom(ctx, f, true) })
       .returning({ id: assignments.id });
     if (!row) throw new Error('saveAssignment: insert returned no row');
     await writeAudience(tx, ctx.orgId, row.id, f);
-    return row.id;
+    return { id: row.id, before: null };
   });
+  const id = saved.id;
   if (!input.id) await track(ctx, 'assignments.created', { marks: f.marks });
   const current = await loadOwnAssignment(ctx, id);
   if (input.share && current.status === 'draft') {
     const { notified } = await shareAssignment(ctx, id);
     return { id, shared: true, notified };
   }
-  if (current.status === 'published') await scheduleReminder(current);
+  if (current.status === 'published') {
+    await scheduleReminder(current);
+    // Already shared: give newly added students the material, and everyone the newly added material.
+    if (saved.before) {
+      const audience = { batchIds: f.batchIds, studentIds: f.studentIds };
+      const addedItems = current.contentItemIds.filter((x) => !saved.before?.contentItemIds.includes(x));
+      const keptItems = current.contentItemIds.filter((x) => saved.before?.contentItemIds.includes(x));
+      const newTargets = {
+        batchIds: f.batchIds.filter((x) => !saved.before?.batchIds.includes(x)),
+        studentIds: f.studentIds.filter((x) => !saved.before?.studentIds.includes(x)),
+      };
+      await shareMaterial(ctx, current, addedItems, audience);
+      await shareMaterial(ctx, current, keptItems, newTargets);
+    }
+  }
   return { id, shared: current.status !== 'draft', notified: 0 };
 }
 
@@ -169,6 +246,14 @@ export async function shareAssignment(ctx: TeacherContext, id: string): Promise<
       email: { actionLabel: 'Open assignment' },
     });
     notified = result.suppressed ? 0 : result.delivered;
+    const audience = await getDb()
+      .select({ batchId: assignmentAudiences.batchId, studentId: assignmentAudiences.studentId })
+      .from(assignmentAudiences)
+      .where(eq(assignmentAudiences.assignmentId, id));
+    await shareMaterial(ctx, updated, updated.contentItemIds, {
+      batchIds: audience.flatMap((r) => (r.batchId ? [r.batchId] : [])),
+      studentIds: audience.flatMap((r) => (r.studentId ? [r.studentId] : [])),
+    });
   }
   await scheduleReminder(updated);
   await track(ctx, 'assignments.shared', { students: roster.length });

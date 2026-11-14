@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
-import { Users } from 'lucide-react';
+import { ArrowRight, Users } from 'lucide-react';
 import type { FlagReason } from '@/db/schema/insights';
 import {
   Avatar,
@@ -20,6 +20,7 @@ import {
   Stack,
   type ColumnDef,
 } from '@/components/ui';
+import { NOT_IN_BATCH } from './list-filter';
 import { reasonsText, RiskBadge } from './risk-badge';
 
 export interface StudentListRow {
@@ -42,8 +43,10 @@ export interface StudentListBatch {
   count: number;
 }
 
+
 export interface StudentListState {
   q: string;
+  /** A batch id, `NOT_IN_BATCH`, or null for everyone. */
   batch: string | null;
   sort: 'name' | 'risk';
   risk: boolean;
@@ -98,7 +101,9 @@ export function StudentsList({
   const visible = useMemo(() => {
     const q = state.q.trim().toLowerCase();
     const out = rows.filter((r) => {
-      if (state.batch && !r.batches.some((b) => b.id === state.batch)) return false;
+      if (state.batch === NOT_IN_BATCH) {
+        if (r.batches.length) return false;
+      } else if (state.batch && !r.batches.some((b) => b.id === state.batch)) return false;
       if (state.risk && r.flag?.status !== 'open') return false;
       if (!q) return true;
       return [r.name, r.email, r.phone ?? '', ...r.batches.map((b) => b.name)].some((v) => v.toLowerCase().includes(q));
@@ -110,6 +115,9 @@ export function StudentsList({
 
   const behind = rows.filter((r) => r.flag?.status === 'open').length;
   const selectedBatch = batches.find((b) => b.id === state.batch);
+  const notInBatch = rows.filter((r) => r.batches.length === 0).length;
+  const showingNotInBatch = state.batch === NOT_IN_BATCH;
+  const sectionTitle = showingNotInBatch ? 'Not in a batch' : (selectedBatch?.name ?? 'All students');
 
   const columns: ColumnDef<StudentListRow>[] = [
     {
@@ -230,7 +238,16 @@ export function StudentsList({
 
   return (
     <Stack gap="lg">
-      <Section title="Batches">
+      <Section
+        title="Batches"
+        actions={
+          <Button asChild size="sm" variant="ghost" iconRight={<ArrowRight aria-hidden />}>
+            <Link href="/teach/batches" variant="plain">
+              Manage batches
+            </Link>
+          </Button>
+        }
+      >
         <div className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(210px,1fr))]">
           <BatchCard
             selected={state.batch === null}
@@ -247,11 +264,36 @@ export function StudentsList({
               onSelect={() => update({ batch: b.id })}
             />
           ))}
+          {notInBatch > 0 && (
+            <BatchCard
+              selected={showingNotInBatch}
+              title="Not in a batch"
+              meta={`${notInBatch} student${notInBatch === 1 ? '' : 's'} · add them to a batch`}
+              onSelect={() => update({ batch: NOT_IN_BATCH })}
+            />
+          )}
         </div>
       </Section>
 
-      <Section title={selectedBatch ? selectedBatch.name : 'All students'}>
+      <Section
+        title={sectionTitle}
+        actions={
+          showingNotInBatch ? (
+            <Button asChild size="sm" iconRight={<ArrowRight aria-hidden />}>
+              <Link href="/teach/batches" variant="plain">
+                Add to a batch
+              </Link>
+            </Button>
+          ) : undefined
+        }
+      >
         <Stack gap="md">
+          {showingNotInBatch && (
+            <p className="text-small text-ink-2">
+              These students are on your roster but in no batch, so batch-wide classes, work and content don’t reach
+              them. Add them to a batch on the Batches page.
+            </p>
+          )}
           <FilterBar
             search={{
               value: state.q,

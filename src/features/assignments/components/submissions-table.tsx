@@ -43,12 +43,17 @@ export function SubmissionsTable({
   marks,
   dueAt,
   shared,
+  timeZone,
+  timeZoneNote,
 }: {
   assignmentId: string;
   rows: SubmissionRowView[];
   marks: number;
   dueAt: string | null;
   shared: boolean;
+  /** The teacher's time zone: the extension picker works in it. */
+  timeZone: string;
+  timeZoneNote: string;
 }) {
   const [extendFor, setExtendFor] = useState<SubmissionRowView | null>(null);
 
@@ -184,6 +189,8 @@ export function SubmissionsTable({
         assignmentId={assignmentId}
         student={extendFor ? { id: extendFor.studentId, name: extendFor.name } : null}
         currentDueAt={dueAt}
+        timeZone={timeZone}
+        timeZoneNote={timeZoneNote}
         extendedDueAt={extendFor?.extendedDueAt ?? null}
       />
     </>

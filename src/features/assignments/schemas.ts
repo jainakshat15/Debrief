@@ -45,7 +45,12 @@ export const assignmentFields = z.object({
   latePenaltyPct: z.coerce.number().int().min(0, '0 to 100%').max(100, '0 to 100%').default(0),
   difficulty: z.enum(DIFFICULTY_LEVELS).nullable().default(null),
   classId: zId('cls').nullable().default(null),
+  /** Syllabus links (kept as stored when `syllabus` is off). */
+  subjectId: zId('sub').nullable().default(null),
+  chapterId: zId('chp').nullable().default(null),
   topicIds: z.array(zId('top')).max(50).default([]),
+  /** Study material from the content library (kept as stored when `content_library` is off). */
+  contentItemIds: z.array(zId('cnt')).max(20, 'Up to 20 study materials').default([]),
   attachmentFileIds: z.array(zId('fil')).max(10, 'Up to 10 attachments').default([]),
   rubric: z.array(rubricCriterionSchema).max(12).nullable().default(null),
   remindBeforeHours: z.coerce

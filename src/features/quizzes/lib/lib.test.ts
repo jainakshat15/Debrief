@@ -11,6 +11,18 @@ import {
   timeLabel,
   totalTimeSec,
 } from './timer';
+import { quizTopicIds } from './topics';
+
+describe('quiz topics', () => {
+  it('uses the item topics, else the distinct question topics in order', () => {
+    expect(quizTopicIds(['t2', 't1', 't2'], [{ topicId: 't9' }])).toEqual(['t2', 't1']);
+    expect(quizTopicIds([], [{ topicId: 't3' }, { topicId: null }, { topicId: 't1' }, { topicId: 't3' }])).toEqual([
+      't3',
+      't1',
+    ]);
+    expect(quizTopicIds([], [])).toEqual([]);
+  });
+});
 
 const q = (over: Partial<GradableQuestion> & Pick<GradableQuestion, 'kind'>): GradableQuestion => ({
   id: 'q1',

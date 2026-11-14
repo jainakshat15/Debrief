@@ -25,6 +25,7 @@ import { isEnabled, requireFeature } from '@/lib/features';
 import { track } from '@/lib/usage';
 import { levelOf, type DifficultyLevel } from '@/features/difficulty';
 import { CONTENT_TYPE_META, type LibraryStatus } from '../lib/content-types';
+import { averageBestPercent } from '../lib/library-query';
 import type { CreateItemInput, UpdateItemInput } from '../schemas';
 import { createItemSchema, updateItemSchema } from '../schemas';
 import { resolveAudience, type ShareTarget } from './audience';
@@ -200,6 +201,8 @@ export interface LibraryRow {
   opened: number;
   /** Quizzes: questions; other types: unit count (cards, problems…). */
   count: number | null;
+  /** Quizzes: average of students' best finished score in %, null when nobody finished (and for other types). */
+  averagePercent: number | null;
   generation: ContentGeneration | null;
   createdAt: Date;
   updatedAt: Date;
@@ -296,7 +299,12 @@ export async function listLibrary(
       .where(and(eq(quizzes.orgId, ctx.orgId), inArray(quizzes.contentItemId, ids)))
       .groupBy(quizzes.contentItemId),
     db
-      .select({ itemId: quizAttempts.contentItemId, studentId: quizAttempts.studentId })
+      .select({
+        itemId: quizAttempts.contentItemId,
+        studentId: quizAttempts.studentId,
+        score: quizAttempts.score,
+        maxScore: quizAttempts.maxScore,
+      })
       .from(quizAttempts)
       .where(
         and(
@@ -357,6 +365,14 @@ export async function listLibrary(
       done: [...doneIds].filter((id) => audienceIds.has(id)).length,
       opened: [...openedIds].filter((id) => audienceIds.has(id)).length,
       count: item.type === 'quiz' ? (quizCount.get(item.id) ?? 0) : unitCount(item.body),
+      averagePercent:
+        item.type === 'quiz'
+          ? averageBestPercent(
+              attempts
+                .filter((a) => a.itemId === item.id)
+                .map((a) => ({ studentId: a.studentId, score: a.score, maxScore: a.maxScore, finished: true })),
+            )
+          : null,
       generation: item.generation,
       createdAt: item.createdAt,
       updatedAt: item.updatedAt,

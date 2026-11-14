@@ -18,6 +18,7 @@ import {
 import { toast } from '@/components/ui/toast';
 import { useAction } from '@/lib/actions/use-action';
 import { extendDeadlineAction } from '../actions';
+import { fromWallClock, toWallClock } from '../zoned-time';
 
 /** Gives one student a later due date (or removes their extension). */
 export function ExtendDeadlineDialog({
@@ -27,6 +28,8 @@ export function ExtendDeadlineDialog({
   student,
   currentDueAt,
   extendedDueAt,
+  timeZone,
+  timeZoneNote,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -34,6 +37,9 @@ export function ExtendDeadlineDialog({
   student: { id: string; name: string } | null;
   currentDueAt: string | null;
   extendedDueAt: string | null;
+  /** The teacher's time zone; the picker shows and reads times in it, not the device's. */
+  timeZone: string;
+  timeZoneNote: string;
 }) {
   const router = useRouter();
   const base = extendedDueAt ?? currentDueAt;
@@ -61,12 +67,13 @@ export function ExtendDeadlineDialog({
         <DialogBody>
           <Field label="New deadline" required error={error}>
             <DateTimePicker
-              value={value}
-              onValueChange={setValue}
-              min={currentDueAt ? new Date(currentDueAt) : undefined}
+              value={value ? toWallClock(value, timeZone) : null}
+              onValueChange={(wall) => setValue(wall ? fromWallClock(wall, timeZone) : null)}
+              min={currentDueAt ? toWallClock(new Date(currentDueAt), timeZone) : undefined}
               defaultTime="23:59"
               dateLabel="New due date"
               timeLabel="New due time"
+              timeZoneNote={timeZoneNote}
             />
           </Field>
         </DialogBody>

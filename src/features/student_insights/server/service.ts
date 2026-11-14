@@ -22,7 +22,16 @@ import { notFound, validation } from '@/lib/errors';
 import { requireFeature } from '@/lib/features';
 import { track } from '@/lib/usage';
 import { assessRisk, type RiskThresholds } from '../risk';
-import { attendanceStats, lastActivity, loadThresholds, marks, myStudents, workStats, type InsightScope } from './data';
+import {
+  attendanceStats,
+  lastActivity,
+  loadThresholds,
+  marks,
+  myStudents,
+  unbatchedStudents,
+  workStats,
+  type InsightScope,
+} from './data';
 import { liveFlags } from './flags';
 
 /** Teacher-facing student insights: the Students page, the profile, private notes, flags and thresholds. */
@@ -39,7 +48,11 @@ export async function studentsOverview(ctx: TeacherContext, now = new Date()) {
   requireFeature(ctx, 'student_insights');
   const scope = scopeOf(ctx);
   const db = getDb();
-  const list = await myStudents(scope, db);
+  const [batched, unbatched] = await Promise.all([
+    myStudents(scope, db),
+    unbatchedStudents({ ...scope, isOrgAdmin: ctx.isOrgAdmin }, db),
+  ]);
+  const list = [...batched, ...unbatched];
   const ids = list.map((s) => s.id);
   const [work, markRows, att, flags, thresholds] = await Promise.all([
     workStats(scope, list, now, db),
@@ -76,6 +89,8 @@ export async function studentsOverview(ctx: TeacherContext, now = new Date()) {
     batches: [...batchMap.values()].sort(
       (a, b) => (a.kind === 'cohort' ? 0 : 1) - (b.kind === 'cohort' ? 0 : 1) || a.name.localeCompare(b.name),
     ),
+    /** Roster students in no batch (see `unbatchedStudents`); their rows have `batches: []`. */
+    notInBatch: unbatched.length,
     thresholds,
     attendanceOn: att !== null,
   };
@@ -84,8 +99,11 @@ export async function studentsOverview(ctx: TeacherContext, now = new Date()) {
 export type WorkRowStatus = 'marked' | 'to_mark' | 'overdue' | 'opened' | 'not_started' | 'done';
 
 async function requireMyStudent(ctx: TeacherContext, studentId: string) {
-  const list = await myStudents(scopeOf(ctx));
-  const s = list.find((x) => x.id === studentId);
+  const scope = scopeOf(ctx);
+  const list = await myStudents(scope);
+  const s =
+    list.find((x) => x.id === studentId) ??
+    (await unbatchedStudents({ ...scope, isOrgAdmin: ctx.isOrgAdmin })).find((x) => x.id === studentId);
   if (!s) throw notFound('Student');
   return s;
 }

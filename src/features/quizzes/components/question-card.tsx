@@ -149,6 +149,15 @@ export function QuestionCard({
             />
           </div>
         ) : null}
+        <div className="w-44 max-sm:w-full">
+          <Input
+            aria-label={`Section of question ${n}`}
+            value={q.section ?? ''}
+            placeholder="Section (optional)"
+            maxLength={120}
+            onChange={(e) => set({ section: e.target.value.trim() ? e.target.value : null })}
+          />
+        </div>
         <span className="flex-1" />
         <div className="flex items-center gap-1">
           {aiOn ? (

@@ -141,6 +141,18 @@ async function QuizIntro({ params }: { params: Promise<{ itemId: string }> }) {
               ...(q.passMarkPct !== null ? [{ term: 'Pass mark', description: `${q.passMarkPct}%` }] : []),
             ]}
           />
+          {q.topicNames.length ? (
+            <div className="grid gap-1">
+              <span className="eyebrow">{q.topicNames.length === 1 ? 'Topic' : 'Topics'}</span>
+              <ul className="flex flex-wrap gap-1.5" aria-label="Topics in this quiz">
+                {q.topicNames.map((name, i) => (
+                  <li key={`${i}-${name}`}>
+                    <Badge tone="neutral">{name}</Badge>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
           {q.mix ? (
             <div className="grid gap-1">
               <span className="eyebrow">Difficulty mix</span>

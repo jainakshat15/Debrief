@@ -21,7 +21,8 @@ export default function EditAssignmentPage({ params }: { params: Params }) {
 async function Content({ params }: { params: Params }) {
   const { id } = await params;
   return teacherPage(`/teach/assignments/${id}/edit`, async (ctx) => {
-    const [options, initial] = await Promise.all([formOptions(ctx), editAssignmentInitial(ctx, id)]);
+    const options = await formOptions(ctx);
+    const initial = await editAssignmentInitial(ctx, id, options);
     return (
       <Page width="narrow">
         <PageHeader
