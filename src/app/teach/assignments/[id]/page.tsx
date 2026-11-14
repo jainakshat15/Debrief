@@ -175,16 +175,15 @@ async function Content({ params }: { params: Params }) {
             <Stat
               label="Submitted"
               value={`${handedIn} / ${d.counts.assigned}`}
-              hint={
-                <Meter
-                  label="Handed in"
-                  hideLabel
-                  size="sm"
-                  value={handedIn}
-                  max={Math.max(1, d.counts.assigned)}
-                  valueText={`${handedIn} of ${d.counts.assigned}`}
-                />
-              }
+              hint={`${d.counts.assigned ? Math.round((handedIn / d.counts.assigned) * 100) : 0}% handed in`}
+            />
+            <Meter
+              label="Handed in"
+              hideLabel
+              size="sm"
+              value={handedIn}
+              max={Math.max(1, d.counts.assigned)}
+              valueText={`${handedIn} of ${d.counts.assigned}`}
             />
             <Stat
               label="To grade"

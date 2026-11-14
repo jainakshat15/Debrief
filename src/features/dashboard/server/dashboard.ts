@@ -470,7 +470,7 @@ export async function syllabusCoverage(ctx: TeacherContext) {
   for (const c of classRows) if (c.status === 'scheduled') c.planned.forEach((t) => planned.add(t));
   if (isEnabled(ctx, 'summaries')) {
     const ct = await db
-      .select({ topicId: classTopics.topicId, signal: classTopics.signal })
+      .select({ topicId: classTopics.topicId, signal: classTopics.signal, classId: classTopics.classId })
       .from(classTopics)
       .innerJoin(classes, eq(classes.id, classTopics.classId))
       .where(and(eq(classTopics.orgId, ctx.orgId), eq(classes.teacherId, ctx.userId), eq(classes.status, 'ready')));
@@ -479,6 +479,14 @@ export async function syllabusCoverage(ctx: TeacherContext) {
       const prev = taught.get(r.topicId);
       const next = r.signal ?? 'taught';
       if (!prev || next === 'weak' || (next === 'mixed' && prev !== 'weak')) taught.set(r.topicId, next);
+    }
+    // Ready classes without an AI topic list yet count their planned topics as taught.
+    const withTopics = new Set(ct.map((r) => r.classId));
+    for (const c of classRows) {
+      if (c.status !== 'ready' || withTopics.has(c.id)) continue;
+      c.planned.forEach((t) => {
+        if (!taught.has(t)) taught.set(t, 'taught');
+      });
     }
   } else {
     for (const c of classRows) if (c.status === 'ready') c.planned.forEach((t) => taught.set(t, 'taught'));

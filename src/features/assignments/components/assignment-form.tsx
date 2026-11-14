@@ -573,6 +573,7 @@ export function AssignmentForm({ options, initial }: { options: AssignmentFormOp
             <Button
               type="submit"
               variant="primary"
+              className="max-sm:order-first max-sm:basis-full"
               iconLeft={<Send aria-hidden />}
               loading={form.formState.isSubmitting && intent === 'share'}
               onClick={() => setIntent('share')}

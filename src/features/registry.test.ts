@@ -126,10 +126,13 @@ describe('feature registry', () => {
     for (const mod of mods) expect(typeof mod.default).toBe('function');
   });
 
-  it('has no assistant tools yet', async () => {
-    expect(await loadAssistantToolsFor(ALL)).toEqual([]);
-    expect(allAssistantTools).toEqual([]);
-    expect(assistantToolsFor(ALL)).toEqual([]);
+  it('offers assistant tools only for effective features, with unique names', async () => {
+    const loaded = await loadAssistantToolsFor(ALL);
+    expect(loaded.length).toBe(allAssistantTools.length);
+    expect(new Set(allAssistantTools.map((t) => t.name)).size).toBe(allAssistantTools.length);
+    expect(await loadAssistantToolsFor(NONE)).toEqual([]);
+    expect(assistantToolsFor(NONE)).toEqual([]);
+    for (const tool of assistantToolsFor(ALL)) expect(isFeatureKey(tool.feature)).toBe(true);
   });
 
   it('registers platform and module jobs', () => {
