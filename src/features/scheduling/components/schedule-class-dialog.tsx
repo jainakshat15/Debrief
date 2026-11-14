@@ -25,8 +25,7 @@ import {
   TimePicker,
 } from '@/components/ui';
 import { toast } from '@/components/ui/toast';
-// eslint-disable-next-line no-restricted-imports -- syllabus's client entry (its index.ts is server-only); see docs/features/syllabus.md
-import { SubjectChapterPicker, TopicPicker, type PickerSubject } from '@/features/syllabus/pickers';
+import { SubjectChapterPicker, TopicPicker, type PickerSubject } from '@/features/syllabus/client';
 import type { PublicError } from '@/lib/errors';
 import { detectMeetingPlatform, isSupportedMeetingUrl } from '@/lib/recall/meeting-url';
 import { checkClashesAction, scheduleClassAction } from '../actions';

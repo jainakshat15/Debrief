@@ -39,7 +39,7 @@ so classes and content keep their links. Ids from elsewhere are rejected.
 
 `getSyllabusTree`, `getSyllabusPickerData`, `batchCoverage`, `classTopicOutline`, `proposeSyllabusImport`,
 `saveOutline`, `diffOutline`, `mergeOutline`. Client pickers for other features' forms:
-`import { SubjectChapterPicker, TopicPicker } from '@/features/syllabus/pickers'` — load data with
+`import { SubjectChapterPicker, TopicPicker } from '@/features/syllabus/client'` — load data with
 `getSyllabusPickerData(ctx)` on the server and render only when `syllabus` is on.
 
 ## Data

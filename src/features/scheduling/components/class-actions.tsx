@@ -30,8 +30,7 @@ import {
   TimePicker,
 } from '@/components/ui';
 import { toast } from '@/components/ui/toast';
-// eslint-disable-next-line no-restricted-imports -- syllabus's client entry (its index.ts is server-only); see docs/features/syllabus.md
-import { SubjectChapterPicker, TopicPicker, type PickerSubject } from '@/features/syllabus/pickers';
+import { SubjectChapterPicker, TopicPicker, type PickerSubject } from '@/features/syllabus/client';
 import { cancelClassAction, rescheduleClassAction, updateClassAction } from '../actions';
 import { DURATION_OPTIONS } from '../schemas';
 import { dateFromKey, keyFromDate } from './date-keys';

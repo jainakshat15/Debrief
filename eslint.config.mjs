@@ -49,7 +49,7 @@ const featureBoundaryBlocks = featureDirs.map((key) => ({
       {
         patterns: [
           {
-            group: ['@/features/*/*', `!@/features/${key}/*`],
+            group: ['@/features/*/*', `!@/features/${key}/*`, '!@/features/*/client'],
             message:
               'Import another feature only through its public API (`@/features/<key>`), and declare it in manifest.dependsOn.',
           },

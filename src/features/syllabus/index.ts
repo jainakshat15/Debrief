@@ -2,7 +2,7 @@
  * Public API of `syllabus`. Types and server functions only.
  *
  * Pickers for other features: load the data on the server with `getSyllabusPickerData(ctx)` and render the client
- * components from `@/features/syllabus/pickers` (`SubjectChapterPicker`, `TopicPicker`), passing that data in.
+ * components from `@/features/syllabus/client` (`SubjectChapterPicker`, `TopicPicker`), passing that data in.
  */
 export { manifest } from './manifest';
 export {
