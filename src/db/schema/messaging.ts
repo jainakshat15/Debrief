@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import {
   type AnyPgColumn,
   boolean,
@@ -12,10 +13,14 @@ import {
 import { users } from './auth';
 import { batches, students } from './batches';
 import { classes } from './classes';
+import { notifications } from './ops';
 import { organizations } from './orgs';
 import { createdAt, idPk, timestamps, tstz } from './_shared';
 
-/** Features `messaging` (conversations, members, messages) and `class_qa` (class_questions, replies). */
+/**
+ * Features `messaging` (conversations, members, messages), `notifications` (preferences, settings) and `class_qa`
+ * (class_questions, replies — owned by the recording agent).
+ */
 
 export const CONVERSATION_KINDS = ['direct', 'group', 'batch', 'class'] as const;
 export type ConversationKind = (typeof CONVERSATION_KINDS)[number];
@@ -34,6 +39,13 @@ export const conversations = pgTable(
     classId: text().references(() => classes.id, { onDelete: 'cascade' }),
     /** For direct chats: the two user ids sorted and joined with ":" — unique per workspace. */
     directKey: text(),
+    /**
+     * The teacher whose features gate this conversation (the teacher in a direct chat, the batch's teacher in a batch
+     * chat). Messaging is on for the conversation when it is effective for this teacher (student side for students).
+     */
+    teacherId: text().references(() => users.id, { onDelete: 'cascade' }),
+    /** Batch chats only: when true, only teachers can post (students read). */
+    announcementOnly: boolean().notNull().default(false),
     createdById: text().references(() => users.id, { onDelete: 'set null' }),
     lastMessageAt: tstz(),
     ...timestamps(),
@@ -41,6 +53,9 @@ export const conversations = pgTable(
   (t) => [
     uniqueIndex('conversations_direct_uq').on(t.orgId, t.directKey),
     uniqueIndex('conversations_class_uq').on(t.classId),
+    uniqueIndex('conversations_batch_teacher_uq')
+      .on(t.batchId, t.teacherId)
+      .where(sql`${t.kind} = 'batch'`),
     index('conversations_org_last_idx').on(t.orgId, t.lastMessageAt),
   ],
 );
@@ -87,11 +102,73 @@ export const messages = pgTable(
     /** "Ask about 12:34": a moment in a class recording. */
     momentClassId: text().references(() => classes.id, { onDelete: 'set null' }),
     atSeconds: real(),
+    /** Attached files (`files.id`, feature `messaging`). */
+    fileIds: text()
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    /** Optional link to something in Debrief the message is about. */
+    refType: text().$type<MessageRefType>(),
+    refId: text(),
     editedAt: tstz(),
     deletedAt: tstz(),
+    /** Who removed it (the author, or the batch teacher moderating). */
+    deletedById: text().references(() => users.id, { onDelete: 'set null' }),
     createdAt: createdAt(),
   },
-  (t) => [index('messages_conversation_idx').on(t.conversationId, t.createdAt)],
+  (t) => [
+    index('messages_conversation_idx').on(t.conversationId, t.createdAt),
+    index('messages_author_created_idx').on(t.authorId, t.createdAt),
+  ],
+);
+
+export const MESSAGE_REF_TYPES = ['class', 'content', 'assignment'] as const;
+export type MessageRefType = (typeof MESSAGE_REF_TYPES)[number];
+
+// ---------------------------------------------------------------- notification preferences (feature `notifications`)
+
+/**
+ * Per-user, per-type delivery choices. `type` is a notification type ("assignments.submitted") or a feature key
+ * ("assignments") to cover every type of that feature. Missing rows = the type's defaults.
+ */
+export const notificationPreferences = pgTable(
+  'notification_preferences',
+  {
+    userId: text()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    type: text().notNull(),
+    inApp: boolean().notNull().default(true),
+    email: boolean().notNull().default(false),
+    ...timestamps(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.type] })],
+);
+
+/** Per-user notification settings (one row per user; missing = defaults). */
+export const notificationSettings = pgTable('notification_settings', {
+  userId: text()
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  /** One email a day with everything unread that wasn't emailed already. */
+  dailyDigest: boolean().notNull().default(true),
+  lastDigestAt: tstz(),
+  ...timestamps(),
+});
+
+/** Notifications the user dismissed ("Dismiss" on the notifications page; "Show them again" clears these). */
+export const notificationDismissals = pgTable(
+  'notification_dismissals',
+  {
+    userId: text()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    notificationId: text()
+      .notNull()
+      .references(() => notifications.id, { onDelete: 'cascade' }),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.notificationId] })],
 );
 
 export const CLASS_QUESTION_STATUSES = ['open', 'answered', 'resolved'] as const;
