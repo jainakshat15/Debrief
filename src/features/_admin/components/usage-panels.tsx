@@ -9,6 +9,7 @@ import { DataTable, type SortState } from '@/components/ui/data-table';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { Link } from '@/components/ui/link';
 import { SearchInput } from '@/components/ui/search-input';
 import { Select } from '@/components/ui/select';
 import { formatINR } from '@/lib/money';
@@ -150,7 +151,9 @@ export function TeacherUsageTable({
             sortable: true,
             cell: (r) => (
               <span className="flex min-w-40 flex-col">
-                <span className="font-semibold text-accent-ink">{r.name}</span>
+                <Link href={`/admin/usage/${r.userId}${drillQuery}`} variant="plain" className="font-semibold text-accent-ink hover:underline">
+                  {r.name}
+                </Link>
                 <span className="text-caption text-ink-3">{r.email}</span>
               </span>
             ),

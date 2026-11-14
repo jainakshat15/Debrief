@@ -261,7 +261,7 @@ export const seed: FeatureSeed = async ({ db, world, log }) => {
       status: 'failed',
       attempts: 2,
       maxAttempts: 5,
-      runAt: new Date(now + 15 * 60_000),
+      runAt: new Date(now + 6 * 3_600_000),
       lastError: 'Email provider returned 503 Service Unavailable',
       feature: 'notifications',
       orgId: world.institute.orgId,
