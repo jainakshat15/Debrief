@@ -118,8 +118,13 @@ export interface AdminContext {
 const loadViewer = cache(async (): Promise<Viewer | null> => {
   const session = await getSession();
   if (!session) return null;
+  return loadViewerById(session.user.id);
+});
+
+/** Loads a user with their active workspace memberships (no session involved). Null if missing or disabled. */
+async function loadViewerById(userId: string): Promise<Viewer | null> {
   const db = getDb();
-  const [user] = await db.select().from(users).where(eq(users.id, session.user.id)).limit(1);
+  const [user] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
   if (!user || user.disabledAt) return null;
 
   const rows = await db
@@ -168,7 +173,7 @@ const loadViewer = cache(async (): Promise<Viewer | null> => {
     onboardedAt: user.onboardedAt,
     memberships: workspaces,
   };
-});
+}
 
 /** The signed-in user with their workspace memberships, or null. Cached per request. */
 export function getOptionalViewer(): Promise<Viewer | null> {
@@ -263,6 +268,19 @@ export async function getTeacherContextFor(orgId: string): Promise<TeacherContex
   const viewer = await getViewer();
   const m = teachingWorkspaces(viewer).find((w) => w.orgId === orgId);
   if (!m) throw forbidden("You don't teach in this workspace.");
+  return buildTeacherContext(viewer, m);
+}
+
+/**
+ * Teacher context for background work (jobs, webhooks), built from ids instead of the session. Fails with
+ * FORBIDDEN when the user no longer teaches in that workspace or the account is disabled, so a job stops instead of
+ * acting for someone who lost access. Feature checks and tenancy then work exactly as in a request.
+ */
+export async function getTeacherContextForJob(teacherId: string, orgId: string): Promise<TeacherContext> {
+  const viewer = await loadViewerById(teacherId);
+  if (!viewer) throw forbidden('This teacher account is not active.');
+  const m = teachingWorkspaces(viewer).find((w) => w.orgId === orgId);
+  if (!m) throw forbidden("This teacher doesn't teach in this workspace any more.");
   return buildTeacherContext(viewer, m);
 }
 

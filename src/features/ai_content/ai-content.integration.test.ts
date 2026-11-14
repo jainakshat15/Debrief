@@ -1,6 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { contentItems, jobs } from '@/db/schema';
+import { classes, contentItems, jobs } from '@/db/schema';
+import { createJobRegistry, drainJobs, enqueue } from '@/lib/jobs';
 import { clearAiFixtures, getFakeAiRequests, registerAiFixture } from '@/lib/ai';
 import { getTeacherContext } from '@/lib/context';
 import { getDb } from '@/lib/db';
@@ -12,6 +13,7 @@ import { loadQuiz } from '@/features/quizzes';
 import { draftQuestionsAction, refineAction, startGenerationAction } from './actions';
 import type { AiQuestion } from './schemas';
 import { distribute, sanitizeQuestion, sanitizeQuestions } from './lib/sanitize';
+import { generateFromClassJob } from './jobs';
 import { runGeneration } from './server/generate';
 
 const ALL: FeatureKey[] = ['content_library', 'ai_content', 'quizzes', 'difficulty'];
@@ -182,5 +184,43 @@ describe('gating', () => {
     actAs(other.user);
     await getTeacherContext();
     expect(await refineAction({ itemId: r.data.itemId, instruction: 'shorter' })).toMatchObject({ ok: false, error: { code: 'NOT_FOUND' } });
+  });
+});
+
+describe('content to create now (from the class quick review)', () => {
+  async function classFor(teacherId: string, orgId: string) {
+    const [cls] = await getDb()
+      .insert(classes)
+      .values({ orgId, teacherId, title: 'Graphs I: BFS', startsAt: new Date(Date.now() - 2 * 3600_000), status: 'ready' })
+      .returning({ id: classes.id });
+    return cls!.id;
+  }
+  const draftsFor = async (classId: string) =>
+    getDb().select({ type: contentItems.type }).from(contentItems).where(eq(contentItems.classId, classId));
+
+  it('creates one AI draft per chosen type, as the class teacher', async () => {
+    const teacher = await makeTeacher({ features: ALL });
+    const classId = await classFor(teacher.userId, teacher.orgId);
+    await enqueue(
+      'ai_content.generate-from-class',
+      { classId, types: ['quiz', 'flashcards', 'unknown'], difficulty: 'hard' },
+      { orgId: teacher.orgId, teacherId: teacher.userId },
+    );
+    expect(await drainJobs(createJobRegistry([generateFromClassJob]))).toMatchObject({ succeeded: 1 });
+    expect((await draftsFor(classId)).map((d) => d.type).sort()).toEqual(['flashcards', 'quiz']);
+  });
+
+  it('skips quiz drafts when quizzes is off, and the whole job when ai_content is off', async () => {
+    const teacher = await makeTeacher({ features: ['content_library', 'ai_content'] });
+    const classId = await classFor(teacher.userId, teacher.orgId);
+    await enqueue('ai_content.generate-from-class', { classId, types: ['quiz', 'notes'] }, { orgId: teacher.orgId, teacherId: teacher.userId });
+    await drainJobs(createJobRegistry([generateFromClassJob]));
+    expect((await draftsFor(classId)).map((d) => d.type)).toEqual(['notes']);
+
+    await setTeacherFeatures(teacher.userId, ['content_library']);
+    const other = await classFor(teacher.userId, teacher.orgId);
+    await enqueue('ai_content.generate-from-class', { classId: other, types: ['notes'] }, { orgId: teacher.orgId, teacherId: teacher.userId });
+    expect(await drainJobs(createJobRegistry([generateFromClassJob]))).toMatchObject({ skipped: 1 });
+    expect(await draftsFor(other)).toHaveLength(0);
   });
 });

@@ -69,6 +69,7 @@ switch. Return a `Response` to stream, redirect or send files.
 | `getViewer()` / `getOptionalViewer()` | `Viewer` `{ userId, name, email, image, emailVerified, timeZone, platformRole, isPlatformAdmin, onboardedAt, memberships: { orgId, orgType, orgName, orgSlug, brandColor, roles[] }[] }` (throws `UNAUTHENTICATED` / null) |
 | `getTeacherContext()` | `TeacherContext` `{ kind:'teacher', viewer, userId, orgId, org, roles, isOrgAdmin, features, featureResolution, aiTier, timeZone }` — active workspace from the `debrief_ws` cookie, validated against `teacher` memberships, falls back to the personal workspace; `FORBIDDEN` if the user teaches nowhere |
 | `getTeacherContextFor(orgId)` | same, for an explicit workspace |
+| `getTeacherContextForJob(teacherId, orgId)` | same shape, built from ids for jobs/webhooks (no session); `FORBIDDEN` if the teacher lost access |
 | `setActiveWorkspace(orgId)` | sets the cookie after checking membership (call from an action) |
 | `getStudentContext()` | `StudentContext` `{ kind:'student', viewer, userId, studentIds, rosters: { studentId, orgId, orgName, batchIds }[], teachers: { teacherId, orgId }[], features (union of student sides), portal, timeZone }` |
 | `requireStudentFeature(ctx, key, { teacherId, orgId })` | throws unless that teacher teaches the student and has `key` on (student side) |
