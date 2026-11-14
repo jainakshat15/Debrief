@@ -37,6 +37,7 @@ export const chapters = pgTable(
       .references(() => subjects.id, { onDelete: 'cascade' }),
     name: text().notNull(),
     position: integer().notNull().default(0),
+    archivedAt: tstz(),
     ...timestamps(),
   },
   (t) => [index('chapters_subject_idx').on(t.subjectId, t.position)],
@@ -58,6 +59,7 @@ export const topics = pgTable(
     name: text().notNull(),
     description: text(),
     position: integer().notNull().default(0),
+    archivedAt: tstz(),
     ...timestamps(),
   },
   (t) => [

@@ -29,6 +29,8 @@ import {
  *
  * Lifecycle: scheduled → bot_joining → recording → processing → needs_review → ready | failed | cancelled.
  * Uploads skip bot_joining/recording. `needs_review` = processed, waiting for the teacher's quick review.
+ * `completed` = the class happened but nothing was recorded (set automatically after the end time).
+ * Allowed transitions live in `src/features/scheduling/lib/status.ts` (`markClassStatus`).
  */
 export const CLASS_STATUSES = [
   'scheduled',
@@ -39,6 +41,7 @@ export const CLASS_STATUSES = [
   'ready',
   'failed',
   'cancelled',
+  'completed',
 ] as const;
 export type ClassStatus = (typeof CLASS_STATUSES)[number];
 export const classStatusEnum = pgEnum('class_status', CLASS_STATUSES);
@@ -55,6 +58,15 @@ export interface ClassSections {
   todos?: boolean;
   content?: boolean;
   qa?: boolean;
+}
+
+/** Weekly recurrence of a class series (wall-clock in `classes.timeZone`). */
+export interface ClassRecurrence {
+  freq: 'weekly';
+  /** 0 = Sunday … 6 = Saturday. */
+  weekdays: number[];
+  /** Last date (inclusive), "YYYY-MM-DD" in the class time zone. */
+  until: string;
 }
 
 export interface ClassReviewSetup {
@@ -81,6 +93,11 @@ export const classes = pgTable(
     status: classStatusEnum().notNull().default('scheduled'),
     startsAt: tstz().notNull(),
     durationMin: integer().notNull().default(60),
+    /** IANA zone the class was scheduled in (the teacher's zone); recurrence expands in it. */
+    timeZone: text().notNull().default('Asia/Kolkata'),
+    /** Classes created together by a weekly recurrence share the id of the first class of the series. */
+    seriesId: text(),
+    recurrence: jsonb().$type<ClassRecurrence>(),
     endedAt: tstz(),
     meetingUrl: text(),
     meetingPlatform: meetingPlatformEnum(),
@@ -115,6 +132,7 @@ export const classes = pgTable(
     index('classes_org_starts_idx').on(t.orgId, t.startsAt),
     index('classes_teacher_starts_idx').on(t.teacherId, t.startsAt),
     index('classes_org_status_idx').on(t.orgId, t.status),
+    index('classes_series_idx').on(t.seriesId),
   ],
 );
 
@@ -177,10 +195,44 @@ export const plans = pgTable(
       .references(() => users.id, { onDelete: 'cascade' }),
     name: text().notNull(),
     meetingPlatform: meetingPlatformEnum(),
+    /** Default meeting link for classes created from this plan (optional). */
+    meetingUrl: text(),
+    /** Settings the plan was filled from (batches, chapter, weekdays, time) so it can be re-filled. */
+    settings: jsonb().$type<PlanSettings>(),
+    timeZone: text().notNull().default('Asia/Kolkata'),
     archivedAt: tstz(),
     ...timestamps(),
   },
   (t) => [index('plans_org_teacher_idx').on(t.orgId, t.teacherId)],
+);
+
+export interface PlanSettings {
+  batchIds: string[];
+  subjectId: string | null;
+  chapterId: string | null;
+  startDate: string;
+  weekdays: number[];
+  time: string;
+  durationMin: number;
+  topicsPerSession: number;
+}
+
+/** Days off the teacher enters (holidays, exams); the planner skips them and flags clashes. */
+export const teacherHolidays = pgTable(
+  'teacher_holidays',
+  {
+    orgId: text()
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    teacherId: text()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** "YYYY-MM-DD" in the teacher's time zone. */
+    date: date({ mode: 'string' }).notNull(),
+    label: text().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.orgId, t.teacherId, t.date] })],
 );
 
 export const planItems = pgTable(
