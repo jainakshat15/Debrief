@@ -9,7 +9,8 @@ Updated 2026-11-14.
   - M (messaging, notifications, student_portal): MERGED.
   - P (auth, onboarding, shells, settings, batches, institute console): MERGED; bell slot wired to the notifications feature.
   - K (content_library, ai_content, quizzes, difficulty): MERGED.
-  - C, R: in progress (resumed after a network outage; commit WIP regularly).
+  - C (scheduling, syllabus, planner): MERGED. `@/features/<key>/client` entries now allowed (syllabus pickers moved).
+  - R: in progress (resumed after a network outage; commit WIP regularly).
 - Next: merge each branch, drop per-branch `drizzle/0001_*` migrations and regenerate one, run check/build/seed;
   then phase 3 (assistant, e2e + parity audit), phase 4 (review, Docker verification).
 
@@ -42,3 +43,9 @@ Updated 2026-11-14.
 25. Assignment form (W): use `DifficultyField` from `@/features/difficulty` and content pickers from content_library.
 26. Quiz builder: add input for question sections; quiz intro: show topic names; library: keep filters in URL, add "Highest average score" sort.
 27. ai_content drafts stay "queued" if the feature is turned off before the job runs — mark them skipped.
+28. Student home: C's "Your classes" (scheduling.upcoming-classes) overlaps M's "Your classes" — keep one.
+29. ClassTab: optional `statuses` filter to hide tabs per class status.
+30. Contribution points: classes-page header actions (recording: "Record by link", "Upload a recording"); calendar events (assignment deadlines).
+31. lib/ai: multimodal messages (scanned syllabus import from images/PDF scans).
+32. CalendarEventChip: dashed "planned" variant; date components should take the viewer's locale by default (hydration mismatch otherwise).
+33. Better Auth sign-in rate limit trips e2e runs on prod builds — raise limit / disable in test env.
