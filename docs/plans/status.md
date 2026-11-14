@@ -8,7 +8,8 @@ Updated 2026-11-14.
     Post-merge check NOT yet green: run `npm run typecheck` (runs `next typegen` first; bare tsc showed route-type errors) and fix the 1 failing node test.
   - M (messaging, notifications, student_portal): MERGED.
   - P (auth, onboarding, shells, settings, batches, institute console): MERGED; bell slot wired to the notifications feature.
-  - C, R, K: in progress (resumed after a network outage; commit WIP regularly).
+  - K (content_library, ai_content, quizzes, difficulty): MERGED.
+  - C, R: in progress (resumed after a network outage; commit WIP regularly).
 - Next: merge each branch, drop per-branch `drizzle/0001_*` migrations and regenerate one, run check/build/seed;
   then phase 3 (assistant, e2e + parity audit), phase 4 (review, Docker verification).
 
@@ -37,3 +38,7 @@ Updated 2026-11-14.
 21. Dev: Turbopack loops when PGlite lives in `.data/pglite` inside the repo — move the default to outside the watched tree or ignore `.data`.
 22. Toasts overlap sticky footer actions on phone pages without a tab bar (onboarding) — offset the Toaster.
 23. Hydration warning on /teach/settings?section=account at 390px (ThemeSwitch).
+24. Student home: K's "Quizzes to take" overlaps M's "Due next"; pick one. W's "Work to grade" should use K's `listUngradedQuizAnswers`/`countUngradedQuizAnswers` instead of its own quiz query.
+25. Assignment form (W): use `DifficultyField` from `@/features/difficulty` and content pickers from content_library.
+26. Quiz builder: add input for question sections; quiz intro: show topic names; library: keep filters in URL, add "Highest average score" sort.
+27. ai_content drafts stay "queued" if the feature is turned off before the job runs — mark them skipped.
