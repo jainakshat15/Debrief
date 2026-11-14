@@ -21,7 +21,10 @@ export interface AuthSession {
  * Server Components that call this must sit behind <Suspense> (cacheComponents).
  */
 export const getSession = cache(async (): Promise<AuthSession | null> => {
-  const result = await getAuth().api.getSession({ headers: await headers() });
+  // Read request headers first: this marks the render dynamic before auth/env are touched, so prerendering
+  // during `next build` never needs runtime secrets.
+  const requestHeaders = await headers();
+  const result = await getAuth().api.getSession({ headers: requestHeaders });
   if (!result) return null;
   return {
     sessionId: result.session.id,

@@ -19,6 +19,9 @@ export async function register(): Promise<void> {
     logger.info({ db: env.db.kind }, 'db: migrations applied');
   }
 
+  const { installPlatformHooks } = await import('@/features/platform-hooks');
+  installPlatformHooks();
+
   const { jobRegistry } = await import('@/features/jobs');
   const { drainJobs, setJobRegistry } = await import('@/lib/jobs');
 

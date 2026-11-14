@@ -355,3 +355,22 @@ describe('OpenRouter request mapping (stubbed fetch)', () => {
     expect(() => extractJson('nothing here')).toThrow();
   });
 });
+
+describe('pre-call guard', () => {
+  it('blocks the call before the provider is contacted', async () => {
+    const { setAiPreCallGuard, generateText, getFakeAiRequests, aiCallerForPlatform } = await import('@/lib/ai');
+    const { limitReached } = await import('@/lib/errors');
+    const before = getFakeAiRequests().length;
+    setAiPreCallGuard(async () => {
+      throw limitReached('budget used');
+    });
+    try {
+      await expect(
+        generateText({ feature: 'platform', task: 'platform.guard_test', caller: await aiCallerForPlatform(), prompt: 'hi' }),
+      ).rejects.toMatchObject({ code: 'LIMIT_REACHED' });
+      expect(getFakeAiRequests().length).toBe(before);
+    } finally {
+      setAiPreCallGuard(null);
+    }
+  });
+});

@@ -183,7 +183,26 @@ async function meter({ opts, model, usage, latencyMs, error, generationId }: Met
   }
 }
 
+// ---------------------------------------------------------------- pre-call guard
+
+/**
+ * Runs before every AI call (generate, generateObject, stream). Installed once at startup by
+ * `src/features/platform-hooks.ts` (e.g. the admin's monthly AI budget hard stop). Throwing an AppError
+ * (typically LIMIT_REACHED) aborts the call before the provider is contacted.
+ */
+export type AiPreCallGuard = (opts: AiCallOptions) => Promise<void>;
+let preCallGuard: AiPreCallGuard | null = null;
+
+export function setAiPreCallGuard(guard: AiPreCallGuard | null): void {
+  preCallGuard = guard;
+}
+
+async function runPreCallGuard(opts: AiCallOptions): Promise<void> {
+  if (preCallGuard) await preCallGuard(opts);
+}
+
 async function chatMetered(opts: AiCallOptions, req: ProviderRequest): Promise<ProviderResponse> {
+  await runPreCallGuard(opts);
   const started = performance.now();
   try {
     const res = await provider().chat(req);
@@ -362,6 +381,7 @@ export function streamText(
       let text = '';
       const calls = new Map<number, { id: string; name: string; arguments: string }>();
       try {
+        await runPreCallGuard(opts);
         for await (const chunk of provider().stream(req)) {
           if (chunk.type === 'text') {
             text += chunk.delta;

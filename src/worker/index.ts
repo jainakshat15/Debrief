@@ -5,6 +5,7 @@
  * Run any number of workers side by side. With PGlite the database file can't be shared with a running app.
  */
 import { jobRegistry } from '@/features/jobs';
+import { installPlatformHooks } from '@/features/platform-hooks';
 import { closeDb, migrateDb } from '@/lib/db';
 import { getEnv } from '@/lib/env';
 import { runWorker, setJobRegistry } from '@/lib/jobs';
@@ -16,6 +17,7 @@ async function main(): Promise<void> {
     logger.warn('worker: using PGlite — do not run the app against the same data directory at the same time');
   }
   if (env.db.autoMigrate) await migrateDb();
+  installPlatformHooks();
   setJobRegistry(jobRegistry, null);
 
   const controller = new AbortController();
