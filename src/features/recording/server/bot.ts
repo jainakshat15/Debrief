@@ -1,5 +1,5 @@
 import 'server-only';
-import { and, desc, eq, inArray } from 'drizzle-orm';
+import { and, desc, eq, inArray, ne } from 'drizzle-orm';
 import { classes, organizations, recordings, users, type RecordingStatusChange } from '@/db/schema';
 import { getDb, inOrg } from '@/lib/db';
 import { getEnv } from '@/lib/env';
@@ -91,6 +91,14 @@ async function createBot(cls: ClassRow, meetingUrl: string, joinAt: Date | null,
       },
       automaticLeave: { waitingRoomTimeoutSec: 600, nooneJoinedTimeoutSec: 900 },
     });
+    if (getEnv().recall.provider === 'fake') {
+      // The in-memory fake restarts its id counter with the process; forget stale ids from an earlier run.
+      // (Real Recall bot ids are UUIDs and never repeat.)
+      await db
+        .update(recordings)
+        .set({ recallBotId: null })
+        .where(and(eq(recordings.recallBotId, bot.id), ne(recordings.id, rec.id)));
+    }
     await db
       .update(recordings)
       .set({ recallBotId: bot.id, lastSyncedAt: new Date() })

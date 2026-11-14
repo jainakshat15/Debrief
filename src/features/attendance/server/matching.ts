@@ -74,7 +74,10 @@ function tokenScore(a: string[], b: string[]): number {
       if (s === l) best = Math.max(best, 1);
       else if (s.length === 1 && l.startsWith(s)) best = Math.max(best, 0.85);
       else if (l.length === 1 && s.startsWith(l)) best = Math.max(best, 0.85);
-      else best = Math.max(best, jaroWinkler(s, l) >= 0.92 ? 0.9 : 0);
+      else {
+        const jw = jaroWinkler(s, l);
+        best = Math.max(best, jw >= 0.8 ? jw : 0);
+      }
     }
     total += best;
   }

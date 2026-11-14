@@ -9,7 +9,7 @@ import {
   type RecordingStatus,
   type RecordingStatusChange,
 } from '@/db/schema';
-import { getDb, withTransaction } from '@/lib/db';
+import { getDb, withTransaction, type Tx } from '@/lib/db';
 import { getEnv } from '@/lib/env';
 import { AppError, isAppError } from '@/lib/errors';
 import { isFeatureEnabledFor } from '@/lib/features/engine';
@@ -49,7 +49,7 @@ async function loadRecording(id: string): Promise<RecordingRow | null> {
   return row ?? null;
 }
 
-async function classOf(rec: RecordingRow) {
+async function classOf(rec: Pick<RecordingRow, 'classId'>) {
   const [cls] = await getDb().select().from(classes).where(eq(classes.id, rec.classId)).limit(1);
   return cls ?? null;
 }
@@ -58,10 +58,27 @@ function seen(rec: RecordingRow, code: string, at: string): boolean {
   return rec.statusHistory.some((h) => h.code === code && h.at === at);
 }
 
-async function markFailed(rec: RecordingRow, entry: RecordingStatusChange, message: string) {
-  const db = getDb();
-  if (!canTransitionRecording(rec.status, 'failed')) return;
-  await db
+/** Teacher notification for a failed recording (sent after the status change commits). */
+async function notifyFailure(rec: Pick<RecordingRow, 'classId'>, message: string) {
+  const cls = await classOf(rec);
+  if (!cls) return;
+  await notify({
+    feature: 'recording',
+    type: 'recording.failed',
+    orgId: cls.orgId,
+    teacherId: cls.teacherId,
+    audience: 'teacher',
+    userIds: [cls.teacherId],
+    title: `We couldn't record "${cls.title}"`,
+    body: `${message} You can send the bot again or upload the recording.`,
+    href: `/teach/classes/${cls.id}?tab=recording`,
+    email: true,
+  });
+}
+
+async function markFailedIn(tx: Tx, rec: RecordingRow, entry: RecordingStatusChange, message: string): Promise<boolean> {
+  if (!canTransitionRecording(rec.status, 'failed')) return false;
+  await tx
     .update(recordings)
     .set({
       status: 'failed',
@@ -71,133 +88,142 @@ async function markFailed(rec: RecordingRow, entry: RecordingStatusChange, messa
       lastSyncedAt: new Date(),
     })
     .where(eq(recordings.id, rec.id));
-  await setClassStatus({ orgId: rec.orgId, classId: rec.classId }, 'failed', { failureReason: message });
-  const cls = await classOf(rec);
-  if (cls) {
-    await notify({
-      feature: 'recording',
-      type: 'recording.failed',
-      orgId: cls.orgId,
-      teacherId: cls.teacherId,
-      audience: 'teacher',
-      userIds: [cls.teacherId],
-      title: `We couldn't record "${cls.title}"`,
-      body: `${message} You can send the bot again or upload the recording.`,
-      href: `/teach/classes/${cls.id}?tab=recording`,
-      email: true,
-    });
-  }
+  await setClassStatus({ orgId: rec.orgId, classId: rec.classId }, 'failed', { failureReason: message }, tx);
+  return true;
 }
 
-/** Applies one bot status change. Returns what happened (for logs and tests). */
+/** Marks a recording failed (its class too) and tells the teacher. */
+async function markFailed(rec: RecordingRow, entry: RecordingStatusChange, message: string) {
+  const failed = await withTransaction(async (tx) => {
+    const [locked] = await tx.select().from(recordings).where(eq(recordings.id, rec.id)).for('update');
+    return locked ? markFailedIn(tx, locked, entry, message) : false;
+  });
+  if (failed) await notifyFailure(rec, message);
+}
+
+type ApplyResult = 'applied' | 'duplicate' | 'ignored' | 'missing';
+interface AfterCommit {
+  failed?: string;
+  importRecording?: boolean;
+  startedRecording?: boolean;
+}
+
+const ms = (iso: string) => Date.parse(iso) || 0;
+
+/**
+ * Applies one bot status change. Webhooks for the same bot can be processed concurrently and out of order, so the
+ * recording row is locked (`FOR UPDATE`) and status changes older than one already applied only go to history.
+ */
 export async function applyBotStatus(
   recordingId: string,
   change: { code: string; subCode: string | null; at: string },
-): Promise<'applied' | 'duplicate' | 'ignored' | 'missing'> {
-  const rec = await loadRecording(recordingId);
-  if (!rec) return 'missing';
+): Promise<ApplyResult> {
   const code = change.code.startsWith('bot.') ? change.code.slice(4) : change.code;
-  if (seen(rec, code, change.at)) return 'duplicate';
   const entry: RecordingStatusChange = { code, subCode: change.subCode, at: change.at };
   const effect = botCodeEffect(code);
-  const db = getDb();
-  const now = new Date();
+  if (effect.kind === 'ignore') return 'ignored';
+  const after: AfterCommit = {};
 
-  const setStatus = async (status: RecordingStatus, extra: Partial<RecordingRow> = {}) => {
-    const fresh = (await loadRecording(rec.id)) ?? rec;
-    const move = canTransitionRecording(fresh.status, status);
-    await db
-      .update(recordings)
-      .set({
-        ...(move ? { status } : {}),
-        ...extra,
-        statusHistory: [...fresh.statusHistory, entry],
-        lastSyncedAt: now,
-      })
-      .where(eq(recordings.id, rec.id));
-    if (move) {
-      const classStatus = classStatusForRecording(status);
-      if (classStatus) {
-        await setClassStatus(
-          { orgId: rec.orgId, classId: rec.classId },
-          classStatus,
-          status === 'processing' ? { endedAt: extra.endedAt ?? now } : {},
-        );
-      }
-    }
-    return move;
-  };
+  const result = await withTransaction(async (tx): Promise<ApplyResult> => {
+    const [rec] = await tx.select().from(recordings).where(eq(recordings.id, recordingId)).for('update');
+    if (!rec) return 'missing';
+    if (seen(rec, code, change.at)) return 'duplicate';
+    const now = new Date();
+    const history = [...rec.statusHistory, entry].sort((a, b) => ms(a.at) - ms(b.at));
+    const ref = { orgId: rec.orgId, classId: rec.classId };
 
-  switch (effect.kind) {
-    case 'ignore':
-      return 'ignored';
-    case 'note': {
-      await db
+    const setStatus = async (status: RecordingStatus, extra: Partial<RecordingRow> = {}) => {
+      const move = canTransitionRecording(rec.status, status);
+      await tx
         .update(recordings)
-        .set({
-          statusHistory: [...rec.statusHistory, entry],
-          failureCode: change.subCode ?? code,
-          failureMessage: failureMessageFor(change.subCode, code),
-          lastSyncedAt: now,
-        })
+        .set({ ...(move ? { status } : {}), ...extra, statusHistory: history, lastSyncedAt: now })
         .where(eq(recordings.id, rec.id));
-      return 'applied';
-    }
-    case 'status': {
-      const moved = await setStatus(
-        effect.status,
-        effect.status === 'recording' && !rec.startedAt ? { startedAt: new Date(change.at) } : {},
-      );
-      if (moved && effect.status === 'recording') {
-        const cls = await classOf(rec);
-        if (cls) {
-          await track(
-            { kind: 'explicit', userId: cls.teacherId, orgId: cls.orgId, role: 'teacher', teacherId: cls.teacherId },
-            'recording.bot_recording',
-            { classId: cls.id },
-          );
+      if (move) {
+        const classStatus = classStatusForRecording(status);
+        if (classStatus) {
+          await setClassStatus(ref, classStatus, status === 'processing' ? { endedAt: extra.endedAt ?? now } : {}, tx);
         }
       }
-      return moved ? 'applied' : 'ignored';
-    }
-    case 'call_ended': {
-      if (rec.startedAt || rec.status === 'recording') {
-        await setStatus('processing', { endedAt: new Date(change.at) });
-        return 'applied';
-      }
-      if (isRecordingTerminal(rec.status)) return 'ignored';
-      await markFailed(rec, entry, failureMessageFor(change.subCode, 'call_ended'));
-      return 'applied';
-    }
-    case 'fatal': {
-      if (rec.startedAt) {
-        // Media is recovered up to the failure and `done` still fires.
-        await db
+      return move;
+    };
+
+    switch (effect.kind) {
+      case 'note': {
+        await tx
           .update(recordings)
-          .set({ statusHistory: [...rec.statusHistory, entry], lastSyncedAt: now })
+          .set({
+            statusHistory: history,
+            failureCode: change.subCode ?? code,
+            failureMessage: failureMessageFor(change.subCode, code),
+            lastSyncedAt: now,
+          })
           .where(eq(recordings.id, rec.id));
         return 'applied';
       }
-      await markFailed(rec, entry, failureMessageFor(change.subCode, 'fatal'));
-      return 'applied';
-    }
-    case 'done': {
-      if (!rec.startedAt && rec.status !== 'processing') {
-        if (rec.status === 'failed') {
-          await db
-            .update(recordings)
-            .set({ statusHistory: [...rec.statusHistory, entry] })
-            .where(eq(recordings.id, rec.id));
+      case 'status': {
+        const newer = rec.statusHistory.some((h) => botCodeEffect(h.code).kind === 'status' && ms(h.at) > ms(change.at));
+        if (newer) {
+          await tx.update(recordings).set({ statusHistory: history }).where(eq(recordings.id, rec.id));
+          return 'ignored';
+        }
+        const moved = await setStatus(
+          effect.status,
+          effect.status === 'recording' && !rec.startedAt ? { startedAt: new Date(change.at) } : {},
+        );
+        if (moved && effect.status === 'recording') after.startedRecording = true;
+        return moved ? 'applied' : 'ignored';
+      }
+      case 'call_ended': {
+        if (rec.startedAt || rec.status === 'recording') {
+          await setStatus('processing', { endedAt: new Date(change.at) });
           return 'applied';
         }
-        await markFailed(rec, entry, failureMessageFor(change.subCode, 'done'));
+        if (isRecordingTerminal(rec.status)) return 'ignored';
+        const message = failureMessageFor(change.subCode, 'call_ended');
+        if (await markFailedIn(tx, rec, entry, message)) after.failed = message;
         return 'applied';
       }
-      if (rec.status !== 'done') await setStatus('processing', rec.endedAt ? {} : { endedAt: new Date(change.at) });
-      await enqueueImport(rec);
-      return 'applied';
+      case 'fatal': {
+        if (rec.startedAt) {
+          // Media is recovered up to the failure and `done` still fires.
+          await tx.update(recordings).set({ statusHistory: history, lastSyncedAt: now }).where(eq(recordings.id, rec.id));
+          return 'applied';
+        }
+        const message = failureMessageFor(change.subCode, 'fatal');
+        if (await markFailedIn(tx, rec, entry, message)) after.failed = message;
+        return 'applied';
+      }
+      case 'done': {
+        if (!rec.startedAt && rec.status !== 'processing') {
+          if (rec.status === 'failed') {
+            await tx.update(recordings).set({ statusHistory: history }).where(eq(recordings.id, rec.id));
+            return 'applied';
+          }
+          const message = failureMessageFor(change.subCode, 'done');
+          if (await markFailedIn(tx, rec, entry, message)) after.failed = message;
+          return 'applied';
+        }
+        if (rec.status !== 'done') await setStatus('processing', rec.endedAt ? {} : { endedAt: new Date(change.at) });
+        after.importRecording = true;
+        return 'applied';
+      }
+    }
+  });
+
+  const rec = await loadRecording(recordingId);
+  if (rec && after.failed) await notifyFailure(rec, after.failed);
+  if (rec && after.importRecording) await enqueueImport(rec);
+  if (rec && after.startedRecording) {
+    const cls = await classOf(rec);
+    if (cls) {
+      await track(
+        { kind: 'explicit', userId: cls.teacherId, orgId: cls.orgId, role: 'teacher', teacherId: cls.teacherId },
+        'recording.bot_recording',
+        { classId: cls.id },
+      );
     }
   }
+  return result;
 }
 
 async function enqueueImport(rec: RecordingRow) {

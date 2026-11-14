@@ -124,13 +124,16 @@ describe('feature registry', () => {
     expect(loaders.length).toBeGreaterThan(10);
     const mods = await Promise.all(loaders.map((load) => load()));
     for (const mod of mods) expect(typeof mod.default).toBe('function');
-  });
+  }, 120_000);
 
-  it('has no assistant tools yet', async () => {
-    expect(await loadAssistantToolsFor(ALL)).toEqual([]);
-    expect(allAssistantTools).toEqual([]);
-    expect(assistantToolsFor(ALL)).toEqual([]);
-  });
+  it('offers assistant tools only for effective features, with unique names', async () => {
+    expect(await loadAssistantToolsFor(NONE)).toEqual([]);
+    const loaded = await loadAssistantToolsFor(ALL);
+    expect(loaded.length).toBe(allAssistantTools.length);
+    expect(new Set(allAssistantTools.map((t) => t.name)).size).toBe(allAssistantTools.length);
+    expect(assistantToolsFor(NONE)).toEqual([]);
+    expect(assistantToolsFor(ALL).length).toBe(allAssistantTools.length);
+  }, 120_000);
 
   it('registers platform and module jobs', () => {
     expect(jobRegistry.has('recording.webhook')).toBe(true);

@@ -16,7 +16,7 @@ export function words(s: string): string[] {
     .filter((w) => w.length > 2 && !STOP.has(w));
 }
 
-/** Best syllabus topic for a free-text title (≥ 1/3 of the syllabus topic's words overlap), else null. */
+/** Best syllabus topic for a free-text title (at least a third of the syllabus topic's words overlap), else null. */
 export function matchSyllabusTopic(title: string, candidates: readonly { id: string; name: string }[]): string | null {
   const w = words(title);
   let best: string | null = null;
@@ -29,7 +29,7 @@ export function matchSyllabusTopic(title: string, candidates: readonly { id: str
       best = t.id;
     }
   }
-  return score >= 0.34 ? best : null;
+  return score >= 0.33 ? best : null;
 }
 
 function firstSentence(text: string): string {
