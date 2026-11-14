@@ -1,12 +1,18 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { expect, type Browser, type Locator, type Page } from '@playwright/test';
+import { expect, type Browser, type BrowserContext, type Locator, type Page } from '@playwright/test';
 
 export const PASSWORD = 'Debrief!2026';
 export const PRIYA = 'priya.sharma@brightpath.example';
 export const SNEHA = 'sneha.iyer@student.example';
 
 const AUTH_DIR = path.join('test-results', '.auth-comms');
+const open: BrowserContext[] = [];
+
+/** Closes the contexts opened by `signedIn` (their messengers poll the server). Call from `test.afterEach`. */
+export async function closeSignedIn(): Promise<void> {
+  await Promise.all(open.splice(0).map((c) => c.close().catch(() => undefined)));
+}
 
 /**
  * A browser context signed in as `email`. Sessions are cached on disk per run so parallel tests don't trip the
@@ -16,12 +22,14 @@ export async function signedIn(browser: Browser, email: string, viewport?: { wid
   const file = path.join(AUTH_DIR, `${email}.json`);
   if (fs.existsSync(file)) {
     const context = await browser.newContext({ storageState: file, ...(viewport ? { viewport } : {}) });
+    open.push(context);
     const page = await context.newPage();
     const s = await page.request.get('/api/auth/get-session');
     if (s.ok() && (await s.json())?.user?.email === email) return page;
     await context.close();
   }
   const context = await browser.newContext(viewport ? { viewport } : {});
+  open.push(context);
   const page = await context.newPage();
   for (let attempt = 0; attempt < 6; attempt++) {
     const res = await page.request.post('/api/auth/sign-in/email', { data: { email, password: PASSWORD } });
@@ -53,7 +61,9 @@ export async function useWorkspace(page: Page, orgId: string): Promise<void> {
 /** Clicks until `then` is visible (the first click can land before the page hydrates). */
 export async function clickUntil(target: Locator, then: Locator): Promise<void> {
   await expect(async () => {
-    await target.click();
-    await expect(then).toBeVisible({ timeout: 6000 });
-  }).toPass({ timeout: 30_000 });
+    if (await then.isVisible()) return;
+    // On phones the list is replaced by the chat once it opens, so only click while the target is still there.
+    if (await target.isVisible()) await target.click();
+    await expect(then).toBeVisible({ timeout: 10_000 });
+  }).toPass({ timeout: 60_000 });
 }

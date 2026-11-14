@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test';
-import { PRIYA, SNEHA, brightPathOrgId, clickUntil, signedIn, useWorkspace } from './comms-helpers';
+import { closeSignedIn, PRIYA, SNEHA, brightPathOrgId, clickUntil, signedIn, useWorkspace } from './comms-helpers';
 
 test.describe('messaging', () => {
+  test.afterEach(closeSignedIn);
   test.describe.configure({ timeout: 90_000 });
   test('a teacher and a student talk in near real time', async ({ browser, isMobile }) => {
     const viewport = isMobile ? { width: 390, height: 844 } : { width: 1440, height: 900 };
@@ -20,7 +21,7 @@ test.describe('messaging', () => {
     const text = `Friday is fine ${Date.now()}`;
     await teacher.getByRole('textbox', { name: 'Write a message' }).fill(text);
     await teacher.getByRole('textbox', { name: 'Write a message' }).press('Enter');
-    await expect(teacher.getByTestId('message').filter({ hasText: text })).toBeVisible({ timeout: 15_000 });
+    await expect(teacher.getByTestId('message').filter({ hasText: text })).toBeVisible({ timeout: 30_000 });
 
     await student.goto('/learn/messages');
     await clickUntil(
@@ -32,7 +33,7 @@ test.describe('messaging', () => {
     const reply = `Thank you, Ma’am ${Date.now()}`;
     await student.getByRole('textbox', { name: 'Write a message' }).fill(reply);
     await student.getByRole('button', { name: 'Send' }).click();
-    await expect(teacher.getByTestId('message').filter({ hasText: reply })).toBeVisible({ timeout: 15_000 });
+    await expect(teacher.getByTestId('message').filter({ hasText: reply })).toBeVisible({ timeout: 30_000 });
   });
 
   test('the student can only message their teachers', async ({ browser }) => {

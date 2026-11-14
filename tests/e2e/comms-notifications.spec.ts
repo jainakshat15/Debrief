@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test';
-import { PRIYA, SNEHA, brightPathOrgId, clickUntil, signedIn, useWorkspace } from './comms-helpers';
+import { closeSignedIn, PRIYA, SNEHA, brightPathOrgId, clickUntil, signedIn, useWorkspace } from './comms-helpers';
 
 test.describe('notifications', () => {
+  test.afterEach(closeSignedIn);
   test.describe.configure({ timeout: 90_000 });
   test('the teacher sees, filters and clears notifications', async ({ browser }) => {
     const student = await signedIn(browser, SNEHA);

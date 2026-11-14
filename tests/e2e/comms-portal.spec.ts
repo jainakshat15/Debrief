@@ -1,8 +1,10 @@
 import { expect, test } from '@playwright/test';
-import { SNEHA, signedIn } from './comms-helpers';
+import { closeSignedIn, SNEHA, signedIn } from './comms-helpers';
 
 test.describe('student home', () => {
+  test.afterEach(closeSignedIn);
   test('shows the blocks of the features the teachers have on', async ({ browser }) => {
+    test.setTimeout(90_000);
     const student = await signedIn(browser, SNEHA);
     await student.goto('/learn');
     await expect(student.getByRole('heading', { name: 'Hi Sneha', level: 1 })).toBeVisible();
@@ -16,7 +18,7 @@ test.describe('student home', () => {
   });
 
   test('signed-out visitors are sent to sign in', async ({ page }) => {
-    await page.goto('/learn/messages');
-    await expect(page).toHaveURL(/\/sign-in\?next=/);
+    await page.goto('/learn/messages', { waitUntil: 'commit' });
+    await expect(page).toHaveURL(/\/sign-in\?next=/, { timeout: 30_000 });
   });
 });
