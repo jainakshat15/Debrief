@@ -398,6 +398,18 @@ export async function insertPreparedClasses(
 }
 
 /** After commit: invites (in-app + email) and usage. */
+/**
+ * Keeps the recording bot in step with the class (schedule, move or remove it). Scheduling doesn't depend on
+ * `recording`, so the job is referenced by name and only queued when recording is on for this teacher.
+ * `recording.reconcile` also catches anything missed here.
+ */
+async function syncRecordingBots(ctx: TeacherContext, classIds: readonly string[]): Promise<void> {
+  if (!isEnabled(ctx, 'recording')) return;
+  for (const classId of classIds) {
+    await enqueue('recording.schedule-bot', { classId }, { orgId: ctx.orgId, teacherId: ctx.userId });
+  }
+}
+
 export async function announcePreparedClasses(ctx: TeacherContext, p: PreparedClass, classIds: string[]) {
   const first = p.occurrences[0];
   if (p.input.sendInvites && first)
@@ -412,6 +424,7 @@ export async function announcePreparedClasses(ctx: TeacherContext, p: PreparedCl
       count: classIds.length,
       kind: 'invite',
     });
+  await syncRecordingBots(ctx, classIds);
   await track(ctx, 'scheduling.class_scheduled', {
     count: classIds.length,
     invited: p.invitees.length,
@@ -517,6 +530,7 @@ export async function rescheduleClass(ctx: TeacherContext, raw: RescheduleClassI
       count: 1,
       kind: 'rescheduled',
     });
+  await syncRecordingBots(ctx, [row.id]);
   await track(ctx, 'scheduling.class_rescheduled');
   return { classId: row.id, startsAt: updated.startsAt };
 }
@@ -558,6 +572,7 @@ export async function cancelClass(ctx: TeacherContext, raw: CancelClassInput) {
       count: ids.length,
       kind: 'cancelled',
     });
+  await syncRecordingBots(ctx, ids);
   await track(ctx, 'scheduling.class_cancelled', { count: ids.length });
   return { cancelled: ids.length };
 }

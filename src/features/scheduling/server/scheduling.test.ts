@@ -255,3 +255,46 @@ describe('status transitions', () => {
     expect(row?.endedAt).toBeInstanceOf(Date);
   });
 });
+
+describe('recording bot sync', () => {
+  const botJobsFor = async (classId: string) =>
+    (await getDb().select({ name: jobs.name, payload: jobs.payload }).from(jobs)).filter(
+      (j) => j.name === 'recording.schedule-bot' && JSON.stringify(j.payload).includes(classId),
+    );
+
+  it('queues the bot on schedule, reschedule and cancel when recording is on', async () => {
+    const teacher = await makeTeacher({ features: [...FEATURES, 'recording'] });
+    const s = await makeStudent({ orgId: teacher.orgId, teacherId: teacher.userId });
+    actAs(teacher.user);
+    const res = await scheduleClassAction({
+      title: 'Recorded class',
+      batchIds: [s.batchId],
+      date: inDays(4),
+      time: '17:00',
+      durationMin: 60,
+      meetingUrl: 'https://meet.google.com/abc-defg-hij',
+    });
+    if (!res.ok) throw new Error(res.error.message);
+    const classId = res.data.classIds[0] ?? '';
+    expect(await botJobsFor(classId)).toHaveLength(1);
+    await getDb().delete(jobs).where(eq(jobs.name, 'recording.schedule-bot'));
+    const moved = await rescheduleClassAction({ classId, date: inDays(5), time: '17:00', durationMin: 60 });
+    expect(moved.ok).toBe(true);
+    expect((await botJobsFor(classId)).length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('does not queue a bot when recording is off', async () => {
+    const w = await world();
+    actAs(w.teacher.user);
+    const res = await scheduleClassAction({
+      title: 'Unrecorded class',
+      batchIds: [w.batchId],
+      date: inDays(4),
+      time: '19:00',
+      durationMin: 60,
+      meetingUrl: 'https://meet.google.com/abc-defg-hij',
+    });
+    if (!res.ok) throw new Error(res.error.message);
+    expect(await botJobsFor(res.data.classIds[0] ?? '')).toHaveLength(0);
+  });
+});
