@@ -52,6 +52,13 @@ export const manifest = {
         order: 10,
       },
       {
+        id: '_platform.institute-students',
+        label: 'Students',
+        href: '/institute/{orgSlug}/students',
+        icon: 'GraduationCap',
+        order: 15,
+      },
+      {
         id: '_platform.institute-features',
         label: 'Features',
         href: '/institute/{orgSlug}/features',
