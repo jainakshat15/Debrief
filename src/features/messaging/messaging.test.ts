@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { jobs, messages, notifications } from '@/db/schema';
+import { classBatches, classes, jobs, messages, notifications } from '@/db/schema';
 import { getStudentContext, getTeacherContext } from '@/lib/context';
 import { getDb } from '@/lib/db';
 import { createTestDb, type TestDb } from '@/lib/db/test-db';
@@ -204,6 +204,22 @@ describe('conversations', () => {
     await expect(sendMessage(tctx2, { conversationId, body: 'too many' })).rejects.toMatchObject({
       code: 'RATE_LIMITED',
     });
+  });
+
+  it('classes get a chat automatically for the host and the class list', async () => {
+    const w = await world();
+    const [cls] = await getDb()
+      .insert(classes)
+      .values({ orgId: w.teacher.orgId, teacherId: w.teacher.userId, title: 'Graphs II', startsAt: new Date(Date.now() + 3_600_000) })
+      .returning();
+    await getDb().insert(classBatches).values({ classId: cls?.id as string, batchId: w.sneha.batchId, orgId: w.teacher.orgId });
+    const tlist = await listConversations(await w.asTeacher());
+    const classChat = tlist.find((c) => c.kind === 'class');
+    expect(classChat).toMatchObject({ title: 'Graphs II' });
+    const slist = await listConversations(await w.asStudent(w.aarav));
+    expect(slist.map((c) => c.id)).toContain(classChat?.id);
+    await sendMessage(await w.asStudent(w.aarav), { conversationId: classChat?.id ?? '', body: 'Positive weights only?' });
+    expect(await waitingForReply({ userId: w.teacher.userId, orgId: w.teacher.orgId })).toMatchObject({ count: 1 });
   });
 
   it('group chats contain only the picked students', async () => {
