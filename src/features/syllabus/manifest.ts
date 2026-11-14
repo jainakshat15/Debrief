@@ -15,5 +15,21 @@ export const manifest = {
       },
     ],
   },
+  classTabs: [
+    {
+      id: 'syllabus.topics',
+      label: 'Topics',
+      order: 60,
+      audience: 'teacher',
+      component: () => import('./topics-tab.contribution'),
+    },
+    {
+      id: 'syllabus.topics-student',
+      label: 'Topics',
+      order: 60,
+      audience: 'student',
+      component: () => import('./topics-tab.contribution'),
+    },
+  ],
   assistantTools: () => import('./assistant'),
 } satisfies FeatureManifest;

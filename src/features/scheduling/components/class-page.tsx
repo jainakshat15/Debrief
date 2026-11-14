@@ -1,0 +1,137 @@
+import { Suspense } from 'react';
+import { CalendarDays, Clock, Users } from 'lucide-react';
+import { EmptyState, Page, PageHeader, SkeletonCard } from '@/components/ui';
+import type { FeatureKey } from '@/lib/features/keys';
+import { getClassTabs, pickClassTab } from '../class-tabs';
+import { wallClock } from '../lib/recurrence';
+import type { ClassDetail } from '../server/queries';
+import { ClassActions } from './class-actions';
+import { BatchChips, ClassStatusBadge, PLATFORM_LABEL, SyllabusChip, timeRange } from './class-bits';
+import { ClassTabsShell } from './class-tabs-shell';
+import type { PickerSubject } from '@/features/syllabus/pickers';
+import { formatDateTime } from '@/lib/dates';
+
+function googleCalendarUrl(c: ClassDetail) {
+  const fmt = (d: Date) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+  const end = new Date(c.startsAt.getTime() + c.durationMin * 60_000);
+  const q = new URLSearchParams({
+    action: 'TEMPLATE',
+    text: c.title,
+    dates: `${fmt(c.startsAt)}/${fmt(end)}`,
+    details: c.meetingUrl ? `Join: ${c.meetingUrl}` : c.title,
+    ...(c.meetingUrl ? { location: c.meetingUrl } : {}),
+  });
+  return `https://calendar.google.com/calendar/render?${q.toString()}`;
+}
+
+/**
+ * The class page shell (teacher and student): header with WHO and WHAT, then the tab bar from the registry.
+ * `features` = teacher's effective features, or the class teacher's student-side features for students.
+ */
+export function ClassPage({
+  c,
+  audience,
+  features,
+  requestedTab,
+  viewerTimeZone,
+  subjects,
+}: {
+  c: ClassDetail;
+  audience: 'teacher' | 'student';
+  features: ReadonlySet<FeatureKey>;
+  requestedTab: string | undefined;
+  viewerTimeZone: string;
+  subjects: PickerSubject[] | null;
+}) {
+  const tabs = getClassTabs(features, audience);
+  const upcoming = c.phase === 'upcoming';
+  const active = pickClassTab(tabs, requestedTab, upcoming);
+  const defaultTab = pickClassTab(tabs, null, upcoming);
+  const wall = wallClock(c.startsAt, c.timeZone);
+  const base = audience === 'teacher' ? '/teach/classes' : '/learn/classes';
+  const Active = active?.component;
+
+  return (
+    <Page>
+      <PageHeader
+        backHref={base}
+        backLabel="All classes"
+        eyebrow={undefined}
+        title={c.title}
+        meta={
+          <div className="grid gap-2">
+            <div className="flex flex-wrap gap-1.5">
+              <BatchChips batches={c.batches} />
+              <SyllabusChip subject={c.subject} chapter={c.chapter} />
+            </div>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-small text-ink-2">
+              <span className="inline-flex items-center gap-1.5">
+                <CalendarDays aria-hidden className="size-4 text-ink-3" />
+                {formatDateTime(c.startsAt, { timeZone: viewerTimeZone })}
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <Clock aria-hidden className="size-4 text-ink-3" />
+                {timeRange(c.startsAt, c.durationMin, viewerTimeZone)} · {c.durationMin} min
+              </span>
+              {c.meetingPlatform && <span>{PLATFORM_LABEL[c.meetingPlatform]}</span>}
+              {audience === 'teacher' && (
+                <span className="inline-flex items-center gap-1.5">
+                  <Users aria-hidden className="size-4 text-ink-3" />
+                  {c.studentCount} invited
+                </span>
+              )}
+              {audience === 'student' && <span>with {c.teacherName}</span>}
+              <ClassStatusBadge status={c.status} upcoming={upcoming || c.phase !== 'past'} />
+            </div>
+          </div>
+        }
+        actions={
+          audience === 'teacher' && c.canManage ? (
+            <ClassActions
+              subjects={subjects}
+              data={{
+                id: c.id,
+                title: c.title,
+                description: c.description,
+                meetingUrl: c.meetingUrl,
+                aiContext: c.aiContext,
+                subjectId: c.subject?.id ?? null,
+                chapterId: c.chapter?.id ?? null,
+                topicIds: c.plannedTopics.map((t) => t.id),
+                date: wall.date,
+                time: wall.time,
+                durationMin: c.durationMin,
+                timeZone: c.timeZone,
+                upcoming: upcoming && c.status === 'scheduled',
+                inSeries: Boolean(c.seriesId),
+                googleCalendarUrl: googleCalendarUrl(c),
+              }}
+            />
+          ) : undefined
+        }
+      />
+      {tabs.length === 0 || !active || !Active ? (
+        <EmptyState title="Nothing to show for this class yet" description="Sections appear here when the features that add them are turned on." />
+      ) : (
+        <ClassTabsShell tabs={tabs.map((t) => ({ slug: t.slug, label: t.label }))} active={active.slug} defaultSlug={defaultTab?.slug ?? active.slug}>
+          <Suspense key={active.slug} fallback={<SkeletonCard label={`Loading ${active.label}`} />}>
+            <LazyTab load={Active} classId={c.id} orgId={c.orgId} audience={audience} />
+          </Suspense>
+        </ClassTabsShell>
+      )}
+    </Page>
+  );
+}
+
+async function LazyTab({
+  load,
+  ...props
+}: {
+  load: NonNullable<ReturnType<typeof getClassTabs>[number]['component']>;
+  classId: string;
+  orgId: string;
+  audience: 'teacher' | 'student';
+}) {
+  const { default: Component } = await load();
+  return <Component {...props} />;
+}

@@ -39,6 +39,22 @@ export const manifest = {
       },
     ],
   },
+  classTabs: [
+    {
+      id: 'scheduling.details',
+      label: 'Details & invites',
+      order: 5,
+      audience: 'teacher',
+      component: () => import('./details-tab.contribution'),
+    },
+    {
+      id: 'scheduling.details-student',
+      label: 'Overview',
+      order: 5,
+      audience: 'student',
+      component: () => import('./details-tab.contribution'),
+    },
+  ],
   studentHomeWidgets: [
     {
       id: 'scheduling.upcoming-classes',
