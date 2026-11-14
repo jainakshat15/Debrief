@@ -1,12 +1,8 @@
 import 'server-only';
-import { and, desc, eq } from 'drizzle-orm';
-import type { ComponentType } from 'react';
-import { AssistantLauncher, NotificationBell } from '@/components/shell';
-import { EmptyState, Link, List, ListItem } from '@/components/ui';
-import { notifications } from '@/db/schema';
-import { getDb } from '@/lib/db';
-import { formatRelative } from '@/lib/dates';
-import { unreadCount } from '@/lib/notifications';
+import { Suspense, type ComponentType } from 'react';
+import { AssistantLauncher } from '@/components/shell';
+import { EmptyState } from '@/components/ui';
+import { NotificationsBell } from '@/features/notifications';
 
 /**
  * Shell slots that other features fill. The shells render a slot only when its feature is effective
@@ -15,7 +11,6 @@ import { unreadCount } from '@/lib/notifications';
  *
  * To plug a feature's component in, add its loader below (one line, done by the integrator at merge):
  *
- *   notificationsPanel: () => import('@/features/notifications/components/bell-panel'),
  *   assistantPanel: () => import('@/features/assistant/components/assistant-panel'),
  *
  * Components receive `ShellSlotProps`.
@@ -29,63 +24,19 @@ export interface ShellSlotProps {
 
 type SlotLoader = () => Promise<{ default: ComponentType<ShellSlotProps> }>;
 
-export const SHELL_SLOTS: { notificationsPanel: SlotLoader | null; assistantPanel: SlotLoader | null } = {
-  notificationsPanel: null,
+export const SHELL_SLOTS: { assistantPanel: SlotLoader | null } = {
   assistantPanel: null,
 };
 
-/** Bell in the top bar. Default panel: the five latest notifications with links. */
-export async function NotificationsSlot(props: ShellSlotProps) {
-  const count = await unreadCount(props.userId);
-  if (SHELL_SLOTS.notificationsPanel) {
-    const { default: Panel } = await SHELL_SLOTS.notificationsPanel();
-    return (
-      <NotificationBell count={count}>
-        <Panel {...props} />
-      </NotificationBell>
-    );
-  }
-  const rows = await getDb()
-    .select({
-      id: notifications.id,
-      title: notifications.title,
-      body: notifications.body,
-      href: notifications.href,
-      createdAt: notifications.createdAt,
-      readAt: notifications.readAt,
-    })
-    .from(notifications)
-    .where(and(eq(notifications.userId, props.userId)))
-    .orderBy(desc(notifications.createdAt))
-    .limit(5);
-  const allHref = props.audience === 'teacher' ? '/teach/notifications' : '/learn/notifications';
+/**
+ * Bell in the top bar: the notifications feature's live bell (unread badge with polling, popover with one-click
+ * actions). It renders nothing when `notifications` is off for the viewer.
+ */
+export function NotificationsSlot(props: ShellSlotProps) {
   return (
-    <NotificationBell count={count}>
-      <div className="grid gap-1 p-2">
-        <div className="flex items-center justify-between px-2 pt-1">
-          <p className="eyebrow">Notifications</p>
-          <Link href={allHref} className="text-small">
-            See all
-          </Link>
-        </div>
-        {rows.length === 0 ? (
-          <EmptyState size="compact" title="You're all caught up" description="New activity shows up here." />
-        ) : (
-          <List variant="plain">
-            {rows.map((n) => (
-              <ListItem
-                key={n.id}
-                title={n.title}
-                description={n.body ?? undefined}
-                meta={formatRelative(n.createdAt)}
-                href={n.href ?? allHref}
-                selected={!n.readAt}
-              />
-            ))}
-          </List>
-        )}
-      </div>
-    </NotificationBell>
+    <Suspense fallback={null}>
+      <NotificationsBell audience={props.audience} />
+    </Suspense>
   );
 }
 
