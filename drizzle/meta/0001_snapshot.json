@@ -1,5 +1,5 @@
 {
-  "id": "14c4393c-4d73-4203-b925-eb18fc72df18",
+  "id": "998c6466-18f1-4f52-a62a-f59ca626ad65",
   "prevId": "c92f998c-9596-41f3-b551-fe340e43e095",
   "version": "7",
   "dialect": "postgresql",
@@ -5092,6 +5092,27 @@
           "notNull": true,
           "default": 0
         },
+        "ai_budget_micro_usd": {
+          "name": "ai_budget_micro_usd",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "ai_budget_warn_pct": {
+          "name": "ai_budget_warn_pct",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 80
+        },
+        "ai_budget_overrides": {
+          "name": "ai_budget_overrides",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        },
         "updated_by_id": {
           "name": "updated_by_id",
           "type": "text",
@@ -5140,6 +5161,14 @@
         "pricing_settings_tax_range": {
           "name": "pricing_settings_tax_range",
           "value": "\"pricing_settings\".\"tax_rate_bps\" BETWEEN 0 AND 10000"
+        },
+        "pricing_settings_ai_budget_nonneg": {
+          "name": "pricing_settings_ai_budget_nonneg",
+          "value": "\"pricing_settings\".\"ai_budget_micro_usd\" >= 0"
+        },
+        "pricing_settings_ai_warn_range": {
+          "name": "pricing_settings_ai_warn_range",
+          "value": "\"pricing_settings\".\"ai_budget_warn_pct\" BETWEEN 1 AND 100"
         }
       },
       "isRLSEnabled": false
@@ -6667,6 +6696,27 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "ai_usage_model_idx": {
+          "name": "ai_usage_model_idx",
+          "columns": [
+            {
+              "expression": "model",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -6830,6 +6880,48 @@
             },
             {
               "expression": "target_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "audit_log_action_idx": {
+          "name": "audit_log_action_idx",
+          "columns": [
+            {
+              "expression": "action",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "audit_log_actor_idx": {
+          "name": "audit_log_actor_idx",
+          "columns": [
+            {
+              "expression": "actor_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -7259,6 +7351,27 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "jobs_status_updated_idx": {
+          "name": "jobs_status_updated_idx",
+          "columns": [
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "updated_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -7614,6 +7727,54 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "usage_events_event_idx": {
+          "name": "usage_events_event_idx",
+          "columns": [
+            {
+              "expression": "event",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "usage_events_teacher_event_idx": {
+          "name": "usage_events_teacher_event_idx",
+          "columns": [
+            {
+              "expression": "teacher_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "event",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -7762,6 +7923,27 @@
         "webhook_events_received_idx": {
           "name": "webhook_events_received_idx",
           "columns": [
+            {
+              "expression": "received_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "webhook_events_status_idx": {
+          "name": "webhook_events_status_idx",
+          "columns": [
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
             {
               "expression": "received_at",
               "isExpression": false,

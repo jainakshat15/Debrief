@@ -1,5 +1,16 @@
 import { sql } from 'drizzle-orm';
-import { boolean, check, index, integer, pgEnum, pgTable, primaryKey, text } from 'drizzle-orm/pg-core';
+import {
+  bigint,
+  boolean,
+  check,
+  index,
+  integer,
+  jsonb,
+  pgEnum,
+  pgTable,
+  primaryKey,
+  text,
+} from 'drizzle-orm/pg-core';
 import { FEATURE_STATUSES } from '../../lib/features/keys';
 import { users } from './auth';
 import { organizations } from './orgs';
@@ -94,6 +105,12 @@ export const pricingSettings = pgTable(
     baseFeePaise: integer().notNull().default(0),
     /** Tax in basis points (1800 = 18% GST). 0 = prices are tax-inclusive. */
     taxRateBps: integer().notNull().default(0),
+    /** Default monthly AI budget per teacher in micro-USD (0 = no cap). Over the cap → LIMIT_REACHED. */
+    aiBudgetMicroUsd: bigint({ mode: 'number' }).notNull().default(0),
+    /** Warn the teacher (and flag them in the admin console) at this share of their budget. */
+    aiBudgetWarnPct: integer().notNull().default(80),
+    /** Per-teacher budget overrides: userId → micro-USD per month (0 = no cap for that teacher). */
+    aiBudgetOverrides: jsonb().$type<Record<string, number>>().notNull().default({}),
     updatedById: text().references(() => users.id, { onDelete: 'set null' }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -101,5 +118,7 @@ export const pricingSettings = pgTable(
   (t) => [
     check('pricing_settings_base_nonneg', sql`${t.baseFeePaise} >= 0`),
     check('pricing_settings_tax_range', sql`${t.taxRateBps} BETWEEN 0 AND 10000`),
+    check('pricing_settings_ai_budget_nonneg', sql`${t.aiBudgetMicroUsd} >= 0`),
+    check('pricing_settings_ai_warn_range', sql`${t.aiBudgetWarnPct} BETWEEN 1 AND 100`),
   ],
 );
