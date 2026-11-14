@@ -18,8 +18,13 @@ test('private notes are visible to the teacher and never to the student', async 
   const teacher = await signedIn(browser, TEACHER);
   await teacher.goto('/teach/students');
   await expect(teacher.getByRole('heading', { level: 1, name: 'Students' })).toBeVisible();
-  await teacher.getByRole('link', { name: /Riya Desai/ }).first().click();
-  await expect(teacher).toHaveURL(/\/teach\/students\/stu_/);
+  // A click that lands while the list hydrates can be dropped by the router; click again until we navigate.
+  await expect(async () => {
+    if (!/\/teach\/students\/stu_/.test(teacher.url())) {
+      await teacher.getByRole('link', { name: /Riya Desai/ }).filter({ visible: true }).first().click();
+    }
+    await expect(teacher).toHaveURL(/\/teach\/students\/stu_/, { timeout: 10_000 });
+  }).toPass({ timeout: 60_000 });
   const profileUrl = teacher.url();
   await teacher.getByPlaceholder(/Write a note about Riya/).fill(secret);
   await teacher.getByRole('button', { name: 'Save note' }).click();
