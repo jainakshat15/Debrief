@@ -3,7 +3,8 @@ import { AlertTriangle, Sparkles } from 'lucide-react';
 import { Alert, Card, CardBody, CardHeader, EmptyState, Spinner } from '@/components/ui';
 // eslint-disable-next-line no-restricted-imports -- recording's public UI entry (see src/features/recording/ui.ts)
 import { AutoRefresh, FeatureOff, LiveStatusCard, platformLabel, tabErrorState } from '@/features/recording/ui';
-import { getStudentContext, getTeacherContext } from '@/lib/context';
+import { teacherContextForTab } from '@/features/recording';
+import { getStudentContext } from '@/lib/context';
 import { isEnabled } from '@/lib/features/engine';
 import { getStudentSummary, getTeacherSummary } from '../server/service';
 import { QuickReview } from './quick-review';
@@ -37,8 +38,8 @@ function GeneratingCard({ steps }: { steps: string[] }) {
 }
 
 /** Teacher "Summary" tab: live status → quick review → writing → summary with share, edit, versions. */
-export async function TeacherSummaryTab({ classId }: { classId: string }) {
-  const ctx = await getTeacherContext();
+export async function TeacherSummaryTab({ classId, orgId }: { classId: string; orgId?: string }) {
+  const ctx = await teacherContextForTab(orgId);
   if (!isEnabled(ctx, 'summaries')) return <FeatureOff feature="AI class summaries" audience="teacher" />;
   const res = await load(() => getTeacherSummary(ctx, classId));
   if (!res.ok) return tabErrorState(res.error, 'AI class summaries', 'teacher');

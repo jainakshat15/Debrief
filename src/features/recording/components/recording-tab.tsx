@@ -9,7 +9,8 @@ import {
   Grid,
   Stack,
 } from '@/components/ui';
-import { getStudentContext, getTeacherContext } from '@/lib/context';
+import { getStudentContext } from '@/lib/context';
+import { teacherContextForTab } from '../server/context';
 import { getEnv } from '@/lib/env';
 import { isEnabled } from '@/lib/features/engine';
 import { ensureReconciler } from '../jobs';
@@ -36,8 +37,8 @@ function stageOf(status: string): LiveStage {
 }
 
 /** Teacher "Recording" tab: bot status, live progress, failure recovery, player + transcript, download. */
-export async function TeacherRecordingTab({ classId }: { classId: string }) {
-  const ctx = await getTeacherContext();
+export async function TeacherRecordingTab({ classId, orgId }: { classId: string; orgId?: string }) {
+  const ctx = await teacherContextForTab(orgId);
   if (!isEnabled(ctx, 'recording')) return <FeatureOff feature="Recording bot" audience="teacher" />;
   let data;
   try {

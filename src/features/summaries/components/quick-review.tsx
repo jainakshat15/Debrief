@@ -226,11 +226,16 @@ export function QuickReview({ data, onCancel }: { data: TeacherSummaryData; onCa
                       <span />
                     )}
                     <span className="flex items-center gap-1">
-                      {i < rows.length - 1 && (
-                        <Button size="sm" variant="ghost" onClick={() => merge(i)}>
-                          Merge ↓
-                        </Button>
-                      )}
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className={i < rows.length - 1 ? undefined : 'invisible'}
+                        aria-hidden={i < rows.length - 1 ? undefined : true}
+                        tabIndex={i < rows.length - 1 ? undefined : -1}
+                        onClick={() => merge(i)}
+                      >
+                        Merge ↓
+                      </Button>
                       <IconButton label="Remove topic" icon={<X />} onClick={() => setRows((list) => list.filter((x) => x.key !== r.key))} />
                     </span>
                   </li>

@@ -421,6 +421,14 @@ export async function finishProcessing(rec: Pick<RecordingRow, 'id' | 'orgId' | 
   await setClassStatus(ref, 'needs_review');
   const owner = { teacherId: cls.teacherId, orgId: cls.orgId };
   const opts = { orgId: cls.orgId, teacherId: cls.teacherId };
+  // Usage for the admin dashboard: minutes recorded (bot or upload). Runs once per recording (import is idempotent).
+  const [done] = await getDb().select({ durationSec: recordings.durationSec, source: recordings.source }).from(recordings).where(eq(recordings.id, rec.id)).limit(1);
+  await track(
+    { kind: 'explicit', userId: cls.teacherId, orgId: cls.orgId, role: 'teacher', teacherId: cls.teacherId },
+    'recording.completed',
+    { classId: cls.id, source: done?.source ?? null },
+    { quantity: Math.max(1, Math.round((done?.durationSec ?? 0) / 60)) },
+  );
   if (await isFeatureEnabledFor(owner, 'attendance')) {
     await enqueue('attendance.compute', { classId: cls.id }, { ...opts, dedupeKey: `attendance.compute:${rec.id}` });
   }

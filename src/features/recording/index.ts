@@ -46,4 +46,5 @@ export {
   type SegmentView,
 } from './server/queries';
 export { recordAdHoc, sendBotToClass } from './server/adhoc';
+export { teacherContextForTab } from './server/context';
 export { reconcileScheduledBot, type RecordingRow } from './server/bot';

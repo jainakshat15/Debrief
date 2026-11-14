@@ -4,6 +4,7 @@ import { attendance, classes, enrollments, participants, students } from '@/db/s
 import { classBatchIds, currentRecording } from '@/features/recording';
 import { getDb, withTransaction } from '@/lib/db';
 import { isFeatureEnabledFor } from '@/lib/features/engine';
+import { track } from '@/lib/usage';
 import { deriveStatus, matchParticipants } from './matching';
 
 /** Enrolled (active) roster students of a class's batches. */
@@ -80,6 +81,12 @@ export async function computeAttendance(classId: string): Promise<{ students: nu
     });
   }
 
+  const before = new Map(
+    (await db.select({ studentId: attendance.studentId, aiStatus: attendance.aiStatus }).from(attendance).where(eq(attendance.classId, cls.id))).map(
+      (r) => [r.studentId, r.aiStatus],
+    ),
+  );
+  const newlyPresent: { studentId: string; minutes: number }[] = [];
   await withTransaction(async (tx) => {
     for (const m of matches) {
       await tx
@@ -108,6 +115,10 @@ export async function computeAttendance(classId: string): Promise<{ students: nu
         aiStatus: status,
         participantId: seen?.participantId ?? null,
       };
+      const prior = before.get(s.studentId);
+      if ((status === 'present' || status === 'late') && (prior === undefined || prior === 'absent')) {
+        newlyPresent.push({ studentId: s.studentId, minutes: values.minutes });
+      }
       await tx
         .insert(attendance)
         .values({ orgId: cls.orgId, classId: cls.id, studentId: s.studentId, status, source: 'ai', ...values })
@@ -120,5 +131,14 @@ export async function computeAttendance(classId: string): Promise<{ students: nu
         });
     }
   });
+  // Usage for the admin dashboard: minutes each student spent in class (once per student and class).
+  for (const p of newlyPresent) {
+    await track(
+      { kind: 'explicit', userId: studentUsers.get(p.studentId) ?? null, role: 'student', orgId: cls.orgId, teacherId: cls.teacherId },
+      'attendance.present',
+      { classId: cls.id },
+      { quantity: p.minutes },
+    );
+  }
   return { students: roster.length, matched: perStudent.size };
 }

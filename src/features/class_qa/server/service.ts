@@ -103,7 +103,7 @@ export async function askQuestion(ctx: StudentContext, input: { classId: string;
     body: input.text.slice(0, 200),
     href: `/teach/questions?q=${q.id}`,
   });
-  await track(ctx, 'class_qa.asked', {}, { orgId: cls.orgId, teacherId: cls.teacherId });
+  await track(ctx, 'class_qa.question_asked', { classId: cls.id }, { orgId: cls.orgId, teacherId: cls.teacherId });
   return { id: q.id };
 }
 

@@ -19,7 +19,6 @@ import {
   IconButton,
   InfoTip,
   Input,
-  Meter,
   ProgressBar,
   SegmentedControl,
   Select,
@@ -122,14 +121,7 @@ export function AttendanceBoard({
           label="Attendance"
           value={`${c.rate}%`}
           info="Students who came, on time or late, out of everyone expected in this class."
-          hint={
-            <span className="grid gap-1">
-              <Meter label="Attendance rate" hideLabel value={c.attended} min={0} max={Math.max(1, c.total)} low={c.total * 0.6} high={c.total * 0.85} optimum="high" size="sm" valueText={`${c.attended} of ${c.total}`} />
-              <span>
-                {c.attended} of {c.total} attended
-              </span>
-            </span>
-          }
+          hint={`${c.attended} of ${c.total} attended`}
           tone="accent"
         />
         <Stat label="Present" value={c.present} tone="success" />
@@ -222,7 +214,7 @@ export function AttendanceBoard({
               />
             ) : (
               <TableContainer stickyFirstColumn>
-                <Table className="min-w-[980px]">
+                <Table className="min-w-[1120px]">
                   <TableHeader>
                     <TableRow>
                       <TableHead>Student</TableHead>
@@ -256,7 +248,7 @@ export function AttendanceBoard({
                           <div className="flex items-center gap-2">
                             <Avatar name={r.name} size="sm" decorative />
                             <div className="grid">
-                              <b className="text-small text-ink">{r.name}</b>
+                              <b className="text-small whitespace-nowrap text-ink">{r.name}</b>
                               <span className="text-caption text-ink-3">{r.batches.join(', ')}</span>
                             </div>
                           </div>
@@ -266,7 +258,7 @@ export function AttendanceBoard({
                             <span className="text-small">
                               {fmt.format(new Date(r.joinedAt))}
                               {r.lateByMin !== null && r.lateByMin >= 5 && (
-                                <span className="ml-1 font-semibold text-warning">+{r.lateByMin} min</span>
+                                <span className="ml-1 font-semibold whitespace-nowrap text-warning">+{r.lateByMin} min</span>
                               )}
                               {r.leftEarly && <span className="block text-caption text-ink-3">Left early</span>}
                             </span>

@@ -4,6 +4,7 @@ import { Button, Card, CardBody, CardHeader, EmptyState, Link, Page, PageHeader,
 // eslint-disable-next-line no-restricted-imports -- recording's public UI entry (see src/features/recording/ui.ts)
 import { FeatureOff, tabErrorState } from '@/features/recording/ui';
 import { getStudentContext, getTeacherContext } from '@/lib/context';
+import { teacherContextForTab } from '@/features/summaries';
 import { isEnabled } from '@/lib/features/engine';
 import { myQuestions, questionInbox, questionsForStudentClass, questionsForTeacherClass } from '../server/service';
 import { QuestionCard } from './question-card';
@@ -22,8 +23,8 @@ function nowMs(): number {
 }
 
 /** Teacher class tab "Questions". */
-export async function TeacherQuestionsTab({ classId }: { classId: string }) {
-  const ctx = await getTeacherContext();
+export async function TeacherQuestionsTab({ classId, orgId }: { classId: string; orgId?: string }) {
+  const ctx = await teacherContextForTab(orgId);
   if (!isEnabled(ctx, 'class_qa')) return <FeatureOff feature="Questions on the recording" audience="teacher" />;
   const res = await load(() => questionsForTeacherClass(ctx, classId));
   if (!res.ok) return tabErrorState(res.error, 'Questions on the recording', 'teacher');

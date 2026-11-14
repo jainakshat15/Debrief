@@ -134,11 +134,11 @@ export function MediaPlayer({
 
   return (
     <div data-slot="media-player" className={cn('grid gap-3', className)}>
-      <div className="relative overflow-hidden rounded-lg bg-ink text-ink-inverse">
+      <div data-theme="dark" className="relative overflow-hidden rounded-lg bg-bg text-ink">
         {src ? (
           <video
             ref={videoRef}
-            className="aspect-video w-full bg-ink"
+            className="aspect-video w-full bg-bg"
             preload="metadata"
             playsInline
             onTimeUpdate={(e) => onVideoTime(e.currentTarget.currentTime)}
@@ -151,7 +151,7 @@ export function MediaPlayer({
             <source src={src} type={mimeType ?? undefined} />
           </video>
         ) : (
-          <div className="grid aspect-video w-full grid-rows-[1fr_auto] gap-2 p-4 max-sm:p-3">
+          <div className="grid aspect-video w-full grid-rows-[1fr_auto] gap-2 p-4 pt-10 max-sm:aspect-auto max-sm:min-h-56 max-sm:p-3 max-sm:pt-10">
             <div
               className={cn(
                 'grid content-center gap-3',
@@ -164,7 +164,7 @@ export function MediaPlayer({
                   key={s.key}
                   className={cn(
                     'grid justify-items-center gap-1 rounded-md p-2 transition-colors duration-(--motion-fast)',
-                    showLine?.speakerKey === s.key && playing ? 'bg-accent/30 ring-2 ring-accent' : 'bg-ink-inverse/5',
+                    showLine?.speakerKey === s.key && playing ? 'bg-accent/30 ring-2 ring-accent' : 'bg-surface-2',
                   )}
                 >
                   <Avatar name={s.name} size="md" decorative />
@@ -182,7 +182,7 @@ export function MediaPlayer({
           </div>
         )}
         {stageLabel && (
-          <span className="pointer-events-none absolute top-2 left-2 rounded-full bg-ink/70 px-2 py-0.5 text-caption">
+          <span className="pointer-events-none absolute top-2 left-2 rounded-full bg-surface/80 px-2 py-0.5 text-caption">
             {stageLabel}
           </span>
         )}

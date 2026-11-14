@@ -3,7 +3,8 @@ import { CalendarCheck } from 'lucide-react';
 import { Card, CardBody, CardHeader, DescriptionList, EmptyState, StatusBadge } from '@/components/ui';
 // eslint-disable-next-line no-restricted-imports -- recording's public UI entry (see src/features/recording/ui.ts)
 import { FeatureOff, fmtMinutes, platformLabel, tabErrorState } from '@/features/recording/ui';
-import { getStudentContext, getTeacherContext } from '@/lib/context';
+import { teacherContextForTab } from '@/features/recording';
+import { getStudentContext } from '@/lib/context';
 import { isEnabled } from '@/lib/features/engine';
 import { getMyClassAttendance, getTeacherAttendance } from '../server/service';
 import { AttendanceBoard } from './attendance-board';
@@ -16,8 +17,8 @@ async function load<T>(fn: () => Promise<T>): Promise<{ ok: true; data: T } | { 
   }
 }
 
-export async function TeacherAttendanceTab({ classId }: { classId: string }) {
-  const ctx = await getTeacherContext();
+export async function TeacherAttendanceTab({ classId, orgId }: { classId: string; orgId?: string }) {
+  const ctx = await teacherContextForTab(orgId);
   if (!isEnabled(ctx, 'attendance')) return <FeatureOff feature="Automatic attendance" audience="teacher" />;
   const res = await load(() => getTeacherAttendance(ctx, classId));
   if (!res.ok) return tabErrorState(res.error, 'Automatic attendance', 'teacher');
