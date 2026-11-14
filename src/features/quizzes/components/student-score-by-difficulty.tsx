@@ -1,13 +1,14 @@
 import 'server-only';
-import { Card, CardBody, CardHeader } from '@/components/ui';
 import type { TeacherContext } from '@/lib/context';
 import { isEnabled } from '@/lib/features';
 import { ScoreByDifficulty } from '@/features/difficulty';
 import { getStudentScoreByDifficulty } from '../server/results';
 
 /**
- * Teacher student-profile card "Score by difficulty" (used by student_insights). Server component; renders nothing when
- * quizzes or difficulty is off, or when the student has no scored quiz questions with a level yet.
+ * Teacher student-profile block "Score by difficulty" (for student_insights; wrap it in your own Card). Server
+ * component; renders nothing when quizzes or difficulty is off, or when the student has no scored questions with a
+ * level yet. Kept free of the `@/components/ui` barrel because the quizzes index is also loaded by jobs and the seed
+ * outside Next.
  */
 export async function StudentScoreByDifficulty({
   ctx,
@@ -16,20 +17,22 @@ export async function StudentScoreByDifficulty({
 }: {
   ctx: TeacherContext;
   studentId: string;
-  title?: string;
+  title?: string | null;
 }) {
   if (!isEnabled(ctx, 'quizzes') || !isEnabled(ctx, 'difficulty')) return null;
   const scores = await getStudentScoreByDifficulty(ctx, studentId);
   if (!scores) return null;
   return (
-    <Card>
-      <CardHeader
-        title={title}
-        info="Share of quiz questions answered right at each level, across every quiz this student has finished with you."
-      />
-      <CardBody>
-        <ScoreByDifficulty scores={scores} enabled />
-      </CardBody>
-    </Card>
+    <section className="grid gap-3" aria-label={title ?? 'Score by difficulty'}>
+      {title ? (
+        <div className="grid gap-0.5">
+          <h3 className="text-h4 text-ink">{title}</h3>
+          <p className="text-caption text-ink-3">
+            Share of quiz questions answered right at each level, across every quiz this student finished with you.
+          </p>
+        </div>
+      ) : null}
+      <ScoreByDifficulty scores={scores} enabled />
+    </section>
   );
 }

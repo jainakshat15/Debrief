@@ -5,7 +5,9 @@ import type { BuilderClass, BuilderSyllabus } from '../components/quiz-builder';
 import { quizSettingsSchema } from '../schemas';
 
 /** Data the quiz builder needs besides the quiz itself: the teacher's syllabus tree and classes (serializable). */
-export async function builderLookups(ctx: TeacherContext): Promise<{ syllabus: BuilderSyllabus; classes: BuilderClass[] }> {
+export async function builderLookups(
+  ctx: TeacherContext,
+): Promise<{ syllabus: BuilderSyllabus; classes: BuilderClass[] }> {
   const [syllabus, classes] = await Promise.all([loadSyllabusTree(ctx), teacherClasses(ctx)]);
   return {
     syllabus,

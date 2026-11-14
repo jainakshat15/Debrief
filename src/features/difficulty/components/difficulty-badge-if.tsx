@@ -1,4 +1,4 @@
-import { DifficultyBadge } from '@/components/ui';
+import { DifficultyBadge } from '@/components/ui/difficulty-badge';
 import { levelOf } from '../lib';
 
 /** A difficulty badge that renders nothing when the feature is off or no level is set. Server-safe. */

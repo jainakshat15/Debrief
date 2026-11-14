@@ -1,4 +1,5 @@
-import { DifficultyBadge, ProgressBar } from '@/components/ui';
+import { DifficultyBadge } from '@/components/ui/difficulty-badge';
+import { ProgressBar } from '@/components/ui/progress-bar';
 import { DIFFICULTY_LABELS, DIFFICULTY_LEVELS, hasScores, pct, type ScoresByDifficulty } from '../lib';
 
 export interface ScoreByDifficultyProps {
