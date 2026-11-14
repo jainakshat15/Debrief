@@ -8,6 +8,7 @@ import {
   jsonb,
   pgEnum,
   pgTable,
+  real,
   text,
   uniqueIndex,
 } from 'drizzle-orm/pg-core';
@@ -43,7 +44,16 @@ export const contentFolders = pgTable(
   (t) => [index('content_folders_org_owner_idx').on(t.orgId, t.ownerId)],
 );
 
-export const CONTENT_TYPES = ['notes', 'flashcards', 'practice', 'file', 'quiz'] as const;
+export const CONTENT_TYPES = [
+  'notes',
+  'flashcards',
+  'practice',
+  'cheatsheet',
+  'case_study',
+  'file',
+  'link',
+  'quiz',
+] as const;
 export type ContentType = (typeof CONTENT_TYPES)[number];
 export const contentTypeEnum = pgEnum('content_type', CONTENT_TYPES);
 
@@ -59,21 +69,57 @@ export const contentStatusEnum = pgEnum('content_status', CONTENT_STATUSES);
 export const CONTENT_PHASES = ['pre', 'post'] as const;
 export const contentPhaseEnum = pgEnum('content_phase', CONTENT_PHASES);
 
-/** Type-specific body. Quizzes keep questions in quiz_questions; their body is empty. */
+/** A titled block of Markdown (notes, cheat sheets, case studies). Rendered with the safe Markdown component. */
+export interface ContentSection {
+  heading: string;
+  body: string;
+}
+
+/** Type-specific body. Quizzes keep questions in quiz_questions; their body is `{ type: 'quiz' }`. */
 export type ContentBody =
-  | { type: 'notes'; sections: { heading: string; body: string }[] }
+  | { type: 'notes'; sections: ContentSection[] }
+  | { type: 'cheatsheet'; sections: ContentSection[] }
+  | { type: 'case_study'; sections: ContentSection[] }
   | { type: 'flashcards'; cards: { front: string; back: string; topicId?: string | null }[] }
   | { type: 'practice'; problems: { prompt: string; hint?: string; solution?: string }[] }
   | { type: 'file'; note?: string; kind?: string }
+  | { type: 'link'; url: string; note?: string }
   | { type: 'quiz' };
+
+export const GENERATION_STATES = ['queued', 'running', 'done', 'failed'] as const;
+export type GenerationState = (typeof GENERATION_STATES)[number];
+
+/** What the teacher asked the AI for (kept so "Try again" and refine can re-run it). */
+export interface ContentGenerationRequest {
+  type: ContentType;
+  source: 'class' | 'topic' | 'text';
+  classId?: string | null;
+  topicIds?: string[];
+  text?: string | null;
+  count: number;
+  questionKinds?: string[];
+  difficulty?: 'easy' | 'medium' | 'hard' | 'mixed' | null;
+  tone?: string | null;
+  instructions?: string | null;
+}
 
 export interface ContentGeneration {
   model?: string;
   tier?: string;
   /** Refine prompts in order ("make it harder"). */
   history: { at: string; prompt: string }[];
-  /** Topic weightage used for generation (topicId → weight). */
+  /** Topic weightage used for generation (topicId -> weight). */
   weights?: Record<string, number>;
+  /** Progress of an AI run (feature `ai_content`); absent for items that never ran through the AI. */
+  state?: GenerationState;
+  progress?: number;
+  message?: string | null;
+  error?: string | null;
+  request?: ContentGenerationRequest;
+  /** True when the AI's first answer was invalid and had to be repaired. */
+  repaired?: boolean;
+  startedAt?: string;
+  finishedAt?: string;
 }
 
 export const contentItems = pgTable(
@@ -119,11 +165,14 @@ export const contentItems = pgTable(
   ],
 );
 
-export const QUIZ_TIMER_MODES = ['none', 'quiz', 'question'] as const;
+/** `both` = a whole-quiz limit and per-question limits at the same time. */
+export const QUIZ_TIMER_MODES = ['none', 'quiz', 'question', 'both'] as const;
 export type QuizTimerMode = (typeof QUIZ_TIMER_MODES)[number];
 export const quizTimerModeEnum = pgEnum('quiz_timer_mode', QUIZ_TIMER_MODES);
 
+/** When students see their score and the answers: right after submitting, after the quiz closes, or never. */
 export const QUIZ_RESULT_VISIBILITY = ['immediately', 'after_due', 'never'] as const;
+export type QuizResultVisibility = (typeof QUIZ_RESULT_VISIBILITY)[number];
 export const quizResultVisibilityEnum = pgEnum('quiz_result_visibility', QUIZ_RESULT_VISIBILITY);
 
 /** Quiz settings, 1:1 with a content item of type `quiz`. */
@@ -147,15 +196,26 @@ export const quizzes = pgTable(
     /** 0 = unlimited. */
     attemptsAllowed: integer().notNull().default(1),
     showResults: quizResultVisibilityEnum().notNull().default('immediately'),
+    /** Instructions shown before starting. */
+    instructions: text(),
+    /** Pass mark in percent (null = no pass mark). */
+    passMarkPct: integer(),
+    /** Closed by the teacher: no new attempts, in-progress attempts are submitted. */
+    closedAt: tstz(),
     ...timestamps(),
   },
   (t) => [
     uniqueIndex('quizzes_content_item_uq').on(t.contentItemId),
     check('quizzes_attempts_nonneg', sql`${t.attemptsAllowed} >= 0`),
+    check(
+      'quizzes_pass_mark_range',
+      sql`${t.passMarkPct} is null or (${t.passMarkPct} >= 0 and ${t.passMarkPct} <= 100)`,
+    ),
   ],
 );
 
-export const QUESTION_KINDS = ['single', 'multi', 'true_false', 'short'] as const;
+/** `long` answers are graded by the teacher (manual grading queue); every other kind is auto-graded. */
+export const QUESTION_KINDS = ['single', 'multi', 'true_false', 'short', 'numeric', 'long'] as const;
 export type QuestionKind = (typeof QUESTION_KINDS)[number];
 export const questionKindEnum = pgEnum('question_kind', QUESTION_KINDS);
 
@@ -186,6 +246,11 @@ export const quizQuestions = pgTable(
       .array()
       .notNull()
       .default(sql`'{}'::text[]`),
+    /** Numeric questions: the answer and the allowed absolute difference. */
+    numericAnswer: real(),
+    tolerance: real().notNull().default(0),
+    /** Optional section heading the question sits under ("Part A"). */
+    section: text(),
     explanation: text(),
     hint: text(),
     marks: integer().notNull().default(1),
@@ -222,6 +287,9 @@ export const contentShares = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
     message: text(),
+    /** Not visible to students before this time (null = straight away). */
+    opensAt: tstz(),
+    /** Close date: quizzes stop accepting attempts after it. */
     dueAt: tstz(),
     marks: integer(),
     revokedAt: tstz(),
