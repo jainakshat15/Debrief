@@ -14,7 +14,7 @@ import {
   mixOf,
   overallLevel,
   type ScoresByDifficulty,
-} from '@/features/difficulty/lib';
+} from '@/features/difficulty';
 import { getOwnedItem, resolveAudience } from '@/features/content_library';
 import { isAnswered, percentOf } from '../lib/grading';
 import { timeLabel } from '../lib/timer';

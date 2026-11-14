@@ -10,7 +10,7 @@ import { studentFeaturesFor } from '@/lib/features';
 import { enqueue } from '@/lib/jobs';
 import { logger } from '@/lib/logger';
 import { track } from '@/lib/usage';
-import { levelOf, mixOf, overallLevel, type ScoresByDifficulty } from '@/features/difficulty/lib';
+import { levelOf, mixOf, overallLevel, type ScoresByDifficulty } from '@/features/difficulty';
 import { loadStudentItems, type StudentItem } from '@/features/content_library';
 import { isAnswered, percentOf, scoreAttempt, type GradableQuestion } from '../lib/grading';
 import { attemptOrder } from '../lib/shuffle';

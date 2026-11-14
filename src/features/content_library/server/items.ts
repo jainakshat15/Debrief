@@ -23,7 +23,7 @@ import { getDb, withTransaction, type Db } from '@/lib/db';
 import { featureDisabled, notFound, validation } from '@/lib/errors';
 import { isEnabled, requireFeature } from '@/lib/features';
 import { track } from '@/lib/usage';
-import { levelOf, type DifficultyLevel } from '@/features/difficulty/lib';
+import { levelOf, type DifficultyLevel } from '@/features/difficulty';
 import { CONTENT_TYPE_META, type LibraryStatus } from '../lib/content-types';
 import type { CreateItemInput, UpdateItemInput } from '../schemas';
 import { createItemSchema, updateItemSchema } from '../schemas';

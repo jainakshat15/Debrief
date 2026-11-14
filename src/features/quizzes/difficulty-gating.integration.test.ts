@@ -2,11 +2,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { getStudentContext, getTeacherContext } from '@/lib/context';
 import { createTestDb, type TestDb } from '@/lib/db/test-db';
 import type { FeatureKey } from '@/lib/features/keys';
+import { createItem, listLibrary, listStudentContent, shareItems } from '@/features/content_library';
 import { actAs, makeStudent, makeTeacher, platformOn } from '@/lib/testing';
 import { setTeacherFeatures } from '@/lib/tenancy';
-import { shareItems } from '@/features/content_library/server/shares';
-import { listLibrary } from '@/features/content_library/server/items';
-import { listStudentContent } from '@/features/content_library/server/student';
 import {
   getAttemptResult,
   getAttemptView,
@@ -15,10 +13,9 @@ import {
   saveAnswer,
   startAttempt,
   submitAttempt,
-} from '@/features/quizzes/server/attempts';
-import { getQuizForEdit, saveQuiz } from '@/features/quizzes/server/builder';
-import { getQuizResults, getStudentScoreByDifficulty, listTeacherQuizzes } from '@/features/quizzes/server/results';
-import { createItem } from '@/features/content_library/server/items';
+} from './server/attempts';
+import { getQuizForEdit, saveQuiz } from './server/builder';
+import { getQuizResults, getStudentScoreByDifficulty, listTeacherQuizzes } from './server/results';
 
 const WITH: FeatureKey[] = ['content_library', 'quizzes', 'difficulty', 'student_portal'];
 const WITHOUT: FeatureKey[] = ['content_library', 'quizzes', 'student_portal'];

@@ -6,11 +6,9 @@ import { getDb } from '@/lib/db';
 import { createTestDb, type TestDb } from '@/lib/db/test-db';
 import { isAppError } from '@/lib/errors';
 import type { FeatureKey } from '@/lib/features/keys';
+import { listLibrary, loadStudentItems, shareItems } from '@/features/content_library';
 import { actAs, makeStudent, makeTeacher, platformOn } from '@/lib/testing';
 import { setTeacherFeatures } from '@/lib/tenancy';
-import { listLibrary } from '@/features/content_library/server/items';
-import { loadStudentItems } from '@/features/content_library/server/student';
-import { shareItems } from '@/features/content_library/server/shares';
 import { saveQuizAction, startAttemptAction, submitAttemptAction } from './actions';
 import type { QuestionInput, QuizSettingsInput } from './schemas';
 import {

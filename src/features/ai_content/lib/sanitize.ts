@@ -3,8 +3,8 @@
  * retry); this fixes what a schema can't: out-of-range answers, duplicate or empty options, single-answer questions
  * with several answers, missing levels, topic names instead of ids. Questions that can't be fixed are dropped.
  */
-import { assignLevels, levelOf, type DifficultyChoice } from '@/features/difficulty/lib';
-import type { QuestionData } from '@/features/quizzes/schemas';
+import { assignLevels, levelOf, type DifficultyChoice } from '@/features/difficulty';
+import type { QuestionData } from '@/features/quizzes';
 import type { AiQuestion } from '../schemas';
 
 export interface SanitizeOptions {

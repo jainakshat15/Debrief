@@ -9,11 +9,16 @@ import { isEnabled, isFeatureEnabledFor, requireFeature } from '@/lib/features';
 import { enqueue } from '@/lib/jobs';
 import { logger } from '@/lib/logger';
 import { track } from '@/lib/usage';
-import { levelOf, shiftLevel, type DifficultyChoice } from '@/features/difficulty/lib';
+import { levelOf, shiftLevel, type DifficultyChoice } from '@/features/difficulty';
 import { getOwnedItem, type ContentItemRow } from '@/features/content_library';
-import { createQuizShell, loadQuiz, questionOf, setQuizQuestions } from '@/features/quizzes';
-import type { QuestionData } from '@/features/quizzes/schemas';
-import { QUESTION_KIND_LABELS } from '@/features/quizzes/schemas';
+import {
+  createQuizShell,
+  loadQuiz,
+  QUESTION_KIND_LABELS,
+  questionOf,
+  setQuizQuestions,
+  type QuestionData,
+} from '@/features/quizzes';
 import { cleanList, distribute, sanitizeQuestions } from '../lib/sanitize';
 import {
   aiFlashcardsSchema,

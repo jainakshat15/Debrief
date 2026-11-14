@@ -6,6 +6,7 @@ import 'server-only';
  */
 export { manifest } from './manifest';
 export {
+  createItem,
   getOwnedItem,
   listLibrary,
   loadSyllabusTree,
@@ -16,5 +17,12 @@ export {
   type SyllabusTree,
 } from './server/items';
 export { resolveAudience, teacherBatches, type ShareTarget, type TeacherBatch } from './server/audience';
-export { loadStudentItems, getStudentItem, type StudentItem, type StudentShare } from './server/student';
+export {
+  getStudentItem,
+  listStudentContent,
+  loadStudentItems,
+  type StudentItem,
+  type StudentShare,
+} from './server/student';
+export { shareItems } from './server/shares';
 export { CONTENT_TYPE_META, visibleTypes, type ContentTypeMeta } from './lib/content-types';

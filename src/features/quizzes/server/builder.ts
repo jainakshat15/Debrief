@@ -6,7 +6,7 @@ import { getDb, withTransaction, type Db, type Tx } from '@/lib/db';
 import { notFound, validation } from '@/lib/errors';
 import { requireFeature } from '@/lib/features';
 import { track } from '@/lib/usage';
-import { overallLevel } from '@/features/difficulty/lib';
+import { overallLevel } from '@/features/difficulty';
 import { getOwnedItem } from '@/features/content_library';
 import {
   normalizeQuestion,

@@ -8,7 +8,7 @@
  * - numeric: right when the number is within ± tolerance of the answer (commas as thousands separators are ignored).
  * - long: never auto-graded. A non-empty answer is `pending` until the teacher gives marks; an empty one scores 0.
  */
-import { addToScores, type ScoresByDifficulty } from '@/features/difficulty/lib';
+import { addToScores, type ScoresByDifficulty } from '@/features/difficulty';
 
 export type QuestionKind = 'single' | 'multi' | 'true_false' | 'short' | 'numeric' | 'long';
 
