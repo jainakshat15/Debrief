@@ -1,5 +1,5 @@
 import 'server-only';
-import { registerAiFixture, type AiMessage, type FakeFixture, type FakeResponse } from '@/lib/ai';
+import { contentText, registerAiFixture, type AiMessage, type FakeFixture, type FakeResponse } from '@/lib/ai';
 import { getEnv } from '@/lib/env';
 
 /**
@@ -342,7 +342,7 @@ function answerRequest(req: Request, text: string): FakeResponse {
 export function demoBrain(req: Request): FakeResponse {
   const at = lastUserIndex(req.messages);
   if (at === -1) return { text: HELP };
-  const user = req.messages[at]!.content;
+  const user = contentText(req.messages[at]!.content);
   const has = (t: string) => (req.tools ?? []).some((x) => x.name === t);
 
   if (user.startsWith('[App event')) {
