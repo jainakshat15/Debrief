@@ -42,6 +42,8 @@ export class ChatStore {
   private state: ChatState = INITIAL;
   private listeners = new Set<Listener>();
   private abort: AbortController | null = null;
+  /** Bumped by every send and reset, so a slow initial load never overwrites newer messages. */
+  private turns = 0;
 
   subscribe = (listener: Listener) => {
     this.listeners.add(listener);
@@ -63,14 +65,17 @@ export class ChatStore {
   async load(force = false): Promise<void> {
     if (!force && (this.state.status === 'loading' || this.state.status === 'ready')) return;
     this.set({ status: 'loading' });
+    const turns = this.turns;
     try {
       const res = await fetch('/api/assistant/thread', { cache: 'no-store' });
       const body = (await res.json()) as { ok: boolean; data?: { thread: ThreadView | null } };
       if (!res.ok || !body.ok) throw new Error('load failed');
       const thread = body.data?.thread ?? null;
+      // A message sent (or a reset) while loading wins over the stale server copy.
+      if (this.turns !== turns) return this.set({ status: 'ready' });
       this.set({ status: 'ready', threadId: thread?.id ?? null, messages: thread?.messages ?? [] });
     } catch {
-      this.set({ status: 'error' });
+      this.set({ status: this.turns !== turns ? 'ready' : 'error' });
     }
   }
 
@@ -85,6 +90,7 @@ export class ChatStore {
   }
 
   reset() {
+    this.turns += 1;
     this.abort?.abort();
     this.set({ ...INITIAL, status: 'ready' });
   }
@@ -96,6 +102,7 @@ export class ChatStore {
   /** Sends a typed message (or continues after Do it with `resumeActionId`) and streams the answer in. */
   async send(input: { message?: string; resumeActionId?: string; page: PageContext | null }): Promise<void> {
     if (this.state.streaming) return;
+    this.turns += 1;
     const now = new Date().toISOString();
     const bot: ChatMessage = {
       id: tempId('bot'),

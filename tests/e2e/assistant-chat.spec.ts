@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Browser, type Page } from '@playwright/test';
 import { closeSignedIn, signedIn } from './comms-helpers';
 
 /**
@@ -6,13 +6,32 @@ import { closeSignedIn, signedIn } from './comms-helpers';
  * offline "demo brain" (src/features/assistant/server/demo-brain.ts): it reads the request and calls the real tools,
  * so proposals, confirm cards and follow-ups run through the real runtime.
  *
- * Elena (personal workspace) has the assistant in beta; Fatima never selected it.
+ * The assistant is in beta for Elena (personal workspace) and BrightPath; Fatima never selected it. Each project uses its
+ * own teacher (desktop: Elena, phone: Priya in BrightPath) so parallel projects never share a conversation, and the
+ * tests in a project run in order.
  */
 const ELENA = 'elena.brooks@example.com';
+const PRIYA = 'priya.sharma@brightpath.example';
 const FATIMA = 'fatima.shaikh@brightpath.example';
 
-test.describe.configure({ timeout: 120_000 });
+test.describe.configure({ timeout: 120_000, mode: 'serial' });
 test.afterEach(closeSignedIn);
+
+/** A signed-in teacher who has the assistant, and the tier the panel should name. */
+async function teacher(browser: Browser, isMobile: boolean): Promise<{ page: Page; tier: string }> {
+  if (!isMobile)
+    return { page: await signedIn(browser, ELENA, { width: 1440, height: 900 }), tier: 'Standard' };
+  const page = await signedIn(browser, PRIYA, { width: 390, height: 844 });
+  // Priya opens in her personal workspace; the assistant beta is for BrightPath. Try her workspaces.
+  await page.goto('/teach');
+  const orgs = [...new Set((await page.content()).match(/org_[0-9a-z]{26}/g) ?? [])];
+  for (const org of orgs) {
+    await page.context().addCookies([{ name: 'debrief_ws', value: org, domain: 'localhost', path: '/' }]);
+    await page.goto('/teach');
+    if (await page.locator('[data-slot=assistant-launcher]').count()) break;
+  }
+  return { page, tier: 'Premium' };
+}
 
 function panel(page: Page) {
   return page.locator('[data-slot=assistant-panel]');
@@ -26,7 +45,12 @@ async function openAssistant(page: Page) {
     if (!(await panel(page).isVisible())) await launcher.click();
     await expect(panel(page).getByRole('log', { name: 'Conversation' })).toBeVisible({ timeout: 5_000 });
   }).toPass({ timeout: 60_000 });
-  // Start each test from an empty chat.
+  // Wait for the saved conversation to load, then start each test from an empty chat.
+  await expect(
+    panel(page)
+      .getByText(/I always check with you before I change anything/)
+      .or(panel(page).locator('[data-role=user]').first()),
+  ).toBeVisible({ timeout: 30_000 });
   const reset = panel(page).getByRole('button', { name: 'Start a new chat' });
   if (await reset.isEnabled()) {
     await reset.click();
@@ -42,13 +66,9 @@ async function ask(page: Page, text: string) {
 }
 
 test('answers a question with a read tool and shows what it checked', async ({ browser, isMobile }) => {
-  const page = await signedIn(
-    browser,
-    ELENA,
-    isMobile ? { width: 390, height: 844 } : { width: 1440, height: 900 },
-  );
+  const { page, tier } = await teacher(browser, isMobile);
   await openAssistant(page);
-  await expect(panel(page).getByText('Uses Standard AI')).toBeVisible();
+  await expect(panel(page).getByText(`Uses ${tier} AI`)).toBeVisible();
   await panel(page).getByRole('button', { name: 'Who is falling behind?' }).first().click();
   const answer = panel(page).locator('[data-role=assistant]').last();
   await expect(answer.getByText('Checking who is falling behind')).toBeVisible({ timeout: 30_000 });
@@ -59,11 +79,7 @@ test('proposes an action, lets the teacher change it, and only acts on Do it', a
   browser,
   isMobile,
 }) => {
-  const page = await signedIn(
-    browser,
-    ELENA,
-    isMobile ? { width: 390, height: 844 } : { width: 1440, height: 900 },
-  );
+  const { page } = await teacher(browser, isMobile);
   await openAssistant(page);
   const hour = 1 + (Date.now() % 11);
   await ask(page, `Schedule a class tomorrow at ${hour}pm`);
@@ -93,11 +109,7 @@ test('proposes an action, lets the teacher change it, and only acts on Do it', a
 });
 
 test('a plan is a checklist, and Cancel changes nothing', async ({ browser, isMobile }) => {
-  const page = await signedIn(
-    browser,
-    ELENA,
-    isMobile ? { width: 390, height: 844 } : { width: 1440, height: 900 },
-  );
+  const { page } = await teacher(browser, isMobile);
   await openAssistant(page);
   await ask(page, 'Plan the next chapter on Mon/Wed at 6pm');
   const plan = panel(page).getByRole('region', { name: 'Plan with 3 steps' });
