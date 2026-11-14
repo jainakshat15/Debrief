@@ -1,5 +1,12 @@
 /**
- * Public API of this module. Other features may import only from here (and must list this feature in
- * manifest.dependsOn or check isEnabled() first). Export types and server functions only — never components.
+ * Public API of the student portal.
+ *
+ * - `deliverToStudents()` — the way every feature reaches students: in-app (+ email per preferences) when the teacher
+ *   has the portal on, email-only when it is off or the student has no account yet.
+ * - `portalOwners(ctx, feature)` — the student's teachers for whom `feature` (student side) and the portal are on.
+ *   Student home widgets must scope their data to these teachers (see docs/features/student_portal.md).
  */
 export { manifest } from './manifest';
+export { deliverToStudents, type DeliverToStudentsInput, type DeliverToStudentsResult } from './server/deliver';
+export { portalOwners, type Owner } from './server/home';
+export { guardPage, FeatureOff } from './components/guard';
