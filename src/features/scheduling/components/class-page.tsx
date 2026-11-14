@@ -8,11 +8,17 @@ import type { ClassDetail } from '../server/queries';
 import { ClassActions } from './class-actions';
 import { BatchChips, ClassStatusBadge, PLATFORM_LABEL, SyllabusChip, timeRange } from './class-bits';
 import { ClassTabsShell } from './class-tabs-shell';
-import type { PickerSubject } from '@/features/syllabus/pickers';
+import type { SyllabusPickerData } from '@/features/syllabus';
 import { formatDateTime } from '@/lib/dates';
 
+type PickerSubject = SyllabusPickerData['subjects'][number];
+
 function googleCalendarUrl(c: ClassDetail) {
-  const fmt = (d: Date) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+  const fmt = (d: Date) =>
+    d
+      .toISOString()
+      .replace(/[-:]/g, '')
+      .replace(/\.\d{3}/, '');
   const end = new Date(c.startsAt.getTime() + c.durationMin * 60_000);
   const q = new URLSearchParams({
     action: 'TEMPLATE',
@@ -81,7 +87,11 @@ export function ClassPage({
                 </span>
               )}
               {audience === 'student' && <span>with {c.teacherName}</span>}
-              <ClassStatusBadge status={c.status} upcoming={upcoming || c.phase !== 'past'} audience={audience} />
+              <ClassStatusBadge
+                status={c.status}
+                upcoming={upcoming || c.phase !== 'past'}
+                audience={audience}
+              />
             </div>
           </div>
         }
@@ -111,9 +121,16 @@ export function ClassPage({
         }
       />
       {tabs.length === 0 || !active || !Active ? (
-        <EmptyState title="Nothing to show for this class yet" description="Sections appear here when the features that add them are turned on." />
+        <EmptyState
+          title="Nothing to show for this class yet"
+          description="Sections appear here when the features that add them are turned on."
+        />
       ) : (
-        <ClassTabsShell tabs={tabs.map((t) => ({ slug: t.slug, label: t.label }))} active={active.slug} defaultSlug={defaultTab?.slug ?? active.slug}>
+        <ClassTabsShell
+          tabs={tabs.map((t) => ({ slug: t.slug, label: t.label }))}
+          active={active.slug}
+          defaultSlug={defaultTab?.slug ?? active.slug}
+        >
           <Suspense key={active.slug} fallback={<SkeletonCard label={`Loading ${active.label}`} />}>
             <LazyTab load={Active} classId={c.id} orgId={c.orgId} audience={audience} />
           </Suspense>

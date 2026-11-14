@@ -22,3 +22,34 @@ export async function pick(page: Page, label: string | RegExp, option: string | 
   await page.getByRole('combobox', { name: label }).click();
   await page.getByRole('option', { name: option }).click();
 }
+
+/**
+ * Submits the "Schedule a class" dialog. Reruns can leave a class at the same time for the batch; then the server
+ * refuses with a clash and the dialog offers "Schedule anyway", which we tick and submit again.
+ */
+export async function submitSchedule(page: Page) {
+  const dialog = page.getByRole('dialog', { name: 'Schedule a class' });
+  const anyway = dialog.getByRole('checkbox', { name: 'Schedule anyway' });
+  await dialog.getByRole('button', { name: /^Schedule class/ }).click();
+  // Either it navigates to the new class, or it stays with a clash message.
+  await page.waitForURL(/\/teach\/classes\/cls_/, { timeout: 45_000 }).catch(() => undefined);
+  if (!/\/teach\/classes\/cls_/.test(page.url())) {
+    await anyway.click();
+    await dialog.getByRole('button', { name: /^Schedule class/ }).click();
+    await page.waitForURL(/\/teach\/classes\/cls_/, { timeout: 45_000 });
+  }
+}
+
+/** Submits the reschedule dialog, overriding a clash left by an earlier run. */
+export async function submitMove(page: Page) {
+  const move = page.getByRole('dialog', { name: 'Reschedule class' });
+  await move.getByRole('button', { name: 'Move class' }).click();
+  const moved = page.getByText(/Class moved/);
+  const anyway = move.getByRole('checkbox', { name: 'Move it anyway' });
+  await expect(moved.or(anyway).first()).toBeVisible({ timeout: 45_000 });
+  if (await anyway.isVisible()) {
+    await anyway.click();
+    await move.getByRole('button', { name: 'Move class' }).click();
+  }
+  await expect(moved.first()).toBeVisible({ timeout: 45_000 });
+}

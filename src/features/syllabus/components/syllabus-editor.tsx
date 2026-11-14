@@ -1,8 +1,23 @@
 'use client';
 
-import { useEffect, useMemo, useState, type DragEvent } from 'react';
+import { useEffect, useRef, useState, type DragEvent } from 'react';
 import { useRouter } from 'next/navigation';
-import { Archive, BookOpen, Check, ChevronDown, ChevronUp, GripVertical, Layers, MoreHorizontal, Pencil, Plus, Sparkles, Upload, Users, X } from 'lucide-react';
+import {
+  Archive,
+  BookOpen,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  GripVertical,
+  Layers,
+  MoreHorizontal,
+  Pencil,
+  Plus,
+  Sparkles,
+  Upload,
+  Users,
+  X,
+} from 'lucide-react';
 import {
   Badge,
   Button,
@@ -62,11 +77,21 @@ let seq = 0;
 const k = () => `d${Date.now().toString(36)}${(seq++).toString(36)}`;
 
 function toDraft(s: SyllabusSubject | undefined): DraftChapter[] {
-  return (s?.chapters ?? []).map((c) => ({ key: c.id, id: c.id, name: c.name, topics: c.topics.map((t) => ({ key: t.id, id: t.id, name: t.name })) }));
+  return (s?.chapters ?? []).map((c) => ({
+    key: c.id,
+    id: c.id,
+    name: c.name,
+    topics: c.topics.map((t) => ({ key: t.id, id: t.id, name: t.name })),
+  }));
+}
+
+function sigOf(s: SyllabusSubject | undefined) {
+  return `${s?.id ?? ''}:${JSON.stringify(s?.chapters ?? [])}`;
 }
 
 function sameOutline(a: DraftChapter[], b: DraftChapter[]) {
-  const strip = (x: DraftChapter[]) => JSON.stringify(x.map((c) => [c.id, c.name, c.topics.map((t) => [t.id, t.name])]));
+  const strip = (x: DraftChapter[]) =>
+    JSON.stringify(x.map((c) => [c.id, c.name, c.topics.map((t) => [t.id, t.name])]));
   return strip(a) === strip(b);
 }
 
@@ -99,20 +124,25 @@ export function SyllabusEditor({
   const [renameOpen, setRenameOpen] = useState(false);
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [drag, setDrag] = useState<{ chapter: number; topic: number | null } | null>(null);
-  const [focusKey, setFocusKey] = useState<string | null>(null);
+  const focusKey = useRef<string | null>(null);
+  const setFocusKey = (key: string) => {
+    focusKey.current = key;
+  };
 
-  // Reset the draft when the subject (or the saved outline) changes.
-  const savedSignature = useMemo(() => JSON.stringify(current?.chapters ?? []), [current]);
-  useEffect(() => {
+  // Reset the draft when the subject (or its saved outline) changes.
+  const savedSignature = sigOf(current);
+  const [seenSignature, setSeenSignature] = useState(savedSignature);
+  if (seenSignature !== savedSignature) {
+    setSeenSignature(savedSignature);
     setDraft(toDraft(current));
     setError(null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the saved outline
-  }, [current?.id, savedSignature]);
+  }
+  // Focus a row that was just added (after it renders).
   useEffect(() => {
-    if (!focusKey) return;
-    document.querySelector<HTMLInputElement>(`[data-key="${focusKey}"]`)?.focus();
-    setFocusKey(null);
-  }, [focusKey, draft]);
+    if (!focusKey.current) return;
+    document.querySelector<HTMLInputElement>(`[data-key="${focusKey.current}"]`)?.focus();
+    focusKey.current = null;
+  });
 
   const dirty = current ? !sameOutline(draft, toDraft(current)) : false;
   const editable = current?.canEdit ?? false;
@@ -130,21 +160,42 @@ export function SyllabusEditor({
     setError(null);
     const r = await saveOutlineAction({
       subjectId: current.id,
-      chapters: draft.map((c) => ({ id: c.id, name: c.name, topics: c.topics.map((t) => ({ id: t.id, name: t.name })) })),
+      chapters: draft.map((c) => ({
+        id: c.id,
+        name: c.name,
+        topics: c.topics.map((t) => ({ id: t.id, name: t.name })),
+      })),
     }).catch(() => null);
     setSaving(false);
     if (!r) return toast.error("Couldn't reach Debrief. Your changes are still here; try again.");
-    if (!r.ok) return setError(r.error.fieldErrors ? (Object.values(r.error.fieldErrors)[0]?.[0] ?? r.error.message) : r.error.message);
-    toast.success(r.data.archived ? `Outline saved. ${r.data.archived} removed item${r.data.archived === 1 ? '' : 's'} archived.` : 'Outline saved');
+    if (!r.ok)
+      return setError(
+        r.error.fieldErrors
+          ? (Object.values(r.error.fieldErrors)[0]?.[0] ?? r.error.message)
+          : r.error.message,
+      );
+    toast.success(
+      r.data.archived
+        ? `Outline saved. ${r.data.archived} removed item${r.data.archived === 1 ? '' : 's'} archived.`
+        : 'Outline saved',
+    );
     router.refresh();
   }
 
   async function applyImport(result: ImportResult) {
     if (result.subjectId) {
-      if (result.subjectId !== current?.id) setCurrentId(result.subjectId);
-      const base = result.subjectId === current?.id ? draft : toDraft(subjects.find((s) => s.id === result.subjectId));
+      const target = subjects.find((s) => s.id === result.subjectId);
+      if (result.subjectId !== current?.id) {
+        setCurrentId(result.subjectId);
+        setSeenSignature(sigOf(target));
+      }
+      const base = result.subjectId === current?.id ? draft : toDraft(target);
       const merged = mergeOutline(
-        base.map((c) => ({ id: c.id, name: c.name, topics: c.topics.map((t) => ({ id: t.id, name: t.name })) })),
+        base.map((c) => ({
+          id: c.id,
+          name: c.name,
+          topics: c.topics.map((t) => ({ id: t.id, name: t.name })),
+        })),
         result.diff,
       );
       // Keep client keys for rows that existed.
@@ -173,7 +224,10 @@ export function SyllabusEditor({
     }
     const saved = await saveOutlineAction({
       subjectId: created.data.subjectId,
-      chapters: result.diff.chapters.map((c) => ({ name: c.name, topics: c.topics.map((t) => ({ name: t.name })) })),
+      chapters: result.diff.chapters.map((c) => ({
+        name: c.name,
+        topics: c.topics.map((t) => ({ name: t.name })),
+      })),
     });
     if (!saved.ok) toast.error(saved.error.message);
     else toast.success(`${result.subjectName} created with ${saved.data.chapters} chapters`);
@@ -249,7 +303,11 @@ export function SyllabusEditor({
             title="No subjects yet"
             description="Add a subject, then its chapters and topics — or let AI read your syllabus."
             action={
-              <Button variant="primary" iconLeft={<Sparkles aria-hidden />} onClick={() => setImportOpen('text')}>
+              <Button
+                variant="primary"
+                iconLeft={<Sparkles aria-hidden />}
+                onClick={() => setImportOpen('text')}
+              >
                 Import with AI
               </Button>
             }
@@ -264,7 +322,12 @@ export function SyllabusEditor({
     <>
       {header}
       {subjects.length > 1 && (
-        <Tabs value={current.id} onValueChange={(v) => (dirty ? toast.warning('Save or discard your changes to this outline first') : setCurrentId(v))}>
+        <Tabs
+          value={current.id}
+          onValueChange={(v) =>
+            dirty ? toast.warning('Save or discard your changes to this outline first') : setCurrentId(v)
+          }
+        >
           <TabsList aria-label="Subjects">
             {subjects.map((s) => (
               <TabsTrigger key={s.id} value={s.id} count={s.chapters.length}>
@@ -282,12 +345,20 @@ export function SyllabusEditor({
           actions={
             editable ? (
               <div className="flex flex-wrap items-center gap-2">
-                <Button iconLeft={<Sparkles aria-hidden />} variant={draft.length ? 'secondary' : 'primary'} onClick={() => setImportOpen(draft.length ? 'text' : 'subject')}>
+                <Button
+                  iconLeft={<Sparkles aria-hidden />}
+                  variant={draft.length ? 'secondary' : 'primary'}
+                  onClick={() => setImportOpen(draft.length ? 'text' : 'subject')}
+                >
                   {draft.length ? 'Import more with AI' : 'Draft with AI'}
                 </Button>
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <IconButton label={`More actions for ${current.name}`} icon={<MoreHorizontal />} variant="secondary" />
+                    <IconButton
+                      label={`More actions for ${current.name}`}
+                      icon={<MoreHorizontal />}
+                      variant="secondary"
+                    />
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
                     <DropdownMenuItem icon={<Pencil />} onSelect={() => setRenameOpen(true)}>
@@ -371,7 +442,13 @@ export function SyllabusEditor({
                         }}
                       >
                         {editable && (
-                          <span draggable onDragStart={() => setDrag({ chapter: ci, topic: ti })} className="cursor-grab text-ink-3" aria-hidden title="Drag to reorder">
+                          <span
+                            draggable
+                            onDragStart={() => setDrag({ chapter: ci, topic: ti })}
+                            className="cursor-grab text-ink-3"
+                            aria-hidden
+                            title="Drag to reorder"
+                          >
                             <GripVertical className="size-4" />
                           </span>
                         )}
@@ -382,12 +459,24 @@ export function SyllabusEditor({
                           value={t.name}
                           readOnly={!editable}
                           placeholder="Topic"
-                          onChange={(e) => updateChapter(ci, (x) => ({ ...x, topics: x.topics.map((y, j) => (j === ti ? { ...y, name: e.target.value } : y)) }))}
+                          onChange={(e) =>
+                            updateChapter(ci, (x) => ({
+                              ...x,
+                              topics: x.topics.map((y, j) => (j === ti ? { ...y, name: e.target.value } : y)),
+                            }))
+                          }
                           onKeyDown={(e) => {
                             if (e.key === 'Enter' && editable) {
                               e.preventDefault();
                               const key = k();
-                              updateChapter(ci, (x) => ({ ...x, topics: [...x.topics.slice(0, ti + 1), { key, name: '' }, ...x.topics.slice(ti + 1)] }));
+                              updateChapter(ci, (x) => ({
+                                ...x,
+                                topics: [
+                                  ...x.topics.slice(0, ti + 1),
+                                  { key, name: '' },
+                                  ...x.topics.slice(ti + 1),
+                                ],
+                              }));
                               setFocusKey(key);
                             }
                           }}
@@ -398,9 +487,18 @@ export function SyllabusEditor({
                             label={`topic ${t.name || ti + 1}`}
                             first={ti === 0}
                             last={ti === c.topics.length - 1}
-                            onUp={() => updateChapter(ci, (x) => ({ ...x, topics: move(x.topics, ti, ti - 1) }))}
-                            onDown={() => updateChapter(ci, (x) => ({ ...x, topics: move(x.topics, ti, ti + 1) }))}
-                            onRemove={() => updateChapter(ci, (x) => ({ ...x, topics: x.topics.filter((_, j) => j !== ti) }))}
+                            onUp={() =>
+                              updateChapter(ci, (x) => ({ ...x, topics: move(x.topics, ti, ti - 1) }))
+                            }
+                            onDown={() =>
+                              updateChapter(ci, (x) => ({ ...x, topics: move(x.topics, ti, ti + 1) }))
+                            }
+                            onRemove={() =>
+                              updateChapter(ci, (x) => ({
+                                ...x,
+                                topics: x.topics.filter((_, j) => j !== ti),
+                              }))
+                            }
                           />
                         )}
                       </li>
@@ -447,10 +545,17 @@ export function SyllabusEditor({
           )}
           {editable && dirty && (
             <div className="sticky bottom-[calc(12px+var(--mob-bottom))] z-(--z-sticky) flex flex-wrap items-center justify-between gap-2 rounded-md border border-line bg-overlay p-3 shadow-md">
-              <span className="text-small text-ink-2">Unsaved changes. Removed chapters and topics are archived, not deleted.</span>
+              <span className="text-small text-ink-2">
+                Unsaved changes. Removed chapters and topics are archived, not deleted.
+              </span>
               <div className="flex gap-2">
                 <Button onClick={() => setDraft(toDraft(current))}>Discard</Button>
-                <Button variant="primary" loading={saving} iconLeft={<Check aria-hidden />} onClick={() => void save()}>
+                <Button
+                  variant="primary"
+                  loading={saving}
+                  iconLeft={<Check aria-hidden />}
+                  onClick={() => void save()}
+                >
                   Save outline
                 </Button>
               </div>
@@ -460,7 +565,13 @@ export function SyllabusEditor({
       </Card>
       <CoverageCard subject={current} batches={batches} />
       {dialogs}
-      <SubjectDialog open={renameOpen} onOpenChange={setRenameOpen} batches={batches} subject={current} onCreated={() => router.refresh()} />
+      <SubjectDialog
+        open={renameOpen}
+        onOpenChange={setRenameOpen}
+        batches={batches}
+        subject={current}
+        onCreated={() => router.refresh()}
+      />
       <ConfirmDialog
         open={archiveOpen}
         onOpenChange={setArchiveOpen}
@@ -474,7 +585,10 @@ export function SyllabusEditor({
           toast.success(`${current.name} archived`, {
             action: {
               label: 'Undo',
-              onClick: () => void archiveSubjectAction({ subjectId: current.id, archived: false }).then(() => router.refresh()),
+              onClick: () =>
+                void archiveSubjectAction({ subjectId: current.id, archived: false }).then(() =>
+                  router.refresh(),
+                ),
             },
           });
           setCurrentId(subjects.find((s) => s.id !== current.id)?.id ?? null);
@@ -485,19 +599,52 @@ export function SyllabusEditor({
   );
 }
 
-function RowTools({ label, first, last, onUp, onDown, onRemove }: { label: string; first: boolean; last: boolean; onUp: () => void; onDown: () => void; onRemove: () => void }) {
+function RowTools({
+  label,
+  first,
+  last,
+  onUp,
+  onDown,
+  onRemove,
+}: {
+  label: string;
+  first: boolean;
+  last: boolean;
+  onUp: () => void;
+  onDown: () => void;
+  onRemove: () => void;
+}) {
   return (
     <span className="flex shrink-0 items-center">
       <IconButton size="sm" label={`Move ${label} up`} icon={<ChevronUp />} disabled={first} onClick={onUp} />
-      <IconButton size="sm" label={`Move ${label} down`} icon={<ChevronDown />} disabled={last} onClick={onDown} />
+      <IconButton
+        size="sm"
+        label={`Move ${label} down`}
+        icon={<ChevronDown />}
+        disabled={last}
+        onClick={onDown}
+      />
       <IconButton size="sm" label={`Remove ${label}`} icon={<X />} onClick={onRemove} />
     </span>
   );
 }
 
-function BatchLinks({ subject, batches, editable }: { subject: SyllabusSubject; batches: { id: string; name: string }[]; editable: boolean }) {
+function BatchLinks({
+  subject,
+  batches,
+  editable,
+}: {
+  subject: SyllabusSubject;
+  batches: { id: string; name: string }[];
+  editable: boolean;
+}) {
   const [ids, setIds] = useState(subject.batchIds);
-  useEffect(() => setIds(subject.batchIds), [subject.batchIds]);
+  const linkedKey = `${subject.id}:${subject.batchIds.join(',')}`;
+  const [seenKey, setSeenKey] = useState(linkedKey);
+  if (seenKey !== linkedKey) {
+    setSeenKey(linkedKey);
+    setIds(subject.batchIds);
+  }
   async function toggle(id: string) {
     const next = ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id];
     setIds(next);
@@ -525,30 +672,27 @@ function BatchLinks({ subject, batches, editable }: { subject: SyllabusSubject; 
   );
 }
 
-function SubjectDialog({
-  open,
-  onOpenChange,
-  batches,
-  subject,
-  onCreated,
-}: {
+interface SubjectDialogProps {
   open: boolean;
   onOpenChange: (o: boolean) => void;
   batches: { id: string; name: string }[];
   subject?: SyllabusSubject;
   onCreated: (id: string) => void;
-}) {
-  const [name, setName] = useState('');
+}
+
+function SubjectDialog(props: SubjectDialogProps) {
+  return (
+    <Dialog open={props.open} onOpenChange={props.onOpenChange}>
+      <DialogContent size="sm">{props.open && <SubjectForm {...props} />}</DialogContent>
+    </Dialog>
+  );
+}
+
+function SubjectForm({ onOpenChange, batches, subject, onCreated }: SubjectDialogProps) {
+  const [name, setName] = useState(subject?.name ?? '');
   const [batchIds, setBatchIds] = useState<string[]>([]);
   const [error, setError] = useState<string | undefined>();
   const [pending, setPending] = useState(false);
-  useEffect(() => {
-    if (open) {
-      setName(subject?.name ?? '');
-      setBatchIds([]);
-      setError(undefined);
-    }
-  }, [open, subject]);
   async function submit() {
     setPending(true);
     const r = subject
@@ -562,58 +706,75 @@ function SubjectDialog({
     onCreated(r.data.subjectId);
   }
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent size="sm">
-        <DialogHeader>
-          <DialogTitle>{subject ? 'Rename subject' : 'New subject'}</DialogTitle>
-        </DialogHeader>
-        <DialogBody className="grid gap-4">
-          <Field label="Subject name" required error={error}>
-            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Organic Chemistry" maxLength={160} />
-          </Field>
-          {!subject && batches.length > 0 && (
-            <fieldset className="grid gap-2">
-              <legend className="mb-1 text-small font-semibold text-ink">Studied by</legend>
-              <div className="flex flex-wrap gap-1.5">
-                {batches.map((b) => (
-                  <Chip key={b.id} selected={batchIds.includes(b.id)} onClick={() => setBatchIds(batchIds.includes(b.id) ? batchIds.filter((x) => x !== b.id) : [...batchIds, b.id])}>
-                    {b.name}
-                  </Chip>
-                ))}
-              </div>
-            </fieldset>
-          )}
-        </DialogBody>
-        <DialogFooter>
-          <Button onClick={() => onOpenChange(false)}>Cancel</Button>
-          <Button variant="primary" loading={pending} onClick={() => void submit()}>
-            {subject ? 'Save name' : 'Add subject'}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <>
+      <DialogHeader>
+        <DialogTitle>{subject ? 'Rename subject' : 'New subject'}</DialogTitle>
+      </DialogHeader>
+      <DialogBody className="grid gap-4">
+        <Field label="Subject name" required error={error}>
+          <Input
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="e.g. Organic Chemistry"
+            maxLength={160}
+          />
+        </Field>
+        {!subject && batches.length > 0 && (
+          <fieldset className="grid gap-2">
+            <legend className="mb-1 text-small font-semibold text-ink">Studied by</legend>
+            <div className="flex flex-wrap gap-1.5">
+              {batches.map((b) => (
+                <Chip
+                  key={b.id}
+                  selected={batchIds.includes(b.id)}
+                  onClick={() =>
+                    setBatchIds(
+                      batchIds.includes(b.id) ? batchIds.filter((x) => x !== b.id) : [...batchIds, b.id],
+                    )
+                  }
+                >
+                  {b.name}
+                </Chip>
+              ))}
+            </div>
+          </fieldset>
+        )}
+      </DialogBody>
+      <DialogFooter>
+        <Button onClick={() => onOpenChange(false)}>Cancel</Button>
+        <Button variant="primary" loading={pending} onClick={() => void submit()}>
+          {subject ? 'Save name' : 'Add subject'}
+        </Button>
+      </DialogFooter>
+    </>
   );
 }
 
 const STATE_LABEL = { taught: 'Taught', planned: 'Planned', not_yet: 'Not yet' } as const;
 
-function CoverageCard({ subject, batches }: { subject: SyllabusSubject; batches: { id: string; name: string }[] }) {
+function CoverageCard({
+  subject,
+  batches,
+}: {
+  subject: SyllabusSubject;
+  batches: { id: string; name: string }[];
+}) {
   const linked = batches.filter((b) => subject.batchIds.includes(b.id));
-  const [batchId, setBatchId] = useState(linked[0]?.id ?? null);
+  const [chosen, setBatchId] = useState(linked[0]?.id ?? null);
+  const batchId = linked.some((b) => b.id === chosen) ? chosen : (linked[0]?.id ?? null);
   const [data, setData] = useState<BatchCoverage | null>(null);
-  const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    if (linked.length && !linked.some((b) => b.id === batchId)) setBatchId(linked[0]?.id ?? null);
-  }, [linked, batchId]);
+  const [failedFor, setFailedFor] = useState<string | null>(null);
+  const failed = failedFor === batchId;
   useEffect(() => {
     if (!batchId) return;
     let live = true;
-    setFailed(false);
-    void batchCoverageAction({ batchId }).then((r) => {
-      if (!live) return;
-      if (r.ok) setData(r.data);
-      else setFailed(true);
-    });
+    void batchCoverageAction({ batchId })
+      .catch(() => null)
+      .then((r) => {
+        if (!live) return;
+        if (r?.ok) setData(r.data);
+        else setFailedFor(batchId);
+      });
     return () => {
       live = false;
     };
@@ -627,14 +788,21 @@ function CoverageCard({ subject, batches }: { subject: SyllabusSubject; batches:
         info="Each topic counts as taught once a class of this batch that planned it has happened; planned when an upcoming class has it."
         actions={
           linked.length > 1 ? (
-            <Select aria-label="Batch" value={batchId ?? undefined} onValueChange={setBatchId} options={linked.map((b) => ({ value: b.id, label: b.name }))} />
+            <Select
+              aria-label="Batch"
+              value={batchId ?? undefined}
+              onValueChange={setBatchId}
+              options={linked.map((b) => ({ value: b.id, label: b.name }))}
+            />
           ) : (
             <Badge>{linked[0]?.name}</Badge>
           )
         }
       />
       <CardBody className="grid gap-3">
-        {failed && <p className="text-small text-danger">Couldn&apos;t load coverage. Reload to try again.</p>}
+        {failed && (
+          <p className="text-small text-danger">Couldn&apos;t load coverage. Reload to try again.</p>
+        )}
         {!s && !failed && <p className="text-small text-ink-3">Loading…</p>}
         {s && (
           <>
@@ -649,7 +817,11 @@ function CoverageCard({ subject, batches }: { subject: SyllabusSubject; batches:
                 <span className="text-small font-semibold text-ink">{c.name}</span>
                 <div className="flex flex-wrap gap-1.5">
                   {c.topics.map((t) => (
-                    <Badge key={t.id} tone={t.state === 'taught' ? 'success' : t.state === 'planned' ? 'info' : 'neutral'} variant={t.state === 'not_yet' ? 'outline' : 'soft'}>
+                    <Badge
+                      key={t.id}
+                      tone={t.state === 'taught' ? 'success' : t.state === 'planned' ? 'info' : 'neutral'}
+                      variant={t.state === 'not_yet' ? 'outline' : 'soft'}
+                    >
                       {t.name} · {STATE_LABEL[t.state]}
                     </Badge>
                   ))}

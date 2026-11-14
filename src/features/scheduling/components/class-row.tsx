@@ -30,7 +30,11 @@ const SOURCE_LABEL: Record<string, string> = {
 /** One class in the Classes list: WHEN (date block), FOR WHOM (batches), WHAT (title, subject › chapter), status. */
 export function ClassRow({ c, href, timeZone }: { c: ClassRowData; href: string; timeZone: string }) {
   const crumb = syllabusCrumb(c);
-  const source = c.recordingSource ? SOURCE_LABEL[c.recordingSource] : c.meetingPlatform ? PLATFORM_LABEL[c.meetingPlatform] : 'Scheduled in Debrief';
+  const source = c.recordingSource
+    ? SOURCE_LABEL[c.recordingSource]
+    : c.meetingPlatform
+      ? PLATFORM_LABEL[c.meetingPlatform]
+      : 'Scheduled in Debrief';
   return (
     <li className="border-b border-line last:border-b-0">
       <NextLink

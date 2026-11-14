@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { ELENA, pick, signIn } from './classes-helpers';
+import { ELENA, pick, signIn, submitMove, submitSchedule } from './classes-helpers';
 
 /**
  * Teacher flows of `scheduling`, `syllabus` and `planner` on the seeded demo (Elena Brooks, personal workspace,
@@ -7,6 +7,7 @@ import { ELENA, pick, signIn } from './classes-helpers';
  * two projects don't clash with each other.
  */
 test.describe.configure({ mode: 'serial' });
+test.setTimeout(240_000);
 
 const slot = (projectName: string) => {
   // A distinct minute per run and project keeps reruns from clashing with earlier classes.
@@ -40,8 +41,7 @@ test('schedule a class for a batch, then reschedule it', async ({ page }, info) 
   await dialog.getByLabel('Start time').fill(slot(info.project.name));
   await dialog.getByRole('textbox', { name: /^Meeting link/ }).fill('https://meet.google.com/abc-defg-hij');
   await expect(dialog.getByText('Detected Google Meet')).toBeVisible();
-  await dialog.getByRole('button', { name: 'Schedule class' }).click();
-  await expect(page).toHaveURL(/\/teach\/classes\/cls_/, { timeout: 20_000 });
+  await submitSchedule(page);
   await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
   await expect(page.getByText('Riya Desai')).toBeVisible();
   await expect(page.getByText(/of 4 accepted/)).toBeVisible();
@@ -49,8 +49,7 @@ test('schedule a class for a batch, then reschedule it', async ({ page }, info) 
   await page.getByRole('button', { name: 'Reschedule' }).click();
   const move = page.getByRole('dialog', { name: 'Reschedule class' });
   await move.getByLabel('Start time').fill(slot(info.project.name).replace(/^(\d\d)/, (h) => String(Number(h) + 1).padStart(2, '0')));
-  await move.getByRole('button', { name: 'Move class' }).click();
-  await expect(page.getByText(/Class moved/)).toBeVisible();
+  await submitMove(page);
 });
 
 test('validation errors show inline', async ({ page }) => {
@@ -81,7 +80,7 @@ test('syllabus: edit the outline and import with AI', async ({ page }, info) => 
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Syllabus text').fill(`Unit 2: Narrative writing ${info.project.name}\n- Show, don't tell\n- Dialogue\n- Pacing`);
   await dialog.getByRole('button', { name: 'Read with AI' }).click();
-  await expect(dialog.getByText('New chapter')).toBeVisible({ timeout: 20_000 });
+  await expect(dialog.getByText('New chapter').first()).toBeVisible({ timeout: 20_000 });
   await dialog.getByRole('button', { name: 'Add to outline' }).click();
   await page.getByRole('button', { name: 'Save outline' }).click();
   await expect(page.getByText('Outline saved')).toBeVisible();

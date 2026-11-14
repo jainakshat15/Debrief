@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { aiUsage, platformFeatures, topics } from '@/db/schema';
-import { scheduleClassAction } from '@/features/scheduling/actions';
+import { createClass } from '@/features/scheduling';
 import { clearAiFixtures, getFakeAiRequests, registerAiFixture } from '@/lib/ai';
 import { getTeacherContext } from '@/lib/context';
 import { getDb } from '@/lib/db';
@@ -127,7 +127,7 @@ describe('coverage', () => {
     const tree = await getSyllabusTree(ctx);
     const chapter = tree.subjects[0]?.chapters[0];
     const [bfs, dfs] = chapter?.topics ?? [];
-    const r = await scheduleClassAction({
+    const r = await createClass(ctx, {
       title: 'Graphs',
       batchIds: [student.batchId],
       chapterId: chapter?.id,
@@ -136,7 +136,7 @@ describe('coverage', () => {
       time: '10:00',
       durationMin: 60,
     });
-    expect(r.ok).toBe(true);
+    expect(r.classIds).toHaveLength(1);
     let cov = await batchCoverage(ctx, student.batchId);
     expect(cov.subjects[0]?.chapters[0]?.topics.map((x) => x.state)).toEqual(['planned', 'planned', 'not_yet']);
     const { classes } = await import('@/db/schema');

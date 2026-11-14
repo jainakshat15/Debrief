@@ -30,6 +30,7 @@ import {
   TimePicker,
 } from '@/components/ui';
 import { toast } from '@/components/ui/toast';
+// eslint-disable-next-line no-restricted-imports -- syllabus's client entry (its index.ts is server-only); see docs/features/syllabus.md
 import { SubjectChapterPicker, TopicPicker, type PickerSubject } from '@/features/syllabus/pickers';
 import { cancelClassAction, rescheduleClassAction, updateClassAction } from '../actions';
 import { DURATION_OPTIONS } from '../schemas';
@@ -59,7 +60,13 @@ const errorsOf = (fe: Record<string, string[]> | undefined): Errors =>
   Object.fromEntries(Object.entries(fe ?? {}).map(([k, v]) => [k, v[0]]));
 
 /** Header actions on a teacher's class page: open in Google Calendar, reschedule, edit details, cancel. */
-export function ClassActions({ data, subjects }: { data: ClassActionsData; subjects: PickerSubject[] | null }) {
+export function ClassActions({
+  data,
+  subjects,
+}: {
+  data: ClassActionsData;
+  subjects: PickerSubject[] | null;
+}) {
   const [editOpen, setEditOpen] = useState(false);
   const [moveOpen, setMoveOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
@@ -108,7 +115,7 @@ export function ClassActions({ data, subjects }: { data: ClassActionsData; subje
         title={`Cancel “${data.title}”?`}
         description={
           <span className="grid gap-3">
-            <span>Students see it as cancelled. You can't undo this, but you can schedule it again.</span>
+            <span>Students see it as cancelled. You can&apos;t undo this, but you can schedule it again.</span>
             {data.inSeries && (
               <RadioGroup
                 aria-label="Which classes"
@@ -120,7 +127,11 @@ export function ClassActions({ data, subjects }: { data: ClassActionsData; subje
                 ]}
               />
             )}
-            <Checkbox label="Tell the invited students" checked={notifyOnCancel} onCheckedChange={(v) => setNotifyOnCancel(v === true)} />
+            <Checkbox
+              label="Tell the invited students"
+              checked={notifyOnCancel}
+              onCheckedChange={(v) => setNotifyOnCancel(v === true)}
+            />
           </span>
         }
         confirmLabel="Cancel class"
@@ -136,7 +147,15 @@ export function ClassActions({ data, subjects }: { data: ClassActionsData; subje
   );
 }
 
-function RescheduleDialog({ open, onOpenChange, data }: { open: boolean; onOpenChange: (o: boolean) => void; data: ClassActionsData }) {
+function RescheduleDialog({
+  open,
+  onOpenChange,
+  data,
+}: {
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+  data: ClassActionsData;
+}) {
   const [date, setDate] = useState(data.date);
   const [time, setTime] = useState(data.time);
   const [duration, setDuration] = useState(String(data.durationMin));
@@ -147,11 +166,20 @@ function RescheduleDialog({ open, onOpenChange, data }: { open: boolean; onOpenC
   const [clash, setClash] = useState(false);
   const [pending, setPending] = useState(false);
   const router = useRouter();
-  const durations = DURATION_OPTIONS.map(String).includes(duration) ? DURATION_OPTIONS.map(String) : [duration, ...DURATION_OPTIONS.map(String)];
+  const durations = DURATION_OPTIONS.map(String).includes(duration)
+    ? DURATION_OPTIONS.map(String)
+    : [duration, ...DURATION_OPTIONS.map(String)];
 
   async function save() {
     setPending(true);
-    const r = await rescheduleClassAction({ classId: data.id, date, time, durationMin: Number(duration), notifyStudents: notify, allowClashes: allow }).catch(() => null);
+    const r = await rescheduleClassAction({
+      classId: data.id,
+      date,
+      time,
+      durationMin: Number(duration),
+      notifyStudents: notify,
+      allowClashes: allow,
+    }).catch(() => null);
     setPending(false);
     if (!r) return setFormError("Couldn't reach Debrief. Try again.");
     if (!r.ok) {
@@ -169,23 +197,39 @@ function RescheduleDialog({ open, onOpenChange, data }: { open: boolean; onOpenC
       <DialogContent size="sm">
         <DialogHeader>
           <DialogTitle>Reschedule class</DialogTitle>
-          <DialogDescription>Times are in {data.timeZone}. Invites go back to “awaiting reply”.</DialogDescription>
+          <DialogDescription>
+            Times are in {data.timeZone}. Invites go back to “awaiting reply”.
+          </DialogDescription>
         </DialogHeader>
         <DialogBody className="grid gap-4">
           {formError && <Alert tone={clash ? 'warning' : 'danger'}>{formError}</Alert>}
           <Field label="Date" required error={errors.date}>
-            <DatePicker locale="en-IN" value={dateFromKey(date)} onValueChange={(d) => d && setDate(keyFromDate(d))} />
+            <DatePicker
+              locale="en-IN"
+              value={dateFromKey(date)}
+              onValueChange={(d) => d && setDate(keyFromDate(d))}
+            />
           </Field>
           <div className="grid grid-cols-2 gap-3">
             <Field label="Start time" required error={errors.time}>
               <TimePicker value={time} onValueChange={setTime} />
             </Field>
             <Field label="Duration" error={errors.durationMin}>
-              <Select value={duration} onValueChange={setDuration} options={durations.map((n) => ({ value: n, label: `${n} min` }))} />
+              <Select
+                value={duration}
+                onValueChange={setDuration}
+                options={durations.map((n) => ({ value: n, label: `${n} min` }))}
+              />
             </Field>
           </div>
-          <Checkbox label="Tell the invited students" checked={notify} onCheckedChange={(v) => setNotify(v === true)} />
-          {clash && <Checkbox label="Move it anyway" checked={allow} onCheckedChange={(v) => setAllow(v === true)} />}
+          <Checkbox
+            label="Tell the invited students"
+            checked={notify}
+            onCheckedChange={(v) => setNotify(v === true)}
+          />
+          {clash && (
+            <Checkbox label="Move it anyway" checked={allow} onCheckedChange={(v) => setAllow(v === true)} />
+          )}
         </DialogBody>
         <DialogFooter>
           <Button onClick={() => onOpenChange(false)}>Keep current time</Button>
@@ -255,7 +299,12 @@ function EditDialog({
             <Input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={160} />
           </Field>
           <Field label="Description" optional error={errors.description}>
-            <Textarea value={description} onChange={(e) => setDescription(e.target.value)} minRows={2} maxLength={4000} />
+            <Textarea
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              minRows={2}
+              maxLength={4000}
+            />
           </Field>
           {subjects && (
             <>
@@ -268,14 +317,30 @@ function EditDialog({
                 }}
                 errors={{ subjectId: errors.subjectId, chapterId: errors.chapterId }}
               />
-              {chapter && <TopicPicker topics={chapter.topics} value={topicIds} onValueChange={setTopicIds} />}
+              {chapter && (
+                <TopicPicker topics={chapter.topics} value={topicIds} onValueChange={setTopicIds} />
+              )}
             </>
           )}
           <Field label="Meeting link" optional error={errors.meetingUrl}>
-            <Input value={link} onChange={(e) => setLink(e.target.value)} inputMode="url" className="font-mono" />
+            <Input
+              value={link}
+              onChange={(e) => setLink(e.target.value)}
+              inputMode="url"
+              className="font-mono"
+            />
           </Field>
-          <Field label="Class context" optional info="Notes the AI reads before it writes anything for this class.">
-            <Textarea value={context} onChange={(e) => setContext(e.target.value)} minRows={2} maxLength={4000} />
+          <Field
+            label="Class context"
+            optional
+            info="Notes the AI reads before it writes anything for this class."
+          >
+            <Textarea
+              value={context}
+              onChange={(e) => setContext(e.target.value)}
+              minRows={2}
+              maxLength={4000}
+            />
           </Field>
         </DialogBody>
         <DialogFooter>

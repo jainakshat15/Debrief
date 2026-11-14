@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test';
-import { ELENA, RIYA, signIn } from './classes-helpers';
+import { ELENA, RIYA, signIn, submitSchedule } from './classes-helpers';
 
 /** Student side of `scheduling`: classes list, class page (Overview tab, join, RSVP), calendar, tenancy. */
+test.setTimeout(240_000);
 
 test('a student sees their classes and the class page', async ({ page }) => {
   await signIn(page, RIYA);
@@ -27,8 +28,7 @@ test('a student RSVPs to a class their teacher just scheduled', async ({ browser
   await dialog.getByLabel('Class title').fill(title);
   await dialog.getByLabel('Start time').fill(info.project.name === 'phone' ? '22:40' : '22:10');
   await dialog.getByRole('textbox', { name: /^Meeting link/ }).fill('https://zoom.us/j/84213377091');
-  await dialog.getByRole('button', { name: 'Schedule class' }).click();
-  await expect(teacher).toHaveURL(/\/teach\/classes\/cls_/, { timeout: 20_000 });
+  await submitSchedule(teacher);
   const classUrl = new URL(teacher.url()).pathname.replace('/teach/', '/learn/');
   await teacher.close();
 

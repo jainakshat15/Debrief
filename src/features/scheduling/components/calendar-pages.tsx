@@ -18,7 +18,14 @@ function windowAround(d: string | undefined, timeZone: string) {
   const anchor = d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : today;
   const from = addDaysToKey(anchor, -WINDOW_DAYS);
   const to = addDaysToKey(anchor, WINDOW_DAYS);
-  return { today, anchor, from, to, fromDate: fromZonedDateTime(from, '00:00', timeZone), toDate: fromZonedDateTime(to, '23:59', timeZone) };
+  return {
+    today,
+    anchor,
+    from,
+    to,
+    fromDate: fromZonedDateTime(from, '00:00', timeZone),
+    toDate: fromZonedDateTime(to, '23:59', timeZone),
+  };
 }
 
 function classItem(c: ClassSummary, timeZone: string, href: string): CalendarItem {
@@ -32,7 +39,14 @@ function classItem(c: ClassSummary, timeZone: string, href: string): CalendarIte
     tone: c.status === 'cancelled' ? 'danger' : (BATCH_CAL_TONE[c.batches[0]?.color ?? 'accent'] ?? 'data-1'),
     subtitle: [c.batches.map((b) => b.name).join(', '), syllabusCrumb(c)].filter(Boolean).join(' · '),
     href,
-    status: c.status === 'cancelled' ? 'Cancelled' : c.phase === 'upcoming' ? undefined : c.status === 'needs_review' ? 'Needs review' : undefined,
+    status:
+      c.status === 'cancelled'
+        ? 'Cancelled'
+        : c.phase === 'upcoming'
+          ? undefined
+          : c.status === 'needs_review'
+            ? 'Needs review'
+            : undefined,
     batchIds: c.batches.map((b) => b.id),
     subjectId: c.subject?.id ?? null,
   };
@@ -40,7 +54,9 @@ function classItem(c: ClassSummary, timeZone: string, href: string): CalendarIte
 
 function legend(classes: ClassSummary[]) {
   const m = new Map<string, { id: string; name: string; tone: CalendarItem['tone'] }>();
-  for (const c of classes) for (const b of c.batches) m.set(b.id, { id: b.id, name: b.name, tone: BATCH_CAL_TONE[b.color] ?? 'data-1' });
+  for (const c of classes)
+    for (const b of c.batches)
+      m.set(b.id, { id: b.id, name: b.name, tone: BATCH_CAL_TONE[b.color] ?? 'data-1' });
   return [...m.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
 

@@ -5,5 +5,5 @@ export const metadata: Metadata = { title: 'Plan classes' };
 
 export default async function Page({ searchParams }: PageProps<'/teach/planner'>) {
   const sp = await searchParams;
-  return <PlannerPage planId={typeof sp.plan === 'string' ? sp.plan : undefined} />;
+  return <PlannerPage planId={typeof sp.plan === 'string' ? sp.plan : undefined} isNew={sp.new === '1'} />;
 }

@@ -12,7 +12,8 @@ export async function teacherPageContext(next: string): Promise<TeacherContext> 
   try {
     return await getTeacherContext();
   } catch (error) {
-    if (isAppError(error) && error.code === 'UNAUTHENTICATED') redirect(`/sign-in?next=${encodeURIComponent(next)}`);
+    if (isAppError(error) && error.code === 'UNAUTHENTICATED')
+      redirect(`/sign-in?next=${encodeURIComponent(next)}`);
     throw error;
   }
 }

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { FileText, Sparkles } from 'lucide-react';
 import {
   Alert,
@@ -41,23 +41,34 @@ export interface ImportResult {
  * "Import with AI": paste text, upload a PDF / Word / text file (read in the browser), or draft from the subject name.
  * Shows the proposed outline against the current one (new vs already there) before anything changes.
  */
-export function ImportDialog({
-  open,
-  onOpenChange,
-  subjects,
-  defaultSubjectId,
-  defaultSource = 'text',
-  onApply,
-}: {
+interface ImportDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   subjects: { id: string; name: string; canEdit: boolean }[];
   defaultSubjectId: string | null;
   defaultSource?: Source;
   onApply: (result: ImportResult) => Promise<void> | void;
-}) {
+}
+
+export function ImportDialog(props: ImportDialogProps) {
+  return (
+    <Dialog open={props.open} onOpenChange={props.onOpenChange}>
+      <DialogContent size="lg">{props.open && <ImportFlow {...props} />}</DialogContent>
+    </Dialog>
+  );
+}
+
+function ImportFlow({
+  onOpenChange,
+  subjects,
+  defaultSubjectId,
+  defaultSource = 'text',
+  onApply,
+}: ImportDialogProps) {
   const editable = subjects.filter((s) => s.canEdit);
-  const [target, setTarget] = useState(defaultSubjectId ?? NEW);
+  const [target, setTarget] = useState(
+    defaultSubjectId && editable.some((s) => s.id === defaultSubjectId) ? defaultSubjectId : NEW,
+  );
   const [newName, setNewName] = useState('');
   const [source, setSource] = useState<Source>(defaultSource);
   const [text, setText] = useState('');
@@ -68,17 +79,6 @@ export function ImportDialog({
   const [applying, setApplying] = useState(false);
   const [errors, setErrors] = useState<Record<string, string | undefined>>({});
   const [result, setResult] = useState<ImportResult | null>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    setTarget(defaultSubjectId && editable.some((s) => s.id === defaultSubjectId) ? defaultSubjectId : NEW);
-    setSource(defaultSource);
-    setResult(null);
-    setErrors({});
-    setText('');
-    setFiles([]);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- reset only when the dialog opens
-  }, [open]);
 
   async function onFiles(next: DropzoneFile[]) {
     const added = next.find((f) => f.file && !files.some((x) => x.id === f.id));
@@ -100,7 +100,11 @@ export function ImportDialog({
   async function read() {
     const local: Record<string, string> = {};
     if (target === NEW && !newName.trim()) local.subjectName = 'Name the new subject.';
-    if (source !== 'subject' && text.trim().length < 20) local.text = source === 'file' ? 'Upload a file with the syllabus text.' : 'Paste the syllabus text (at least a few lines).';
+    if (source !== 'subject' && text.trim().length < 20)
+      local.text =
+        source === 'file'
+          ? 'Upload a file with the syllabus text.'
+          : 'Paste the syllabus text (at least a few lines).';
     if (Object.keys(local).length) return setErrors(local);
     setBusy(true);
     const r = await proposeImportAction({
@@ -118,7 +122,11 @@ export function ImportDialog({
       if (!Object.keys(fe).length) toast.error(r.error.message);
       return;
     }
-    setResult({ subjectId: r.data.subjectId, subjectName: target === NEW ? newName.trim() : r.data.subjectName, diff: r.data.diff });
+    setResult({
+      subjectId: r.data.subjectId,
+      subjectName: target === NEW ? newName.trim() : r.data.subjectName,
+      diff: r.data.diff,
+    });
   }
 
   async function apply() {
@@ -133,104 +141,134 @@ export function ImportDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent size="lg">
-        <DialogHeader>
-          <DialogTitle>{result ? 'Check the outline' : 'Import a syllabus with AI'}</DialogTitle>
-          <DialogDescription>
-            {result
-              ? 'Nothing is saved yet. New chapters and topics are added to your outline; what you already have stays.'
-              : 'Paste your syllabus or upload it. AI turns it into chapters and topics you can edit before saving.'}
-          </DialogDescription>
-        </DialogHeader>
-        <DialogBody className="grid gap-4">
-          {!result ? (
-            <>
-              <div className="grid grid-cols-2 gap-3 max-sm:grid-cols-1">
-                <Field label="Subject">
-                  <Select
-                    value={target}
-                    onValueChange={setTarget}
-                    options={[...editable.map((s) => ({ value: s.id, label: s.name })), { value: NEW, label: 'New subject…' }]}
+    <>
+      <DialogHeader>
+        <DialogTitle>{result ? 'Check the outline' : 'Import a syllabus with AI'}</DialogTitle>
+        <DialogDescription>
+          {result
+            ? 'Nothing is saved yet. New chapters and topics are added to your outline; what you already have stays.'
+            : 'Paste your syllabus or upload it. AI turns it into chapters and topics you can edit before saving.'}
+        </DialogDescription>
+      </DialogHeader>
+      <DialogBody className="grid gap-4">
+        {!result ? (
+          <>
+            <div className="grid grid-cols-2 gap-3 max-sm:grid-cols-1">
+              <Field label="Subject">
+                <Select
+                  value={target}
+                  onValueChange={setTarget}
+                  options={[
+                    ...editable.map((s) => ({ value: s.id, label: s.name })),
+                    { value: NEW, label: 'New subject…' },
+                  ]}
+                />
+              </Field>
+              {target === NEW && (
+                <Field label="New subject name" required error={errors.subjectName}>
+                  <Input
+                    value={newName}
+                    onChange={(e) => setNewName(e.target.value)}
+                    placeholder="e.g. Organic Chemistry"
+                    maxLength={160}
                   />
                 </Field>
-                {target === NEW && (
-                  <Field label="New subject name" required error={errors.subjectName}>
-                    <Input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="e.g. Organic Chemistry" maxLength={160} />
-                  </Field>
+              )}
+            </div>
+            <SegmentedControl<Source>
+              aria-label="Source"
+              value={source}
+              onValueChange={setSource}
+              options={[
+                { value: 'text', label: 'Paste text' },
+                { value: 'file', label: 'Upload a file' },
+                { value: 'subject', label: 'Draft from the subject' },
+              ]}
+            />
+            {source === 'text' && (
+              <Field
+                label="Syllabus text"
+                error={errors.text}
+                hint="Units, chapters and topics as they appear in your syllabus. Up to about 40,000 characters."
+              >
+                <Textarea
+                  value={text}
+                  onChange={(e) => setText(e.target.value)}
+                  minRows={8}
+                  maxRows={16}
+                  placeholder={
+                    'Unit 1: Graphs\n- BFS and the visited set\n- DFS and its uses\nUnit 2: Shortest paths\n- Dijkstra'
+                  }
+                />
+              </Field>
+            )}
+            {source === 'file' && (
+              <div className="grid gap-2">
+                <FileDropzone
+                  files={files}
+                  onFilesChange={(f) => void onFiles(f)}
+                  accept=".pdf,.docx,.txt,.md,text/plain,application/pdf"
+                  maxSize={MAX_SYLLABUS_FILE_BYTES}
+                  maxFiles={1}
+                  title="Drop a PDF, Word (.docx) or text file"
+                  description="Read on your device; only the text is sent. Scans and images have no text to read, so paste instead."
+                />
+                {reading && (
+                  <p className="flex items-center gap-2 text-small text-ink-2">
+                    <Spinner /> Reading the file…
+                  </p>
+                )}
+                {errors.text && <Alert tone="warning">{errors.text}</Alert>}
+                {text && !errors.text && (
+                  <p className="flex items-center gap-2 text-small text-ink-2">
+                    <FileText aria-hidden className="size-4" /> {text.length.toLocaleString('en-IN')}{' '}
+                    characters of text found.
+                  </p>
                 )}
               </div>
-              <SegmentedControl<Source>
-                aria-label="Source"
-                value={source}
-                onValueChange={setSource}
-                options={[
-                  { value: 'text', label: 'Paste text' },
-                  { value: 'file', label: 'Upload a file' },
-                  { value: 'subject', label: 'Draft from the subject' },
-                ]}
-              />
-              {source === 'text' && (
-                <Field label="Syllabus text" error={errors.text} hint="Units, chapters and topics as they appear in your syllabus. Up to about 40,000 characters.">
-                  <Textarea value={text} onChange={(e) => setText(e.target.value)} minRows={8} maxRows={16} placeholder={'Unit 1: Graphs\n- BFS and the visited set\n- DFS and its uses\nUnit 2: Shortest paths\n- Dijkstra'} />
-                </Field>
-              )}
-              {source === 'file' && (
-                <div className="grid gap-2">
-                  <FileDropzone
-                    files={files}
-                    onFilesChange={(f) => void onFiles(f)}
-                    accept=".pdf,.docx,.txt,.md,text/plain,application/pdf"
-                    maxSize={MAX_SYLLABUS_FILE_BYTES}
-                    maxFiles={1}
-                    title="Drop a PDF, Word (.docx) or text file"
-                    description="Read on your device; only the text is sent. Scans and images have no text to read, so paste instead."
-                  />
-                  {reading && (
-                    <p className="flex items-center gap-2 text-small text-ink-2">
-                      <Spinner /> Reading the file…
-                    </p>
-                  )}
-                  {errors.text && <Alert tone="warning">{errors.text}</Alert>}
-                  {text && !errors.text && (
-                    <p className="flex items-center gap-2 text-small text-ink-2">
-                      <FileText aria-hidden className="size-4" /> {text.length.toLocaleString('en-IN')} characters of text found.
-                    </p>
-                  )}
-                </div>
-              )}
-              {source === 'subject' && (
-                <Callout tone="ai" icon={<Sparkles aria-hidden />}>
-                  AI drafts a typical outline for this subject. Add the exam or board below for a closer match.
-                </Callout>
-              )}
-              <Field label="Exam, board or notes" optional hint="For example “JEE Main 2027” or “CBSE Class 10”.">
-                <Input value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={500} />
-              </Field>
-            </>
-          ) : (
-            <DiffView diff={result.diff} />
-          )}
-        </DialogBody>
-        <DialogFooter>
-          {result ? (
-            <>
-              <Button onClick={() => setResult(null)}>Back</Button>
-              <Button variant="primary" loading={applying} onClick={() => void apply()}>
-                {result.subjectId ? 'Add to outline' : `Create ${result.subjectName}`}
-              </Button>
-            </>
-          ) : (
-            <>
-              <Button onClick={() => onOpenChange(false)}>Cancel</Button>
-              <Button variant="primary" loading={busy} loadingText="Reading the syllabus…" iconLeft={<Sparkles aria-hidden />} onClick={() => void read()} disabled={reading}>
-                {source === 'subject' ? 'Draft with AI' : 'Read with AI'}
-              </Button>
-            </>
-          )}
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+            )}
+            {source === 'subject' && (
+              <Callout tone="ai" icon={<Sparkles aria-hidden />}>
+                AI drafts a typical outline for this subject. Add the exam or board below for a closer match.
+              </Callout>
+            )}
+            <Field
+              label="Exam, board or notes"
+              optional
+              hint="For example “JEE Main 2027” or “CBSE Class 10”."
+            >
+              <Input value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={500} />
+            </Field>
+          </>
+        ) : (
+          <DiffView diff={result.diff} />
+        )}
+      </DialogBody>
+      <DialogFooter>
+        {result ? (
+          <>
+            <Button onClick={() => setResult(null)}>Back</Button>
+            <Button variant="primary" loading={applying} onClick={() => void apply()}>
+              {result.subjectId ? 'Add to outline' : `Create ${result.subjectName}`}
+            </Button>
+          </>
+        ) : (
+          <>
+            <Button onClick={() => onOpenChange(false)}>Cancel</Button>
+            <Button
+              variant="primary"
+              loading={busy}
+              loadingText="Reading the syllabus…"
+              iconLeft={<Sparkles aria-hidden />}
+              onClick={() => void read()}
+              disabled={reading}
+            >
+              {source === 'subject' ? 'Draft with AI' : 'Read with AI'}
+            </Button>
+          </>
+        )}
+      </DialogFooter>
+    </>
   );
 }
 
@@ -238,8 +276,8 @@ function DiffView({ diff }: { diff: OutlineDiff }) {
   return (
     <div className="grid gap-3">
       <p className="text-small text-ink-2">
-        {diff.newChapters} new chapter{diff.newChapters === 1 ? '' : 's'} · {diff.newTopics} new topic{diff.newTopics === 1 ? '' : 's'} ·{' '}
-        {diff.existingTopics} already in your outline
+        {diff.newChapters} new chapter{diff.newChapters === 1 ? '' : 's'} · {diff.newTopics} new topic
+        {diff.newTopics === 1 ? '' : 's'} · {diff.existingTopics} already in your outline
       </p>
       <ol className="grid gap-3">
         {diff.chapters.map((c, i) => (
@@ -248,12 +286,17 @@ function DiffView({ diff }: { diff: OutlineDiff }) {
               <span className="font-display text-h4 text-ink">
                 {i + 1}. {c.name}
               </span>
-              <Badge tone={c.status === 'new' ? 'accent' : 'neutral'}>{c.status === 'new' ? 'New chapter' : 'Already there'}</Badge>
+              <Badge tone={c.status === 'new' ? 'accent' : 'neutral'}>
+                {c.status === 'new' ? 'New chapter' : 'Already there'}
+              </Badge>
             </div>
             <ul className="mt-2 flex flex-wrap gap-1.5">
               {c.topics.map((t) => (
                 <li key={t.name}>
-                  <Badge tone={t.status === 'new' ? 'success' : 'neutral'} variant={t.status === 'new' ? 'soft' : 'outline'}>
+                  <Badge
+                    tone={t.status === 'new' ? 'success' : 'neutral'}
+                    variant={t.status === 'new' ? 'soft' : 'outline'}
+                  >
                     {t.status === 'new' ? '+ ' : ''}
                     {t.name}
                   </Badge>

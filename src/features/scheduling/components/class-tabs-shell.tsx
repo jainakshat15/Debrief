@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useTransition, type ReactNode } from 'react';
+import { useState, useTransition, type ReactNode } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { SkeletonCard, Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui';
 
@@ -22,15 +22,21 @@ export function ClassTabsShell({
   const router = useRouter();
   const pathname = usePathname();
   const [selected, setSelected] = useState(active);
+  const [seenActive, setSeenActive] = useState(active);
+  if (seenActive !== active) {
+    setSeenActive(active);
+    setSelected(active);
+  }
   const [, startTransition] = useTransition();
-  useEffect(() => setSelected(active), [active]);
   return (
     <Tabs
       value={selected}
       onValueChange={(slug) => {
         setSelected(slug);
         startTransition(() => {
-          router.replace(slug === defaultSlug ? pathname : `${pathname}?tab=${encodeURIComponent(slug)}`, { scroll: false });
+          router.replace(slug === defaultSlug ? pathname : `${pathname}?tab=${encodeURIComponent(slug)}`, {
+            scroll: false,
+          });
         });
       }}
     >
@@ -43,7 +49,13 @@ export function ClassTabsShell({
       </TabsList>
       {tabs.map((t) => (
         <TabsContent key={t.slug} value={t.slug} className="min-w-0">
-          {t.slug === selected ? selected === active ? children : <SkeletonCard label={`Loading ${t.label}`} /> : null}
+          {t.slug === selected ? (
+            selected === active ? (
+              children
+            ) : (
+              <SkeletonCard label={`Loading ${t.label}`} />
+            )
+          ) : null}
         </TabsContent>
       ))}
     </Tabs>

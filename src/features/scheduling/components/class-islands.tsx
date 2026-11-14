@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
 import { Check, Plus, Video, X } from 'lucide-react';
 import {
@@ -20,7 +20,13 @@ import { inviteMoreAction, rsvpAction } from '../actions';
 import { JOIN_EARLY_MIN } from '../lib/status';
 
 /** "Invite more" on the Details tab. */
-export function InviteMoreButton({ classId, students }: { classId: string; students: { id: string; name: string; email: string }[] }) {
+export function InviteMoreButton({
+  classId,
+  students,
+}: {
+  classId: string;
+  students: { id: string; name: string; email: string }[];
+}) {
   const [open, setOpen] = useState(false);
   const [ids, setIds] = useState<string[]>([]);
   const [error, setError] = useState<string | undefined>();
@@ -75,14 +81,22 @@ export function InviteMoreButton({ classId, students }: { classId: string; stude
   );
 }
 
-function useNow(intervalMs = 30_000) {
-  const [now, setNow] = useState<number | null>(null);
-  useEffect(() => {
-    setNow(Date.now());
-    const id = setInterval(() => setNow(Date.now()), intervalMs);
-    return () => clearInterval(id);
-  }, [intervalMs]);
-  return now;
+// A shared 30-second clock (null on the server and during hydration, so the markup matches).
+let clockNow = Date.now();
+function subscribeClock(onChange: () => void) {
+  clockNow = Date.now();
+  const id = setInterval(() => {
+    clockNow = Date.now();
+    onChange();
+  }, 30_000);
+  return () => clearInterval(id);
+}
+function useNow(): number | null {
+  return useSyncExternalStore(
+    subscribeClock,
+    () => clockNow,
+    () => null,
+  );
 }
 
 /** Join button for students: enabled from 10 minutes before the start until the class ends. */
@@ -102,7 +116,8 @@ export function JoinButton({
   const now = useNow();
   const opens = startsAt.getTime() - JOIN_EARLY_MIN * 60_000;
   const ends = startsAt.getTime() + durationMin * 60_000;
-  if (!meetingUrl) return <p className="text-small text-ink-3">Your teacher hasn&apos;t added a meeting link yet.</p>;
+  if (!meetingUrl)
+    return <p className="text-small text-ink-3">Your teacher hasn&apos;t added a meeting link yet.</p>;
   if (now !== null && now >= ends) return null;
   const open = now !== null && now >= opens;
   return (
@@ -128,7 +143,13 @@ export function JoinButton({
 }
 
 /** Student RSVP: "Going" / "Can't make it". */
-export function RsvpButtons({ classId, value }: { classId: string; value: 'pending' | 'accepted' | 'declined' | null }) {
+export function RsvpButtons({
+  classId,
+  value,
+}: {
+  classId: string;
+  value: 'pending' | 'accepted' | 'declined' | null;
+}) {
   const [current, setCurrent] = useState(value);
   const [pending, setPending] = useState<'accepted' | 'declined' | null>(null);
   async function answer(response: 'accepted' | 'declined') {
@@ -137,7 +158,11 @@ export function RsvpButtons({ classId, value }: { classId: string; value: 'pendi
     setPending(null);
     if (!r || !r.ok) return toast.error(r && !r.ok ? r.error.message : "Couldn't reach Debrief. Try again.");
     setCurrent(response);
-    toast.success(response === 'accepted' ? "Thanks — your teacher knows you're coming" : 'Your teacher knows you can’t make it');
+    toast.success(
+      response === 'accepted'
+        ? "Thanks — your teacher knows you're coming"
+        : 'Your teacher knows you can’t make it',
+    );
   }
   return (
     <div className="grid gap-2">

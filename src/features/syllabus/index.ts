@@ -8,6 +8,7 @@ export { manifest } from './manifest';
 export {
   batchCoverage,
   classTopicOutline,
+  createSubject,
   getSyllabusPickerData,
   getSyllabusTree,
   proposeSyllabusImport,

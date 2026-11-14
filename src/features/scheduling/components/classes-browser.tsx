@@ -12,7 +12,11 @@ type StatusFilter = 'all' | 'upcoming' | 'to_review' | 'live' | 'past' | 'cancel
 const STATUS_CHIPS: { value: StatusFilter; label: string; tip?: string }[] = [
   { value: 'all', label: 'All' },
   { value: 'upcoming', label: 'Upcoming', tip: 'Scheduled classes that haven’t ended yet.' },
-  { value: 'to_review', label: 'Needs review', tip: 'Processed classes waiting for your quick review before anything is shared.' },
+  {
+    value: 'to_review',
+    label: 'Needs review',
+    tip: 'Processed classes waiting for your quick review before anything is shared.',
+  },
   { value: 'live', label: 'Processing', tip: 'Being recorded or processed right now.' },
   { value: 'past', label: 'Past', tip: 'Classes that already happened.' },
   { value: 'cancelled', label: 'Cancelled' },
@@ -63,8 +67,12 @@ export function ClassesBrowser({
   const shown = base.filter((c) => status === 'all' || phaseOf(c.phase) === status);
   const count = (s: StatusFilter) => (s === 'all' ? base.length : base.filter((c) => c.phase === s).length);
 
-  const upcoming = shown.filter((c) => c.phase === 'upcoming').sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime());
-  const past = shown.filter((c) => c.phase !== 'upcoming').sort((a, b) => b.startsAt.getTime() - a.startsAt.getTime());
+  const upcoming = shown
+    .filter((c) => c.phase === 'upcoming')
+    .sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime());
+  const past = shown
+    .filter((c) => c.phase !== 'upcoming')
+    .sort((a, b) => b.startsAt.getTime() - a.startsAt.getTime());
   const filtered = q || batch !== ALL || subject !== ALL || status !== 'all';
   const clear = () => {
     setQ('');
@@ -82,7 +90,11 @@ export function ClassesBrowser({
           title="No classes yet"
           description="Schedule your first class. Students get an invite with the link, and it shows up on your calendar."
           action={
-            <Button variant="primary" iconLeft={<CalendarPlus aria-hidden />} onClick={() => setScheduleOpen(true)}>
+            <Button
+              variant="primary"
+              iconLeft={<CalendarPlus aria-hidden />}
+              onClick={() => setScheduleOpen(true)}
+            >
               Schedule a class
             </Button>
           }
@@ -96,13 +108,21 @@ export function ClassesBrowser({
       <div className="grid gap-3">
         <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)] gap-3 max-md:grid-cols-2">
           <div className="max-md:col-span-2">
-            <SearchInput value={q} onValueChange={setQ} placeholder="Search classes, batches or students" label="Search classes" />
+            <SearchInput
+              value={q}
+              onValueChange={setQ}
+              placeholder="Search classes, batches or students"
+              label="Search classes"
+            />
           </div>
           <Select
             aria-label="Batch"
             value={batch}
             onValueChange={setBatch}
-            options={[{ value: ALL, label: 'All batches' }, ...batches.map(([value, label]) => ({ value, label }))]}
+            options={[
+              { value: ALL, label: 'All batches' },
+              ...batches.map(([value, label]) => ({ value, label })),
+            ]}
           />
           <Select
             aria-label="Subject"
@@ -111,14 +131,20 @@ export function ClassesBrowser({
               setSubject(v);
               setChapter(ALL);
             }}
-            options={[{ value: ALL, label: 'All subjects' }, ...subjects.map(([value, label]) => ({ value, label }))]}
+            options={[
+              { value: ALL, label: 'All subjects' },
+              ...subjects.map(([value, label]) => ({ value, label })),
+            ]}
           />
           {subject !== ALL && (
             <Select
               aria-label="Chapter"
               value={chapter}
               onValueChange={setChapter}
-              options={[{ value: ALL, label: 'All chapters' }, ...chapters.map(([value, label]) => ({ value, label }))]}
+              options={[
+                { value: ALL, label: 'All chapters' },
+                ...chapters.map(([value, label]) => ({ value, label })),
+              ]}
             />
           )}
         </div>
@@ -130,7 +156,9 @@ export function ClassesBrowser({
               </Chip>
             </span>
           ))}
-          <InfoTip label="About these filters">Counts follow the search and the batch and subject filters.</InfoTip>
+          <InfoTip label="About these filters">
+            Counts follow the search and the batch and subject filters.
+          </InfoTip>
         </div>
       </div>
       <p className="sr-only" aria-live="polite">

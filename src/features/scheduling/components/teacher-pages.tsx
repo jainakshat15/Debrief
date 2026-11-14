@@ -41,18 +41,26 @@ export async function TeacherClassesPage() {
               <Sparkles aria-hidden className="size-4 text-accent-ink" /> Classes to review
             </h2>
             <p className="text-small text-ink-2">
-              These classes are processed. Answer a few quick questions, then Debrief writes the summary, action items and practice material.
+              These classes are processed. Answer a few quick questions, then Debrief writes the summary,
+              action items and practice material.
             </p>
             <ul className="grid gap-2">
               {toReview.map((c) => (
-                <li key={c.id} className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-line bg-surface p-3">
+                <li
+                  key={c.id}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-line bg-surface p-3"
+                >
                   <div className="grid min-w-0 gap-1">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <BatchChips batches={c.batches} />
                       <span className="font-display text-h4 text-ink">{c.title}</span>
                     </div>
                     <span className="text-small text-ink-3">
-                      {[formatDateTime(c.startsAt, { timeZone: ctx.timeZone }), `${c.durationMin} min`, syllabusCrumb(c) || 'No chapter yet'].join(' · ')}
+                      {[
+                        formatDateTime(c.startsAt, { timeZone: ctx.timeZone }),
+                        `${c.durationMin} min`,
+                        syllabusCrumb(c) || 'No chapter yet',
+                      ].join(' · ')}
                     </span>
                   </div>
                   <Button asChild variant="primary" size="sm" iconRight={<ChevronRight aria-hidden />}>
@@ -100,6 +108,18 @@ export async function TeacherClassPage({ classId, tab }: { classId: string; tab:
     if (isAppError(error) && error.code === 'NOT_FOUND') notFound();
     throw error;
   }
-  const subjects = c.canManage && isEnabled(ctx, 'syllabus') ? (await loadScheduleFormData(ctx)).syllabus?.subjects ?? null : null;
-  return <ClassPage c={c} audience="teacher" features={ctx.features} requestedTab={tab} viewerTimeZone={ctx.timeZone} subjects={subjects} />;
+  const subjects =
+    c.canManage && isEnabled(ctx, 'syllabus')
+      ? ((await loadScheduleFormData(ctx)).syllabus?.subjects ?? null)
+      : null;
+  return (
+    <ClassPage
+      c={c}
+      audience="teacher"
+      features={ctx.features}
+      requestedTab={tab}
+      viewerTimeZone={ctx.timeZone}
+      subjects={subjects}
+    />
+  );
 }

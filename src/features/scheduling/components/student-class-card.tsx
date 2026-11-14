@@ -18,7 +18,10 @@ export function StudentClassCard({
   const crumb = syllabusCrumb(c);
   return (
     <Card variant="interactive" padding="md" asChild>
-      <NextLink href={`/learn/classes/${c.id}`} className={cn('grid gap-2', c.status === 'cancelled' && 'opacity-75')}>
+      <NextLink
+        href={`/learn/classes/${c.id}`}
+        className={cn('grid gap-2', c.status === 'cancelled' && 'opacity-75')}
+      >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Badge tone={upcoming ? 'info' : 'neutral'}>
             {upcoming ? 'Upcoming · ' : ''}

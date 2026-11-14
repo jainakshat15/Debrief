@@ -22,7 +22,13 @@ async function context(): Promise<TeacherContext> {
 }
 
 /** /teach/planner (?plan=<id>) */
-export async function PlannerPage({ planId }: { planId: string | undefined }) {
+export async function PlannerPage({
+  planId,
+  isNew = false,
+}: {
+  planId: string | undefined;
+  isNew?: boolean;
+}) {
   const ctx = await context();
   if (!isEnabled(ctx, 'planner'))
     return (
@@ -38,8 +44,13 @@ export async function PlannerPage({ planId }: { planId: string | undefined }) {
         />
       </Page>
     );
-  const [plans, options, syllabus, holidays] = await Promise.all([listPlans(ctx), scheduleFormOptions(ctx), getSyllabusPickerData(ctx), listHolidays(ctx)]);
-  const chosen = planId ?? plans[0]?.id;
+  const [plans, options, syllabus, holidays] = await Promise.all([
+    listPlans(ctx),
+    scheduleFormOptions(ctx),
+    getSyllabusPickerData(ctx),
+    listHolidays(ctx),
+  ]);
+  const chosen = planId ?? (isNew ? undefined : plans[0]?.id);
   let plan = null;
   if (chosen) {
     try {

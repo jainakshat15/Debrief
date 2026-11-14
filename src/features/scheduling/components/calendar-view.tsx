@@ -80,17 +80,18 @@ export function CalendarView({
   const router = useRouter();
   const pathname = usePathname();
   const isPhone = useIsPhone();
-  const [view, setView] = useState<View>('month');
+  // null = not chosen yet: Agenda on phones, Month elsewhere.
+  const [chosenView, setView] = useState<View | null>(null);
+  const view: View = chosenView ?? (isPhone ? 'agenda' : 'month');
   const [cursor, setCursor] = useState(() => dateFromKey(anchor));
+  const [seenAnchor, setSeenAnchor] = useState(anchor);
+  if (seenAnchor !== anchor) {
+    setSeenAnchor(anchor);
+    setCursor(dateFromKey(anchor));
+  }
   const [batch, setBatch] = useState(ALL);
   const [subject, setSubject] = useState(ALL);
   const [prefill, setPrefill] = useState<SchedulePrefill | null>(null);
-
-  // Agenda is the default on phones (decided once, on mount).
-  useEffect(() => {
-    if (typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 640px)').matches) setView('agenda');
-  }, []);
-  useEffect(() => setCursor(dateFromKey(anchor)), [anchor]);
 
   // Ask the server for another window when the cursor leaves the loaded one.
   useEffect(() => {
@@ -101,7 +102,10 @@ export function CalendarView({
   const events: (CalendarEvent & { kind: CalendarItem['kind'] })[] = useMemo(
     () =>
       items
-        .filter((i) => (batch === ALL || i.batchIds.includes(batch)) && (subject === ALL || i.subjectId === subject))
+        .filter(
+          (i) =>
+            (batch === ALL || i.batchIds.includes(batch)) && (subject === ALL || i.subjectId === subject),
+        )
         .map((i) => {
           const start = toLocal(i.start);
           return {
@@ -125,7 +129,9 @@ export function CalendarView({
       ? `Week of ${startOfWeek(cursor, 1).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}`
       : cursor.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
   const step = (dir: 1 | -1) =>
-    setCursor((c) => (view === 'week' ? new Date(c.getFullYear(), c.getMonth(), c.getDate() + 7 * dir) : addMonths(c, dir)));
+    setCursor((c) =>
+      view === 'week' ? new Date(c.getFullYear(), c.getMonth(), c.getDate() + 7 * dir) : addMonths(c, dir),
+    );
   const classes = events.filter((e) => e.kind === 'class').length;
   const planned = events.length - classes;
 
@@ -135,8 +141,16 @@ export function CalendarView({
         <Button size="sm" onClick={() => setCursor(dateFromKey(today))}>
           Today
         </Button>
-        <IconButton label={view === 'week' ? 'Previous week' : 'Previous month'} icon={<ChevronLeft />} onClick={() => step(-1)} />
-        <IconButton label={view === 'week' ? 'Next week' : 'Next month'} icon={<ChevronRight />} onClick={() => step(1)} />
+        <IconButton
+          label={view === 'week' ? 'Previous week' : 'Previous month'}
+          icon={<ChevronLeft />}
+          onClick={() => step(-1)}
+        />
+        <IconButton
+          label={view === 'week' ? 'Next week' : 'Next month'}
+          icon={<ChevronRight />}
+          onClick={() => step(1)}
+        />
         <h2 className="mr-auto font-display text-h3 text-ink" aria-live="polite">
           {label}
         </h2>
@@ -151,9 +165,25 @@ export function CalendarView({
           ]}
         />
         <div className="flex gap-2 max-sm:w-full max-sm:[&>*]:flex-1">
-          <Select aria-label="Batch" value={batch} onValueChange={setBatch} options={[{ value: ALL, label: 'All batches' }, ...batches.map((b) => ({ value: b.id, label: b.name }))]} />
+          <Select
+            aria-label="Batch"
+            value={batch}
+            onValueChange={setBatch}
+            options={[
+              { value: ALL, label: 'All batches' },
+              ...batches.map((b) => ({ value: b.id, label: b.name })),
+            ]}
+          />
           {subjects.length > 0 && (
-            <Select aria-label="Subject" value={subject} onValueChange={setSubject} options={[{ value: ALL, label: 'All subjects' }, ...subjects.map((s) => ({ value: s.id, label: s.name }))]} />
+            <Select
+              aria-label="Subject"
+              value={subject}
+              onValueChange={setSubject}
+              options={[
+                { value: ALL, label: 'All subjects' },
+                ...subjects.map((s) => ({ value: s.id, label: s.name })),
+              ]}
+            />
           )}
         </div>
       </div>
@@ -167,7 +197,8 @@ export function CalendarView({
           ))}
           {planned > 0 && <span className="text-ink-3">“Planned” = a draft row from the planner</span>}
           <InfoTip label="About the calendar">
-            Colour shows the batch. Times are in {timeZone}.{scheduleData ? ' Click an empty day or hour from today onwards to schedule a class.' : ''}
+            Colour shows the batch. Times are in {timeZone}.
+            {scheduleData ? ' Click an empty day or hour from today onwards to schedule a class.' : ''}
           </InfoTip>
         </div>
         <span className="text-ink-3">
@@ -186,7 +217,8 @@ export function CalendarView({
           onEventClick={(e) => e.href && router.push(e.href)}
           onDayClick={(d) => {
             setCursor(d);
-            if (canSchedule(d) && !isPhone) setPrefill({ date: keyFromDate(d), batchId: batch === ALL ? undefined : batch });
+            if (canSchedule(d) && !isPhone)
+              setPrefill({ date: keyFromDate(d), batchId: batch === ALL ? undefined : batch });
           }}
         />
       )}
@@ -235,7 +267,14 @@ export function CalendarView({
           }
         />
       )}
-      {scheduleData && <ScheduleClassDialog data={scheduleData} open={prefill !== null} onOpenChange={(o) => !o && setPrefill(null)} prefill={prefill ?? undefined} />}
+      {scheduleData && (
+        <ScheduleClassDialog
+          data={scheduleData}
+          open={prefill !== null}
+          onOpenChange={(o) => !o && setPrefill(null)}
+          prefill={prefill ?? undefined}
+        />
+      )}
     </Card>
   );
 }

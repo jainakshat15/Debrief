@@ -4,6 +4,7 @@ import { CalendarDays } from 'lucide-react';
 import { Card, EmptyState, Grid, Page, PageHeader, Section } from '@/components/ui';
 import { isAppError } from '@/lib/errors';
 import { addDays } from '@/lib/dates';
+import type { FeatureKey } from '@/lib/features/keys';
 import { getClass, listStudentClasses, loadStudentClassRow } from '../server/queries';
 import { studentPageContext } from '../server/page-data';
 import { ClassPage } from './class-page';
@@ -17,13 +18,22 @@ export async function StudentClassesPage() {
   const now = new Date();
   const list = await listStudentClasses(ctx, { from: addDays(now, -180), to: addDays(now, 180) });
   const upcoming = list.filter((c) => c.phase === 'upcoming');
-  const past = list.filter((c) => c.phase !== 'upcoming').sort((a, b) => b.startsAt.getTime() - a.startsAt.getTime());
+  const past = list
+    .filter((c) => c.phase !== 'upcoming')
+    .sort((a, b) => b.startsAt.getTime() - a.startsAt.getTime());
   return (
     <Page>
-      <PageHeader title="Your classes" description="Upcoming classes with their join links, and everything from past classes." />
+      <PageHeader
+        title="Your classes"
+        description="Upcoming classes with their join links, and everything from past classes."
+      />
       {list.length === 0 ? (
         <Card>
-          <EmptyState icon={<CalendarDays aria-hidden />} title="No classes yet" description="When your teacher schedules a class, it shows up here with the join link." />
+          <EmptyState
+            icon={<CalendarDays aria-hidden />}
+            title="No classes yet"
+            description="When your teacher schedules a class, it shows up here with the join link."
+          />
         </Card>
       ) : (
         <>
@@ -56,13 +66,24 @@ export async function StudentClassesPage() {
 /** /learn/classes/[classId] — tabs come from the class teacher's student-side features. */
 export async function StudentClassPage({ classId, tab }: { classId: string; tab: string | undefined }) {
   const ctx = await studentPageContext(`/learn/classes/${classId}`);
+  let loaded: { c: Awaited<ReturnType<typeof getClass>>; features: ReadonlySet<FeatureKey> } | 'off';
   try {
     const { studentFeatures } = await loadStudentClassRow(ctx, classId);
-    const c = await getClass(ctx, classId);
-    return <ClassPage c={c} audience="student" features={studentFeatures} requestedTab={tab} viewerTimeZone={ctx.timeZone} subjects={null} />;
+    loaded = { c: await getClass(ctx, classId), features: studentFeatures };
   } catch (error) {
     if (isAppError(error) && error.code === 'NOT_FOUND') notFound();
-    if (isAppError(error) && error.code === 'FEATURE_DISABLED') return <FeatureOffPage feature="scheduling" audience="student" />;
-    throw error;
+    if (isAppError(error) && error.code === 'FEATURE_DISABLED') loaded = 'off';
+    else throw error;
   }
+  if (loaded === 'off') return <FeatureOffPage feature="scheduling" audience="student" />;
+  return (
+    <ClassPage
+      c={loaded.c}
+      audience="student"
+      features={loaded.features}
+      requestedTab={tab}
+      viewerTimeZone={ctx.timeZone}
+      subjects={null}
+    />
+  );
 }

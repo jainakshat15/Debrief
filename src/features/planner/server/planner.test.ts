@@ -1,8 +1,8 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { classes, planItems, platformFeatures } from '@/db/schema';
-import { createSubjectAction, saveOutlineAction } from '@/features/syllabus/actions';
-import { scheduleClassAction } from '@/features/scheduling/actions';
+import { createSubject, saveOutline } from '@/features/syllabus';
+import { createClass } from '@/features/scheduling';
 import { clearAiFixtures, registerAiFixture } from '@/lib/ai';
 import { getTeacherContext } from '@/lib/context';
 import { getDb } from '@/lib/db';
@@ -53,15 +53,15 @@ async function setup() {
   const teacher = await makeTeacher({ features: FEATURES });
   const student = await makeStudent({ orgId: teacher.orgId, teacherId: teacher.userId });
   actAs(teacher.user);
-  const s = await createSubjectAction({ name: 'DSA', batchIds: [student.batchId] });
-  if (!s.ok) throw new Error(s.error.message);
-  await saveOutlineAction({
-    subjectId: s.data.subjectId,
+  const ctx = await getTeacherContext();
+  const s = await createSubject(ctx, { name: 'DSA', batchIds: [student.batchId] });
+  await saveOutline(ctx, {
+    subjectId: s.subjectId,
     chapters: [{ name: 'Graphs', topics: [{ name: 'BFS' }, { name: 'DFS' }, { name: 'Dijkstra' }] }],
   });
   const tree = await getSyllabusTree(await getTeacherContext());
   const chapterId = tree.subjects[0]?.chapters[0]?.id ?? '';
-  return { teacher, student, subjectId: s.data.subjectId, chapterId };
+  return { teacher, student, subjectId: s.subjectId, chapterId };
 }
 
 describe('plan → schedule', () => {
@@ -69,8 +69,8 @@ describe('plan → schedule', () => {
     const w = await setup();
     const start = day(7);
     // An existing class on the first day at the same time for this batch → clash.
-    const existing = await scheduleClassAction({ title: 'Existing', batchIds: [w.student.batchId], date: start, time: '18:00', durationMin: 60 });
-    expect(existing.ok).toBe(true);
+    const existing = await createClass(await getTeacherContext(), { title: 'Existing', batchIds: [w.student.batchId], date: start, time: '18:00', durationMin: 60 });
+    expect(existing.classIds).toHaveLength(1);
     await addHolidayAction({ date: day(8), label: 'Diwali' });
     const filled = await fillFromChapterAction({
       subjectId: w.subjectId,

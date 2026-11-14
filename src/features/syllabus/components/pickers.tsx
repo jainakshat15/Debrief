@@ -49,7 +49,11 @@ export function SubjectChapterPicker({
           onValueChange={(v) => onValueChange({ subjectId: v === NONE ? null : v, chapterId: null })}
           options={[
             { value: NONE, label: 'No subject' },
-            ...ordered.map((s) => ({ value: s.id, label: s.name, description: preferred.has(s.id) ? 'Studied by this batch' : undefined })),
+            ...ordered.map((s) => ({
+              value: s.id,
+              label: s.name,
+              description: preferred.has(s.id) ? 'Studied by this batch' : undefined,
+            })),
           ]}
         />
       </Field>
@@ -58,8 +62,13 @@ export function SubjectChapterPicker({
           disabled={disabled || !subject}
           placeholder={subject ? 'Choose a chapter' : 'Pick a subject first'}
           value={value.chapterId ?? (subject ? NONE : undefined)}
-          onValueChange={(v) => onValueChange({ subjectId: value.subjectId, chapterId: v === NONE ? null : v })}
-          options={[{ value: NONE, label: 'No chapter' }, ...(subject?.chapters ?? []).map((c) => ({ value: c.id, label: c.name }))]}
+          onValueChange={(v) =>
+            onValueChange({ subjectId: value.subjectId, chapterId: v === NONE ? null : v })
+          }
+          options={[
+            { value: NONE, label: 'No chapter' },
+            ...(subject?.chapters ?? []).map((c) => ({ value: c.id, label: c.name })),
+          ]}
         />
       </Field>
     </div>

@@ -39,7 +39,13 @@ export function syllabusCrumb(c: { subject: { name: string } | null; chapter: { 
   return [c.subject?.name, c.chapter?.name].filter(Boolean).join(' › ');
 }
 
-export function SyllabusChip({ subject, chapter }: { subject: { name: string } | null; chapter: { name: string } | null }) {
+export function SyllabusChip({
+  subject,
+  chapter,
+}: {
+  subject: { name: string } | null;
+  chapter: { name: string } | null;
+}) {
   const crumb = syllabusCrumb({ subject, chapter });
   if (!crumb) return null;
   return (
@@ -85,8 +91,10 @@ export function ClassStatusBadge({
   if (status === 'scheduled' && upcoming === false)
     return <StatusBadge status="completed" label={audience === 'student' ? 'Done' : 'Not recorded'} />;
   // Students never see the teacher's review step.
-  if (audience === 'student' && PREPARING.has(status)) return <StatusBadge status="processing" label="Being prepared" />;
-  if (audience === 'student' && status === 'completed') return <StatusBadge status="completed" label="Done" />;
+  if (audience === 'student' && PREPARING.has(status))
+    return <StatusBadge status="processing" label="Being prepared" />;
+  if (audience === 'student' && status === 'completed')
+    return <StatusBadge status="completed" label="Done" />;
   return <StatusBadge status={status} map={STATUS_MAP} />;
 }
 
@@ -103,7 +111,12 @@ export function timeRange(startsAt: Date, durationMin: number, timeZone: string)
 }
 
 export function searchTextOf(
-  c: { title: string; batches: { name: string }[]; subject: { name: string } | null; chapter: { name: string } | null },
+  c: {
+    title: string;
+    batches: { name: string }[];
+    subject: { name: string } | null;
+    chapter: { name: string } | null;
+  },
   names: readonly string[],
 ) {
   return [c.title, syllabusCrumb(c), ...c.batches.map((b) => b.name), ...names].join(' ').toLowerCase();
