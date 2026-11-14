@@ -200,7 +200,8 @@ export function runTurn(
             const { value, done } = await reader.read();
             if (done) break;
             if (value.type === 'text') {
-              if (!text && step > 0 && value.delta.trim()) emit({ type: 'text', delta: '\n\n' });
+              // Text of a later step starts a new paragraph in the same bubble.
+              if (!text.trim() && step > 0 && value.delta.trim()) emit({ type: 'text', delta: '\n\n' });
               text += value.delta;
               emit({ type: 'text', delta: value.delta });
             } else if (value.type === 'tool_call') {

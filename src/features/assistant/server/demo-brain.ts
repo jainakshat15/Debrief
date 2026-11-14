@@ -197,7 +197,7 @@ function answerRequest(req: Request, text: string): FakeResponse {
   const batches = batchesOf(system);
   const today = todayOf(system);
   const needs = (tool: string, what: string): FakeResponse | null =>
-    has(tool) ? null : { text: `I can't do that here: ${what} isn't turned on for you. You can turn it on in Settings → Features.` };
+    has(tool) ? null : { text: `I can’t do that here: ${what} isn’t turned on for you. You can turn it on in Settings → Features.` };
 
   if (/^(hi|hello|hey|help|what can you do)\b/.test(t.trim())) return { text: HELP };
 

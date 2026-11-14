@@ -6,7 +6,7 @@ export function isAppHref(href: string): boolean {
   return /^\/teach(?:[/?#]|$)/.test(href) && !href.startsWith('//');
 }
 
-const MD_LINK = /\[([^\]\n]{1,300})\]\(\s*<?([^)\s>]{1,500})>?(?:\s+"[^"]*")?\s*\)/g;
+const MD_LINK = /\[([^\]\n]{1,300})\]\(\s*<?((?:[^()\s>]|\([^()\s]*\)){1,500})>?(?:\s+"[^"]*")?\s*\)/g;
 
 export function safeAssistantMarkdown(text: string): string {
   return text.replace(MD_LINK, (whole, label: string, href: string) => (isAppHref(href) ? whole : label));
