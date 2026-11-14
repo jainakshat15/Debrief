@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { layout, textVersion, type RenderedEmail } from './layout';
+import { layout, textVersion, type EmailSection, type RenderedEmail } from './layout';
 
 /** Template name → data schema. Add a template here and a renderer below. */
 export const EMAIL_TEMPLATE_SCHEMAS = {
@@ -25,6 +25,25 @@ export const EMAIL_TEMPLATE_SCHEMAS = {
     actionLabel: z.string().optional(),
     url: z.string().url().optional(),
   }),
+  /** Multi-section email (daily digest): an intro line, then titled lists of items, then one button. */
+  digest: z.object({
+    subject: z.string(),
+    heading: z.string(),
+    intro: z.string().optional(),
+    sections: z
+      .array(
+        z.object({
+          heading: z.string(),
+          items: z.array(z.object({ text: z.string(), url: z.string().url().optional() })).min(1).max(20),
+          more: z.string().optional(),
+        }),
+      )
+      .min(1)
+      .max(12),
+    actionLabel: z.string().optional(),
+    url: z.string().url().optional(),
+    footer: z.string().optional(),
+  }),
 } as const;
 
 export type EmailTemplateName = keyof typeof EMAIL_TEMPLATE_SCHEMAS;
@@ -42,11 +61,12 @@ function render(
   paragraphs: string[],
   action?: { label: string; url: string },
   footer?: string,
+  sections: EmailSection[] = [],
 ): RenderedEmail {
   return {
     subject,
-    html: layout({ preheader: paragraphs[0] ?? heading, heading, paragraphs, action, footer }),
-    text: textVersion(heading, paragraphs, action),
+    html: layout({ preheader: paragraphs[0] ?? heading, heading, paragraphs, sections, action, footer }),
+    text: textVersion(heading, paragraphs, action, sections),
   };
 }
 
@@ -90,6 +110,15 @@ export const renderers: Renderers = {
     ),
   notification: ({ title, body, actionLabel, url }) =>
     render(title, title, body ? [body] : [], url ? { label: actionLabel ?? 'Open Debrief', url } : undefined),
+  digest: ({ subject, heading, intro, sections, actionLabel, url, footer }) =>
+    render(
+      subject,
+      heading,
+      intro ? [intro] : [],
+      url ? { label: actionLabel ?? 'Open Debrief', url } : undefined,
+      footer,
+      sections,
+    ),
 };
 
 export function renderEmail<K extends EmailTemplateName>(

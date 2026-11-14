@@ -1,13 +1,17 @@
 import 'server-only';
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
-import { notifications, users } from '@/db/schema';
+import { notificationPreferences, notifications, users } from '@/db/schema';
 import { getDb, type Db } from '@/lib/db';
 import { getEnv } from '@/lib/env';
 import { isFeatureEnabledFor, studentFeaturesFor } from '@/lib/features/engine';
 import type { FeatureKey } from '@/lib/features/keys';
+import { randomToken } from '@/lib/ids';
 import { notificationEmailJob } from '@/lib/jobs/platform';
 import { enqueue } from '@/lib/jobs/queue';
 import { logger } from '@/lib/logger';
+import { resolveDeliveryPreference, type Delivery } from './preferences';
+
+export { resolveDeliveryPreference, type Delivery, type DeliveryPreference } from './preferences';
 
 export interface NotifyInput {
   /** Feature emitting the notification (it must be effective, or nothing is sent). */
@@ -25,90 +29,154 @@ export interface NotifyInput {
   /** In-app path, e.g. "/teach/classes/cls_…". Emails link to APP_URL + href. */
   href?: string;
   data?: Record<string, unknown>;
-  /** Also send an email copy (queued; one per recipient). */
-  email?: boolean | { actionLabel?: string };
+  /**
+   * The default for an instant email copy (queued; one per recipient). Each recipient's notification preferences
+   * override it: `true` / `{}` = email unless they turned email off; `{ byDefault: false }` = only people who chose
+   * email for this type get one (the rest see it in the daily digest).
+   */
+  email?: boolean | { actionLabel?: string; byDefault?: boolean };
+  /**
+   * Apply each recipient's notification preferences (default true). Turn off only for messages people can't opt out
+   * of (none today).
+   */
+  respectPreferences?: boolean;
   db?: Db;
 }
 
 export type NotifyResult =
-  | { delivered: number; emailed: number; suppressed: false }
+  | {
+      delivered: number;
+      emailed: number;
+      suppressed: false;
+      /** Recipients who turned this type off (neither in-app nor email). */
+      muted: number;
+    }
   | {
       delivered: 0;
       emailed: 0;
       suppressed: true;
-      reason: 'feature_off' | 'notifications_off' | 'no_recipients';
+      reason: 'feature_off' | 'notifications_off' | 'no_recipients' | 'muted';
     };
 
+/** Delivery per recipient: their preference rows for the type or its feature, else the caller's defaults. */
+async function deliveries(
+  db: Db,
+  userIds: readonly string[],
+  type: string,
+  feature: string,
+  defaults: Delivery,
+): Promise<Map<string, Delivery>> {
+  const rows = await db
+    .select({
+      userId: notificationPreferences.userId,
+      type: notificationPreferences.type,
+      inApp: notificationPreferences.inApp,
+      email: notificationPreferences.email,
+    })
+    .from(notificationPreferences)
+    .where(and(inArray(notificationPreferences.userId, [...userIds]), inArray(notificationPreferences.type, [type, feature])));
+  return new Map(
+    userIds.map((id) => [
+      id,
+      resolveDeliveryPreference(
+        rows.filter((r) => r.userId === id),
+        type,
+        feature,
+        defaults,
+      ),
+    ]),
+  );
+}
+
 /**
- * Writes in-app notifications (and queues email copies). Suppressed entirely when the emitting feature is not
- * effective for the teacher (student side for student recipients) or when `notifications` is off for that teacher.
+ * Notifies people. Suppressed entirely when the emitting feature is not effective for the teacher (student side for
+ * student recipients) or when `notifications` is off for that teacher. Then each recipient's preferences apply:
+ * an in-app row for people who keep the type on, an instant email copy (queued) for people who get email, nothing
+ * for people who turned both off. Notifications emailed instantly are marked `emailedAt` so the daily digest skips
+ * them.
  */
 export async function notify(input: NotifyInput): Promise<NotifyResult> {
   const recipients = [...new Set(input.userIds)];
   if (recipients.length === 0) return { delivered: 0, emailed: 0, suppressed: true, reason: 'no_recipients' };
   const owner = { teacherId: input.teacherId, orgId: input.orgId };
 
-  const featureOn =
-    input.audience === 'student'
-      ? (await studentFeaturesFor(owner)).features.has(input.feature)
-      : await isFeatureEnabledFor(owner, input.feature);
+  const studentSide = input.audience === 'student' ? (await studentFeaturesFor(owner)).features : null;
+  const featureOn = studentSide ? studentSide.has(input.feature) : await isFeatureEnabledFor(owner, input.feature);
   if (!featureOn) return { delivered: 0, emailed: 0, suppressed: true, reason: 'feature_off' };
-  const notificationsOn =
-    input.audience === 'student'
-      ? (await studentFeaturesFor(owner)).features.has('notifications')
-      : await isFeatureEnabledFor(owner, 'notifications');
+  const notificationsOn = studentSide
+    ? studentSide.has('notifications')
+    : await isFeatureEnabledFor(owner, 'notifications');
   if (!notificationsOn) return { delivered: 0, emailed: 0, suppressed: true, reason: 'notifications_off' };
 
   const db = input.db ?? getDb();
-  const rows = await db
-    .insert(notifications)
-    .values(
-      recipients.map((userId) => ({
-        userId,
-        orgId: input.orgId,
-        feature: input.feature,
-        type: input.type,
-        title: input.title,
-        body: input.body ?? null,
-        href: input.href ?? null,
-        data: input.data ?? null,
-      })),
-    )
-    .returning({ id: notifications.id, userId: notifications.userId });
+  const emailOpts = typeof input.email === 'object' ? input.email : {};
+  const defaults: Delivery = {
+    inApp: true,
+    email: typeof input.email === 'object' ? (input.email.byDefault ?? true) : input.email === true,
+  };
+  const plan =
+    input.respectPreferences === false
+      ? new Map(recipients.map((id) => [id, defaults]))
+      : await deliveries(db, recipients, input.type, input.feature, defaults);
+  const inApp = recipients.filter((id) => plan.get(id)?.inApp);
+  const wantsEmail = new Set(recipients.filter((id) => plan.get(id)?.email));
+  const muted = recipients.filter((id) => !plan.get(id)?.inApp && !plan.get(id)?.email).length;
+  if (inApp.length === 0 && wantsEmail.size === 0) {
+    return { delivered: 0, emailed: 0, suppressed: true, reason: 'muted' };
+  }
+
+  const now = new Date();
+  const rows = inApp.length
+    ? await db
+        .insert(notifications)
+        .values(
+          inApp.map((userId) => ({
+            userId,
+            orgId: input.orgId,
+            feature: input.feature,
+            type: input.type,
+            title: input.title,
+            body: input.body ?? null,
+            href: input.href ?? null,
+            data: input.data ?? null,
+            emailedAt: wantsEmail.has(userId) ? now : null,
+          })),
+        )
+        .returning({ id: notifications.id, userId: notifications.userId })
+    : [];
 
   let emailed = 0;
-  if (input.email) {
+  if (wantsEmail.size) {
     const people = await db
       .select({ id: users.id, email: users.email, disabledAt: users.disabledAt })
       .from(users)
-      .where(inArray(users.id, recipients));
+      .where(inArray(users.id, [...wantsEmail]));
     const emailById = new Map(people.filter((p) => !p.disabledAt).map((p) => [p.id, p.email]));
     const appUrl = getEnv().appUrl;
-    const actionLabel = typeof input.email === 'object' ? input.email.actionLabel : undefined;
-    for (const row of rows) {
-      const to = emailById.get(row.userId);
+    const data = {
+      title: input.title,
+      ...(input.body ? { body: input.body } : {}),
+      ...(input.href
+        ? { url: `${appUrl}${input.href}`, actionLabel: emailOpts.actionLabel ?? 'Open in Debrief' }
+        : {}),
+    };
+    // Email-only recipients have no notification row; key their copies by this call.
+    const callKey = randomToken(12);
+    const rowByUser = new Map(rows.map((r) => [r.userId, r.id]));
+    for (const userId of wantsEmail) {
+      const to = emailById.get(userId);
       if (!to) continue;
+      const key = rowByUser.get(userId) ?? `${input.type}:${callKey}:${userId}`;
       await enqueue(
         notificationEmailJob,
-        {
-          to: [to],
-          template: 'notification',
-          data: {
-            title: input.title,
-            ...(input.body ? { body: input.body } : {}),
-            ...(input.href
-              ? { url: `${appUrl}${input.href}`, actionLabel: actionLabel ?? 'Open in Debrief' }
-              : {}),
-          },
-          idempotencyKey: `notification:${row.id}`,
-        },
-        { orgId: input.orgId, teacherId: input.teacherId, dedupeKey: `notification-email:${row.id}`, db },
+        { to: [to], template: 'notification', data, idempotencyKey: `notification:${key}` },
+        { orgId: input.orgId, teacherId: input.teacherId, dedupeKey: `notification-email:${key}`, db },
       );
       emailed += 1;
     }
   }
-  logger.debug({ type: input.type, feature: input.feature, delivered: rows.length, emailed }, 'notify');
-  return { delivered: rows.length, emailed, suppressed: false };
+  logger.debug({ type: input.type, feature: input.feature, delivered: rows.length, emailed, muted }, 'notify');
+  return { delivered: rows.length, emailed, suppressed: false, muted };
 }
 
 /** Unread count for the bell. */

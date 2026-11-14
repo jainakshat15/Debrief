@@ -2,10 +2,9 @@ import { Suspense } from 'react';
 import { FileUp, UserPlus } from 'lucide-react';
 import { Button, Link, Page, PageHeader, SkeletonPage } from '@/components/ui';
 import { insightsPage } from '@/features/student_insights/components/page-guard';
+import { NOT_IN_BATCH } from '@/features/student_insights/components/list-filter';
 import { StudentsList, type StudentListState } from '@/features/student_insights/components/students-list';
-import { scheduleNightly } from '@/features/student_insights/server/jobs';
 import { studentsOverview } from '@/features/student_insights/server/service';
-import { logger } from '@/lib/logger';
 
 export const metadata = { title: 'Students' };
 
@@ -27,12 +26,13 @@ async function StudentsContent({ searchParams }: { searchParams: SearchParams })
   const sp = await searchParams;
   return insightsPage('/teach/students', async (ctx) => {
     const overview = await studentsOverview(ctx);
-    // Keep the nightly falling-behind sweep running (idempotent; never blocks the page).
-    scheduleNightly().catch((err: unknown) => logger.warn({ err }, 'student_insights: scheduling nightly sweep failed'));
     const batchParam = one(sp.batch) ?? null;
     const initial: StudentListState = {
       q: one(sp.q) ?? '',
-      batch: overview.batches.some((b) => b.id === batchParam) ? batchParam : null,
+      batch:
+        (batchParam === NOT_IN_BATCH && overview.notInBatch > 0) || overview.batches.some((b) => b.id === batchParam)
+          ? batchParam
+          : null,
       sort: one(sp.sort) === 'risk' || one(sp.risk) === '1' ? 'risk' : 'name',
       risk: one(sp.risk) === '1',
     };

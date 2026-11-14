@@ -3,7 +3,6 @@
 import { z } from 'zod';
 import { defineAction } from '@/lib/actions';
 import { zId } from '@/lib/validation';
-import { ensureDigestScheduled } from './jobs';
 import { dismissNotification, markNotificationsRead, restoreDismissed } from './server/inbox';
 import { saveDailyDigest, savePreference } from './server/preferences';
 
@@ -57,7 +56,6 @@ export const saveDailyDigestAction = defineAction({
   input: z.object({ dailyDigest: z.boolean() }),
   handler: async ({ dailyDigest }, ctx) => {
     await saveDailyDigest(ctx.userId, dailyDigest);
-    if (dailyDigest) await ensureDigestScheduled();
     return { dailyDigest };
   },
 });

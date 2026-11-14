@@ -1,9 +1,13 @@
 import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { defineConfig } from 'drizzle-kit';
+import { defaultDataDir } from './src/lib/env';
 
 if (existsSync('.env.local')) process.loadEnvFile('.env.local');
 
-const url = process.env.DATABASE_URL ?? 'pglite://.data/pglite';
+// Same default as the app (src/lib/env.ts): PGlite lives in <DATA_DIR>/pglite, outside the repository.
+const dataDir = process.env.DATA_DIR ?? defaultDataDir(process.env);
+const url = process.env.DATABASE_URL ?? `pglite://${join(dataDir, 'pglite')}`;
 const isPglite = url.startsWith('pglite://');
 
 export default defineConfig({
@@ -14,6 +18,6 @@ export default defineConfig({
   strict: true,
   verbose: true,
   ...(isPglite
-    ? { driver: 'pglite' as const, dbCredentials: { url: url.slice('pglite://'.length) || '.data/pglite' } }
+    ? { driver: 'pglite' as const, dbCredentials: { url: url.slice('pglite://'.length) || join(dataDir, 'pglite') } }
     : { dbCredentials: { url } }),
 });

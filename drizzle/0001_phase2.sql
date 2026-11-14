@@ -117,6 +117,7 @@ ALTER TABLE "messages" ADD COLUMN "file_ids" text[] DEFAULT '{}'::text[] NOT NUL
 ALTER TABLE "messages" ADD COLUMN "ref_type" text;--> statement-breakpoint
 ALTER TABLE "messages" ADD COLUMN "ref_id" text;--> statement-breakpoint
 ALTER TABLE "messages" ADD COLUMN "deleted_by_id" text;--> statement-breakpoint
+ALTER TABLE "teacher_profiles" ADD COLUMN "last_active_org_id" text;--> statement-breakpoint
 ALTER TABLE "attendance" ADD COLUMN "left_early" boolean DEFAULT false NOT NULL;--> statement-breakpoint
 ALTER TABLE "attendance" ADD COLUMN "ai_status" "attendance_status" DEFAULT 'absent' NOT NULL;--> statement-breakpoint
 ALTER TABLE "attendance" ADD COLUMN "participant_id" text;--> statement-breakpoint
@@ -146,6 +147,7 @@ CREATE UNIQUE INDEX "class_summary_versions_class_version_uq" ON "class_summary_
 ALTER TABLE "quiz_attempts" ADD CONSTRAINT "quiz_attempts_graded_by_id_users_id_fk" FOREIGN KEY ("graded_by_id") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "conversations" ADD CONSTRAINT "conversations_teacher_id_users_id_fk" FOREIGN KEY ("teacher_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "messages" ADD CONSTRAINT "messages_deleted_by_id_users_id_fk" FOREIGN KEY ("deleted_by_id") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "teacher_profiles" ADD CONSTRAINT "teacher_profiles_last_active_org_id_organizations_id_fk" FOREIGN KEY ("last_active_org_id") REFERENCES "public"."organizations"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "attendance" ADD CONSTRAINT "attendance_participant_id_participants_id_fk" FOREIGN KEY ("participant_id") REFERENCES "public"."participants"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "participants" ADD CONSTRAINT "participants_suggested_student_id_students_id_fk" FOREIGN KEY ("suggested_student_id") REFERENCES "public"."students"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "quiz_attempts_org_grading_idx" ON "quiz_attempts" USING btree ("org_id","needs_grading");--> statement-breakpoint

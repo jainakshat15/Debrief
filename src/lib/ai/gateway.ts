@@ -9,11 +9,14 @@ import { errorForLog, logger } from '@/lib/logger';
 import { createFakeProvider } from './fake';
 import { createOpenRouterProvider } from './openrouter';
 import { loadAiTiers, modelFor, resolveTeacherAiTier, type AiTaskKind, type AiTier } from './tiers';
+import { assertValidContent } from './content';
 import type {
   AiMessage,
+  AiPdfEngine,
   AiProvider,
   AiToolCall,
   AiToolSpec,
+  AiUserContent,
   FinishReason,
   ProviderRequest,
   ProviderResponse,
@@ -64,9 +67,11 @@ export interface AiCallOptions {
   /** Which tier model to use (default `generate`). */
   kind?: AiTaskKind;
   system?: string;
-  /** A single user prompt (appended after `messages`). */
-  prompt?: string;
+  /** A single user prompt (appended after `messages`): text, or parts with images / PDFs (see AiContentPart). */
+  prompt?: AiUserContent;
   messages?: AiMessage[];
+  /** How PDF parts are read (OpenRouter file-parser engine); default: the model's native PDF input when it has one. */
+  pdfEngine?: AiPdfEngine;
   temperature?: number;
   maxTokens?: number;
   signal?: AbortSignal;
@@ -130,6 +135,7 @@ function buildMessages(opts: AiCallOptions): AiMessage[] {
   if (opts.messages) messages.push(...opts.messages);
   if (opts.prompt) messages.push({ role: 'user', content: opts.prompt });
   if (messages.length === 0) throw new AppError('INTERNAL', { message: 'AI call without messages.' });
+  for (const m of messages) if (m.role === 'user') assertValidContent(m.content);
   return messages;
 }
 
@@ -140,6 +146,7 @@ function baseRequest(opts: AiCallOptions): ProviderRequest {
     messages: buildMessages(opts),
     ...(opts.temperature !== undefined ? { temperature: opts.temperature } : {}),
     ...(opts.maxTokens !== undefined ? { maxTokens: opts.maxTokens } : {}),
+    ...(opts.pdfEngine ? { pdfEngine: opts.pdfEngine } : {}),
     ...(opts.signal ? { signal: opts.signal } : {}),
   };
 }

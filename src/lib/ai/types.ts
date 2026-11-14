@@ -7,9 +7,27 @@ export interface AiToolCall {
   arguments: string;
 }
 
+/**
+ * A piece of a multimodal user message.
+ * - `text`: plain text.
+ * - `image`: an image by `https:` URL or `data:image/<png|jpeg|webp|gif>;base64,…` URL.
+ * - `file`: a PDF as a `data:application/pdf;base64,…` URL (OpenRouter's `file` part; scanned PDFs need a model with
+ *   native PDF/vision input, or `pdfEngine: 'mistral-ocr'`).
+ */
+export type AiContentPart =
+  | { type: 'text'; text: string }
+  | { type: 'image'; url: string; detail?: 'auto' | 'low' | 'high' }
+  | { type: 'file'; filename: string; data: string };
+
+/** User message content: a string, or parts (text, images, PDFs). */
+export type AiUserContent = string | AiContentPart[];
+
+/** How OpenRouter reads PDF parts: model-native, OCR (scans; paid per page) or text conversion. */
+export type AiPdfEngine = 'native' | 'mistral-ocr' | 'cloudflare-ai';
+
 export type AiMessage =
   | { role: 'system'; content: string }
-  | { role: 'user'; content: string }
+  | { role: 'user'; content: AiUserContent }
   | { role: 'assistant'; content: string; toolCalls?: AiToolCall[] }
   | { role: 'tool'; content: string; toolCallId: string };
 
@@ -40,6 +58,8 @@ export interface ProviderRequest {
   responseFormat?: { name: string; schema: JsonSchema; strict: boolean };
   tools?: AiToolSpec[];
   toolChoice?: 'auto' | 'none' | 'required' | { name: string };
+  /** PDF parser for `file` parts (OpenRouter `file-parser` plugin); default: provider's choice. */
+  pdfEngine?: AiPdfEngine;
   signal?: AbortSignal;
 }
 

@@ -33,14 +33,20 @@ What the defaults give you:
 
 | Concern | Local default |
 |---|---|
-| Database | PGlite (in-process Postgres) in `.data/pglite`, migrated automatically on server start (`DB_AUTO_MIGRATE` defaults to true for PGlite) |
+| Database | PGlite (in-process Postgres) in `<DATA_DIR>/pglite`, migrated automatically on server start (`DB_AUTO_MIGRATE` defaults to true for PGlite) |
 | AI | `AI_PROVIDER=fake` — deterministic fixtures, no network |
 | Meeting bot | `RECALL_PROVIDER=fake` — simulates a bot lifecycle |
 | Email | `EMAIL_PROVIDER=console` — emails (with their links) are printed to the server log |
-| Files | `STORAGE_PROVIDER=local-fs` — written to `.data/files` (refused in production) |
+| Files | `STORAGE_PROVIDER=local-fs` — written to `<DATA_DIR>/files` (refused in production) |
 | Jobs | `JOBS_INLINE` (default true for PGlite) — jobs run inside the app process |
 
-**PGlite is single-process.** Only one process may open `.data/pglite` at a time. Stop `npm run dev` before running
+`DATA_DIR` defaults to a per-checkout folder in your user data directory, outside the repository on purpose (the dev
+server's file watcher recompiles in a loop when the database writes inside the watched tree):
+`%LOCALAPPDATA%\debrief\<checkout>-<hash>` on Windows, `~/Library/Application Support/debrief/<checkout>-<hash>` on
+macOS, `${XDG_DATA_HOME:-~/.local/share}/debrief/<checkout>-<hash>` on Linux. The server logs the PGlite directory on
+start (`db: using PGlite`). Set `DATA_DIR` (or `DATABASE_URL=pglite://<dir>`) to put it elsewhere.
+
+**PGlite is single-process.** Only one process may open the PGlite directory at a time. Stop `npm run dev` before running
 `npm run db:seed`, `npm run db:migrate`, `npm run admin:create` or `npm run db:studio`, then start it again. To run the
 app and a separate worker together, use Postgres (`docker compose -f docker/compose.services.yml up -d`, then point
 `DATABASE_URL` at it — the matching `.env.local` values are in the header of that file).
@@ -53,7 +59,7 @@ npm run db:generate    # after editing src/db/schema/*: writes a new SQL migrati
 npm run db:migrate     # apply migrations to DATABASE_URL
 npm run db:studio      # browse the database
 npm run worker         # job worker (Postgres only)
-rm -rf .data           # reset local data (PGlite + local files)
+# reset local data: stop the app, then delete DATA_DIR (the folder logged as `db: using PGlite`, minus /pglite)
 ```
 
 ## Demo data and accounts
@@ -81,7 +87,7 @@ More students exist on rosters without accounts (they get email-only delivery un
 Riya is a student in Elena's personal workspace; the other three are BrightPath students.
 
 Re-running the seed on a seeded database is a no-op. Start over with `npm run db:seed -- --reset` (truncates every
-table; refused when `NODE_ENV=production`) or, for PGlite, delete `.data/pglite`.
+table; refused when `NODE_ENV=production`) or, for PGlite, delete `<DATA_DIR>/pglite`.
 
 Create a platform admin anywhere (local or production — `DATABASE_URL` decides):
 
@@ -253,7 +259,7 @@ Notes:
 - **Postgres**: `pg_dump --format=custom --no-owner "$DATABASE_URL" > debrief-$(date +%F).dump`; restore with
   `pg_restore --clean --if-exists --no-owner -d "$DATABASE_URL" debrief-YYYY-MM-DD.dump`. Managed providers' point-in-time
   recovery is preferred in production; test restores regularly.
-- **PGlite** (local only): stop every process using it, then copy `.data/pglite` (and `.data/files`).
+- **PGlite** (local only): stop every process using it, then copy `<DATA_DIR>/pglite` (and `<DATA_DIR>/files`).
 - **Files**: enable bucket versioning (S3/R2) and lifecycle rules for old versions; recordings stored by Recall follow
   Recall's retention, our copies follow the bucket's.
 
@@ -285,7 +291,7 @@ AI/Recall/console email providers, so no external service is needed.
   in production`, `OPENROUTER_API_KEY: required in production (or set AI_PROVIDER=fake explicitly)`,
   `RECALL_WEBHOOK_SECRET: every secret must start with "whsec_"`, `STORAGE_PROVIDER=local-fs is for development only`,
   `CRON_SECRET: required in production`). Fix them in `.env.local` / the host's env and restart.
-- **PGlite errors about the data directory being locked or in use**: two processes opened `.data/pglite` (e.g. `npm run
+- **PGlite errors about the data directory being locked or in use**: two processes opened the same PGlite directory (e.g. `npm run
   dev` and `npm run db:seed`, or a worker). Stop one. Run a separate worker only with Postgres.
 - **Recall returns 507** when creating a bot: the ad-hoc bot pool is momentarily empty; the job retries. Schedule bots
   ≥ 10 minutes ahead to avoid it.

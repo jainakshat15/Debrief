@@ -18,6 +18,7 @@ import {
   startOfWeek,
   TONE_CLASSES,
   useIsPhone,
+  useViewerLocale,
   type CalendarEvent,
   type CalendarTone,
 } from '@/components/ui';
@@ -26,12 +27,15 @@ import { ScheduleClassDialog, type ScheduleFormData, type SchedulePrefill } from
 
 export interface CalendarItem {
   id: string;
-  kind: 'class' | 'planned';
+  /** `class`: scheduled class; `planned`: planner draft row; `event`: contributed by another feature (deadlines…). */
+  kind: 'class' | 'planned' | 'event';
   title: string;
   /** Wall-clock "YYYY-MM-DDTHH:mm" in the viewer's zone. */
   start: string;
   durationMin: number;
   tone: CalendarTone;
+  /** `planned` draws a dashed chip. Planner rows are always planned. */
+  variant?: 'solid' | 'planned';
   subtitle?: string;
   href?: string;
   status?: string;
@@ -53,7 +57,9 @@ const ALL = 'all';
 
 /**
  * Calendar (month / week / agenda, agenda by default on phones). Classes are filled, planned rows from the planner
- * are marked "Planned". Teachers click an empty day or hour (today onwards) to schedule a class there.
+ * are dashed and marked "Planned", events other features contribute (assignment deadlines…) show with their own
+ * status. Teachers click an empty day or hour (today onwards) to schedule a class there. Dates and times use the
+ * viewer's locale and zone (ViewerLocaleProvider in the shells).
  */
 export function CalendarView({
   items,
@@ -80,6 +86,7 @@ export function CalendarView({
   const router = useRouter();
   const pathname = usePathname();
   const isPhone = useIsPhone();
+  const { locale } = useViewerLocale();
   // null = not chosen yet: Agenda on phones, Month elsewhere.
   const [chosenView, setView] = useState<View | null>(null);
   const view: View = chosenView ?? (isPhone ? 'agenda' : 'month');
@@ -108,13 +115,15 @@ export function CalendarView({
         )
         .map((i) => {
           const start = toLocal(i.start);
+          const planned = i.kind === 'planned' || i.variant === 'planned';
           return {
             id: i.id,
             kind: i.kind,
-            title: i.kind === 'planned' ? `Planned: ${i.title}` : i.title,
+            title: i.title,
             start,
             end: new Date(start.getTime() + i.durationMin * 60_000),
             tone: i.kind === 'planned' ? 'neutral' : i.tone,
+            variant: planned ? 'planned' : 'solid',
             subtitle: i.subtitle,
             href: i.href,
             status: i.kind === 'planned' ? 'Planned' : i.status,
@@ -126,14 +135,15 @@ export function CalendarView({
   const canSchedule = (d: Date) => Boolean(scheduleData) && keyFromDate(d) >= today;
   const label =
     view === 'week'
-      ? `Week of ${startOfWeek(cursor, 1).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}`
-      : cursor.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+      ? `Week of ${startOfWeek(cursor, 1).toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' })}`
+      : cursor.toLocaleDateString(locale, { month: 'long', year: 'numeric' });
   const step = (dir: 1 | -1) =>
     setCursor((c) =>
       view === 'week' ? new Date(c.getFullYear(), c.getMonth(), c.getDate() + 7 * dir) : addMonths(c, dir),
     );
   const classes = events.filter((e) => e.kind === 'class').length;
-  const planned = events.length - classes;
+  const planned = events.filter((e) => e.kind === 'planned').length;
+  const others = events.length - classes - planned;
 
   return (
     <Card padding="md" className="grid gap-4">
@@ -195,7 +205,12 @@ export function CalendarView({
               {b.name}
             </span>
           ))}
-          {planned > 0 && <span className="text-ink-3">“Planned” = a draft row from the planner</span>}
+          {planned > 0 && (
+            <span className="inline-flex items-center gap-1.5 text-ink-3">
+              <span aria-hidden className="inline-block h-2.5 w-4 rounded-[3px] border border-dashed border-ink-3" />
+              Planned (a draft row from the planner)
+            </span>
+          )}
           <InfoTip label="About the calendar">
             Colour shows the batch. Times are in {timeZone}.
             {scheduleData ? ' Click an empty day or hour from today onwards to schedule a class.' : ''}
@@ -204,11 +219,11 @@ export function CalendarView({
         <span className="text-ink-3">
           {classes} class{classes === 1 ? '' : 'es'}
           {planned ? ` · ${planned} planned` : ''}
+          {others ? ` · ${others} other event${others === 1 ? '' : 's'}` : ''}
         </span>
       </div>
       {view === 'month' && (
         <CalendarMonth
-          locale="en-IN"
           month={cursor}
           events={events}
           today={todayDate}
@@ -224,10 +239,8 @@ export function CalendarView({
       )}
       {view === 'week' && (
         <CalendarWeek
-          locale="en-IN"
           weekStart={startOfWeek(cursor, 1)}
           events={events}
-          now={new Date()}
           onEventClick={(e) => e.href && router.push(e.href)}
           onSlotClick={
             scheduleData
@@ -245,7 +258,6 @@ export function CalendarView({
       )}
       {view === 'agenda' && (
         <CalendarAgenda
-          locale="en-IN"
           events={events}
           from={cursor < todayDate ? cursor : todayDate}
           days={42}

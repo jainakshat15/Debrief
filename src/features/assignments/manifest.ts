@@ -45,11 +45,11 @@ export const manifest = {
       load: () => import('./grading-queue.contribution'),
     },
   ],
-  studentHomeWidgets: [
+  calendarEvents: [
     {
-      id: 'assignments.work-due',
-      order: 20,
-      load: () => import('./work-due.contribution'),
+      id: 'assignments.deadlines',
+      order: 50,
+      load: () => import('./calendar-events.contribution'),
     },
   ],
   assistantTools: () => import('./assistant'),

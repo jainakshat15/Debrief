@@ -4,6 +4,8 @@ import { plannedRowsBetween } from '@/features/planner';
 import { addDays, fromZonedDateTime, toDateKey } from '@/lib/dates';
 import { isEnabled } from '@/lib/features';
 import { addDaysToKey, wallClock } from '../lib/recurrence';
+import type { ContributedCalendarEvent } from '@/lib/features/types';
+import { studentCalendarEvents, teacherCalendarEvents } from '../server/calendar-events';
 import { listClasses, listStudentClasses, type ClassSummary } from '../server/queries';
 import { loadScheduleFormData, studentPageContext, teacherPageContext } from '../server/page-data';
 import { BATCH_CAL_TONE, syllabusCrumb } from './class-bits';
@@ -52,6 +54,25 @@ function classItem(c: ClassSummary, timeZone: string, href: string): CalendarIte
   };
 }
 
+/** An event another feature contributed (e.g. an assignment deadline), in the viewer's wall clock. */
+function contributedItem(e: ContributedCalendarEvent, timeZone: string): CalendarItem {
+  const w = wallClock(e.start, timeZone);
+  return {
+    id: e.id,
+    kind: 'event',
+    title: e.title,
+    start: `${w.date}T${w.time}`,
+    durationMin: e.durationMin,
+    tone: e.tone ?? 'warning',
+    variant: e.variant ?? 'solid',
+    subtitle: e.subtitle,
+    href: e.href,
+    status: e.status,
+    batchIds: e.batchIds,
+    subjectId: e.subjectId,
+  };
+}
+
 function legend(classes: ClassSummary[]) {
   const m = new Map<string, { id: string; name: string; tone: CalendarItem['tone'] }>();
   for (const c of classes)
@@ -71,10 +92,11 @@ export async function TeacherCalendarPage({ d }: { d: string | undefined }) {
   const ctx = await teacherPageContext('/teach/calendar');
   if (!isEnabled(ctx, 'scheduling')) return <FeatureOffPage feature="scheduling" audience="teacher" />;
   const w = windowAround(d, ctx.timeZone);
-  const [classes, planned, scheduleData] = await Promise.all([
+  const [classes, planned, scheduleData, contributed] = await Promise.all([
     listClasses(ctx, { from: w.fromDate, to: w.toDate }),
     plannedRowsBetween(ctx, w.fromDate, w.toDate),
     loadScheduleFormData(ctx),
+    teacherCalendarEvents(ctx, { from: w.fromDate, to: w.toDate }),
   ]);
   const items: CalendarItem[] = [
     ...classes.map((c) => classItem(c, ctx.timeZone, `/teach/classes/${c.id}`)),
@@ -87,12 +109,14 @@ export async function TeacherCalendarPage({ d }: { d: string | undefined }) {
         start: `${wc.date}T${wc.time}`,
         durationMin: p.durationMin,
         tone: 'neutral' as const,
+        variant: 'planned' as const,
         subtitle: p.planName,
         href: `/teach/planner?plan=${p.planId}`,
         batchIds: p.batchIds,
         subjectId: null,
       };
     }),
+    ...contributed.map((e) => contributedItem(e, ctx.timeZone)),
   ];
   return (
     <Page width="wide">
@@ -121,12 +145,18 @@ export async function StudentCalendarPage({ d }: { d: string | undefined }) {
   const ctx = await studentPageContext('/learn/calendar');
   if (!ctx.features.has('scheduling')) return <FeatureOffPage feature="scheduling" audience="student" />;
   const w = windowAround(d, ctx.timeZone);
-  const classes = await listStudentClasses(ctx, { from: addDays(w.fromDate, 0), to: w.toDate });
+  const [classes, contributed] = await Promise.all([
+    listStudentClasses(ctx, { from: addDays(w.fromDate, 0), to: w.toDate }),
+    studentCalendarEvents(ctx, { from: w.fromDate, to: w.toDate }),
+  ]);
   return (
     <Page width="wide">
       <PageHeader title="Calendar" description="Your classes across all your batches." />
       <CalendarView
-        items={classes.map((c) => classItem(c, ctx.timeZone, `/learn/classes/${c.id}`))}
+        items={[
+          ...classes.map((c) => classItem(c, ctx.timeZone, `/learn/classes/${c.id}`)),
+          ...contributed.map((e) => contributedItem(e, ctx.timeZone)),
+        ]}
         anchor={w.anchor}
         windowFrom={w.from}
         windowTo={w.to}

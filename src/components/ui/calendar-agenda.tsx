@@ -3,6 +3,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import NextLink from "next/link";
 import { cn } from "./cn";
+import { useViewerLocale, wallClockIn } from "./viewer-locale";
 import { TONE_CLASSES, addDays, dateKey, eventsOnDay, formatTime, sameDay, startOfDay, type CalendarEvent } from "./calendar-utils";
 
 export interface CalendarAgendaProps {
@@ -38,10 +39,12 @@ export function CalendarAgenda({
   renderActions,
   emptyState,
   today: todayProp,
-  locale,
+  locale: localeProp,
   className,
 }: CalendarAgendaProps) {
-  const [fallbackToday] = useState(() => new Date());
+  const viewer = useViewerLocale();
+  const locale = localeProp ?? viewer.locale;
+  const [fallbackToday] = useState(() => wallClockIn(viewer.timeZone));
   const today = todayProp ?? fallbackToday;
   const start = startOfDay(from ?? today);
   const startKey = start.getTime();
@@ -89,6 +92,7 @@ export function CalendarAgenda({
             <ul className="m-0 grid min-w-0 flex-1 list-none gap-2 p-0">
               {items.map((event) => {
                 const tone = TONE_CLASSES[event.tone ?? "accent"];
+                const planned = event.variant === "planned";
                 const titleNode = event.href ? (
                   <NextLink href={event.href} className="font-semibold text-ink hover:underline focus-visible:focus-ring">
                     {event.title}
@@ -103,18 +107,25 @@ export function CalendarAgenda({
                 return (
                   <li
                     key={event.id}
-                    className="grid grid-cols-[4px_auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded-sm bg-surface-2 px-2.5 py-2 max-sm:grid-cols-[4px_minmax(0,1fr)] max-sm:items-start"
+                    data-variant={planned ? "planned" : "solid"}
+                    className={cn(
+                      "grid grid-cols-[4px_auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded-sm px-2.5 py-2 max-sm:grid-cols-[4px_minmax(0,1fr)] max-sm:items-start",
+                      planned ? "border border-dashed border-line-strong bg-surface" : "bg-surface-2",
+                    )}
                   >
-                    <span aria-hidden className={cn("w-1 self-stretch rounded-full border-2", tone.bar, tone.dot)} />
+                    <span
+                      aria-hidden
+                      className={cn("w-1 self-stretch rounded-full border-2", tone.bar, planned ? "border-dashed bg-transparent" : tone.dot)}
+                    />
                     <span className="w-19 text-small tabular max-sm:col-start-2 max-sm:w-auto">
                       <span className="font-mono">{formatTime(event.start, locale)}</span>
                       <span className="block text-caption text-ink-3 max-sm:ms-1.5 max-sm:inline">{durationLabel(event)}</span>
                     </span>
                     <span className="grid min-w-0 gap-0.5 max-sm:col-start-2">
                       {titleNode}
-                      {(event.subtitle || event.status) && (
+                      {(event.subtitle || event.status || planned) && (
                         <span className="text-small text-ink-2 [overflow-wrap:anywhere]">
-                          {[event.status, event.subtitle].filter(Boolean).join(" · ")}
+                          {[event.status ?? (planned ? "Planned" : undefined), event.subtitle].filter(Boolean).join(" · ")}
                         </span>
                       )}
                     </span>

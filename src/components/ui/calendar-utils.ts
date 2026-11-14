@@ -14,12 +14,17 @@ export type CalendarTone =
   | "data-5"
   | "data-6";
 
+/** `solid`: a real event. `planned`: not scheduled yet (planner rows, drafts) — drawn dashed. */
+export type CalendarEventVariant = "solid" | "planned";
+
 export interface CalendarEvent {
   id: string;
   title: string;
   start: Date;
   end: Date;
   tone?: CalendarTone;
+  /** Default `solid`. */
+  variant?: CalendarEventVariant;
   subtitle?: string;
   href?: string;
   /** Short status text shown with the event (e.g. "Live", "Recorded"). */

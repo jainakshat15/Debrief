@@ -49,6 +49,16 @@ import { toast } from '@/components/ui/toast';
 import { useAction } from '@/lib/actions/use-action';
 import { deleteItemsAction, duplicateItemAction } from '../actions';
 import { CONTENT_SOURCE_LABELS, CONTENT_TYPE_META, LIBRARY_STATUS, visibleTypes } from '../lib/content-types';
+import {
+  ALL,
+  DEFAULT_LIBRARY_QUERY,
+  LIBRARY_SORT_LABELS,
+  LIBRARY_SORTS,
+  compareLibraryRows,
+  libraryQueryString,
+  type LibraryQuery,
+  type LibrarySort,
+} from '../lib/library-query';
 import { ContentTypeBadge } from './content-type-badge';
 import { CreateMenu } from './create-menu';
 import { MoveDialog } from './move-dialog';
@@ -66,9 +76,6 @@ import {
 } from './types';
 
 type Node = string; // 'all' | 'none' | 'sj:<id>' | 'ch:<id>' | 'tp:<id>'
-type Sort = 'new' | 'old' | 'title' | 'used';
-
-const ALL = 'all';
 
 function inNode(r: LibraryItemDTO, node: Node): boolean {
   if (node === ALL) return true;
@@ -98,6 +105,12 @@ function StatusPill({ status }: { status: LibraryItemDTO['status'] }) {
 
 function GenBadge({ g }: { g: LibraryItemDTO['generating'] }) {
   if (!g) return null;
+  if (g === 'skipped')
+    return (
+      <Badge tone="warning" title="AI-made content was turned off before the AI started on this draft.">
+        Not written
+      </Badge>
+    );
   return g === 'failed' ? (
     <Badge tone="danger">AI failed</Badge>
   ) : (
@@ -113,24 +126,41 @@ export interface LibraryBrowserProps {
   classes: ClassDTO[];
   batches: BatchDTO[];
   flags: LibraryFlags;
+  /** Filters, sort and view parsed from the URL (`parseLibraryQuery`); changes are written back to the URL. */
+  initialQuery?: LibraryQuery;
 }
 
 /**
  * The content library (prototype 70-library): syllabus tree, search, filters, sort, grid/list, bulk actions and a
  * detail panel showing where each item is used.
  */
-export function LibraryBrowser({ items, syllabus, classes, batches, flags }: LibraryBrowserProps) {
+export function LibraryBrowser({
+  items,
+  syllabus,
+  classes,
+  batches,
+  flags,
+  initialQuery = DEFAULT_LIBRARY_QUERY,
+}: LibraryBrowserProps) {
   const router = useRouter();
-  const [node, setNode] = useState<Node>(ALL);
-  const [q, setQ] = useState('');
-  const [type, setType] = useState<string>(ALL);
-  const [batch, setBatch] = useState<string>(ALL);
-  const [cls, setCls] = useState<string>(ALL);
-  const [status, setStatus] = useState<string>(ALL);
-  const [diff, setDiff] = useState<string>(ALL);
-  const [source, setSource] = useState<string>(ALL);
-  const [sort, setSort] = useState<Sort>('new');
-  const [view, setView] = useState<'grid' | 'list'>('grid');
+  const [query, setQuery] = useState<LibraryQuery>(initialQuery);
+  const { node, q, type, batch, cls, status, diff, source, sort, view } = query;
+  /** Updates the view and mirrors it in the URL (no server round trip; reloads and links keep the filters). */
+  const update = (patch: Partial<LibraryQuery>) => {
+    const next = { ...query, ...patch };
+    setQuery(next);
+    window.history.replaceState(window.history.state, '', `${window.location.pathname}${libraryQueryString(next)}`);
+  };
+  const setNode = (v: Node) => update({ node: v });
+  const setQ = (v: string) => update({ q: v });
+  const setType = (v: string) => update({ type: v });
+  const setBatch = (v: string) => update({ batch: v });
+  const setCls = (v: string) => update({ cls: v });
+  const setStatus = (v: string) => update({ status: v });
+  const setDiff = (v: string) => update({ diff: v });
+  const setSource = (v: string) => update({ source: v });
+  const setSort = (v: LibrarySort) => update({ sort: v });
+  const setView = (v: 'grid' | 'list') => update({ view: v });
   const [selected, setSelected] = useState<string[]>([]);
   const [openId, setOpenId] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
@@ -164,25 +194,12 @@ export function LibraryBrowser({ items, syllabus, classes, batches, flags }: Lib
             .toLowerCase()
             .includes(needle)),
     );
-    const by: Record<Sort, (a: LibraryItemDTO, b: LibraryItemDTO) => number> = {
-      new: (a, b) => b.createdAt.localeCompare(a.createdAt),
-      old: (a, b) => a.createdAt.localeCompare(b.createdAt),
-      title: (a, b) => a.title.localeCompare(b.title),
-      used: (a, b) => b.audience - a.audience,
-    };
-    return out.sort(by[sort]);
+    return out.sort(compareLibraryRows(sort));
   }, [items, node, q, type, batch, cls, status, diff, source, sort, flags.difficultyOn]);
 
   const filtersOn = !!q || [type, batch, cls, status, diff, source].some((v) => v !== ALL);
-  const reset = () => {
-    setQ('');
-    setType(ALL);
-    setBatch(ALL);
-    setCls(ALL);
-    setStatus(ALL);
-    setDiff(ALL);
-    setSource(ALL);
-  };
+  const reset = () =>
+    update({ q: '', type: ALL, batch: ALL, cls: ALL, status: ALL, diff: ALL, source: ALL });
   const count = (n: Node) => items.filter((r) => inNode(r, n)).length;
   const nodeLabel = (() => {
     if (node === ALL) return '';
@@ -369,7 +386,12 @@ export function LibraryBrowser({ items, syllabus, classes, batches, flags }: Lib
             </span>
             <span className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2 text-small text-ink-2">
               <span>{statsLine(r)}</span>
-              {r.audience ? <span>{Math.round((r.done / r.audience) * 100)}% done</span> : null}
+              {r.audience ? (
+                <span>
+                  {Math.round((r.done / r.audience) * 100)}% done
+                  {r.averagePercent !== null ? ` · average ${r.averagePercent}%` : ''}
+                </span>
+              ) : null}
             </span>
             {r.audience ? (
               <ProgressBar
@@ -611,13 +633,14 @@ export function LibraryBrowser({ items, syllabus, classes, batches, flags }: Lib
             <Select
               size="sm"
               value={sort}
-              onValueChange={(v) => setSort(v as Sort)}
-              options={[
-                { value: 'new', label: 'Newest first' },
-                { value: 'old', label: 'Oldest first' },
-                { value: 'title', label: 'Title A–Z' },
-                { value: 'used', label: 'Most shared' },
-              ]}
+              onValueChange={(v) => {
+                const next = LIBRARY_SORTS.find((x) => x === v);
+                if (next) setSort(next);
+              }}
+              options={LIBRARY_SORTS.filter((x) => x !== 'score' || flags.quizzesOn).map((x) => ({
+                value: x,
+                label: LIBRARY_SORT_LABELS[x],
+              }))}
               aria-label="Sort"
             />
             <div className="flex items-center">

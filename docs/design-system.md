@@ -123,8 +123,8 @@ Hooks for JS-driven layout: `useIsPhone()`, `useIsHandheld()`, `useMediaQuery(q)
 
 | Export | What |
 |---|---|
-| `ThemeProvider` | Client provider (already in the root layout). Keeps `<html>` in sync with system changes |
-| `useTheme()` | `{ theme, resolvedTheme, brand, setTheme(pref), setBrand(preset) }` (cookie-backed store) |
+| `ThemeProvider` | Client component (already in the root layout). Keeps `<html>` in sync with system changes. Provides no context |
+| `useTheme()` | `{ theme, resolvedTheme, brand, setTheme(pref), setBrand(preset) }`: each caller reads the cookie-backed store with `useSyncExternalStore` (server default while hydrating, then the saved value), so a saved theme never causes a hydration mismatch, even in Suspense sections that hydrate late |
 | `ThemeSwitch` | `variant="segmented"` (Light/Dark/System radio group, `showLabels`) or `"toggle"` (one icon button) |
 | `BrandStyle` | Server-safe `<style>`: `{ brand?: BrandPreset; color?: string; scope?: string; nonce?: string }` |
 | `themeScript` | The no-flash inline script string (root layout `<head>`) |
@@ -591,7 +591,10 @@ const [open, setOpen] = useState(false);
 
 ### Toaster and toast()
 `Toaster` is mounted once in the root layout (sonner, styled with tokens, follows the resolved theme). Desktop:
-bottom-right. Phones: full width at the bottom, **above the tab bar** (`calc(12px + var(--mob-bottom))`). Each type
+bottom-right. Phones: full width at the bottom, **above the tab bar** (`calc(12px + var(--mob-bottom))`) **and above
+sticky footer action bars**: an element with `data-sticky-footer` (`FormActions sticky`, the onboarding footers) raises
+`--toast-bottom` on phones (< 640px), which the Toaster adds to its offset. Mark any new sticky bottom action bar the
+same way. Each type
 has a coloured left edge and icon, so colour is never the only signal; errors stay 8 s.
 
 Import from `@/components/ui/toast`, never from `sonner`:
@@ -793,13 +796,23 @@ View primitives that render the `CalendarEvent[]` you pass in. They hold no data
 
 ```ts
 interface CalendarEvent { id: string; title: string; start: Date; end: Date;
-  tone?: 'accent'|'info'|'warning'|'danger'|'success'|'neutral'|'data-1'…'data-6'; subtitle?: string; href?: string; status?: string }
+  tone?: 'accent'|'info'|'warning'|'danger'|'success'|'neutral'|'data-1'…'data-6';
+  variant?: 'solid' | 'planned';            // planned = dashed (not scheduled yet: planner rows, draft deadlines)
+  subtitle?: string; href?: string; status?: string }
 ```
+
+**Viewer locale and time zone.** Date components (`CalendarMonth`, `CalendarWeek`, `CalendarAgenda`,
+`CalendarEventChip`, `CalendarGrid`, `DatePicker`, `DateTimePicker`) take `locale` from `ViewerLocaleProvider`
+(`{ locale?, timeZone? }`, mounted by the teacher and student shells with `viewer.timeZone`), and their default
+"today" / "now" is the wall clock in that zone (`wallClockIn(timeZone)`). Outside a provider they use the app defaults
+(`en-IN`, `Asia/Kolkata`), never the device's own locale or zone — that is what made server and browser renders differ
+(hydration mismatch). A `locale` prop still overrides. `useViewerLocale()` reads the provider in your own client
+components (e.g. for `toLocaleDateString(locale, …)`).
 
 - `CalendarMonth`: `month`, `events`, `onEventClick?`, `onDayClick?`, `selectedDate?` / `onSelectedDateChange?`, `weekStartsOn?` (default Monday), `locale?`, `renderEvent?`, `maxEventsPerDay?` (default 3; extra events go in a "+N more" popover), `today?`. On phones, days show dots and the selected day's events are listed under the grid.
 - `CalendarWeek`: `weekStart`, `events`, `startHour?` (7), `endHour?` (22), `onEventClick?`, `onSlotClick?(start)` (each hour becomes an "Add at …" button), `now?` (draws the now line), `locale?`, `hourHeight?`. Overlapping events sit side by side. Phones show one day at a time, with day buttons.
 - `CalendarAgenda`: `events`, `from?`, `days?` (14), `onEventClick?`, `renderActions?(event)` (e.g. "Start class"), `emptyState?`, `today?`, `locale?`. Only days that have events are listed.
-- `CalendarEventChip`: one event (a link when `href` is set, a button when `onClick` is set). Its accessible name includes the time range and status.
+- `CalendarEventChip`: one event (a link when `href` is set, a button when `onClick` is set). Its accessible name includes the time range and status. `variant` (default `event.variant ?? 'solid'`): `solid` = soft tone background with a coloured start bar; `planned` = dashed outline on the surface in the tone colour, and "Planned" is added to the accessible name when the event has no status (the dash isn't the only signal). `CalendarAgenda` draws planned rows dashed with "Planned" in the meta line.
 - Helpers: `startOfWeek`, `addDays`, `addMonths`, `sameDay`, `sameMonth`, `monthMatrix`, `weekDays`, `eventsOnDay`, `layoutDayEvents`, `minutesFromMidnight`, `dateKey`, `formatTime`, `TONE_CLASSES`.
 
 ```tsx
@@ -868,7 +881,11 @@ Frame for `/teach`, `/learn`, `/institute/[orgSlug]` and `/admin`.
 | `defaultSidebarCollapsed?` | `boolean` | Read the `debrief-sidebar` cookie (`SIDEBAR_COOKIE`) on the server to persist it |
 
 `NavItem`: `{ id?, label, href, icon?: ReactNode | NavIconName, badge?: number | string, badgeTone?: 'neutral'|'accent'|'danger', match?: 'prefix'|'exact', external? }`.
-Icons can be names from `NAV_ICONS` (`"classes"`, `"calendar"`, `"messages"`, `"students"`, …) so manifests stay JSX-free.
+Icons can be names from `NAV_ICONS` — lucide component names in PascalCase (`"Video"`, `"CalendarDays"`,
+`"MessageSquare"`, `"Users"`, …), exactly what feature manifests declare — so manifests stay JSX-free and the shells
+pass them straight through. `NAV_ICONS` is a typed map of only the icons nav uses (lucide is never imported wholesale);
+adding a manifest icon means adding it there (`src/features/_platform/shell/nav.test.ts` fails on unknown names).
+`isNavIconName(name)` checks a name.
 Numeric badges are summed onto the More tab on phones. Use `match: "exact"` for a dashboard at the section root.
 
 ```tsx

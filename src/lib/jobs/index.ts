@@ -29,4 +29,13 @@ export {
   type JobOutcome,
   type WorkerOptions,
 } from './runner';
+export {
+  createScheduler,
+  defineSchedule,
+  scheduleDedupeKey,
+  type DefineScheduleInput,
+  type ScheduleDefinition,
+  type Scheduler,
+} from './schedule';
+export { nextCronOccurrence, parseCron, type CronExpression } from './cron';
 export { notificationEmailJob, platformJobs, sendEmailJob } from './platform';

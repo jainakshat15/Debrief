@@ -1,6 +1,6 @@
 import 'server-only';
 import { and, asc, desc, eq, inArray, ne } from 'drizzle-orm';
-import { contentItems, grades, quizAttempts, type QuizAnswer } from '@/db/schema';
+import { contentItems, grades, quizAttempts, topics, type QuizAnswer } from '@/db/schema';
 import type { StudentContext } from '@/lib/context';
 import { requireStudentFeature } from '@/lib/context';
 import { getDb, withTransaction, type Db, type Tx } from '@/lib/db';
@@ -14,6 +14,7 @@ import { levelOf, mixOf, overallLevel, type ScoresByDifficulty } from '@/feature
 import { loadStudentItems, type StudentItem } from '@/features/content_library';
 import { isAnswered, percentOf, scoreAttempt, type GradableQuestion } from '../lib/grading';
 import { attemptOrder } from '../lib/shuffle';
+import { quizTopicIds } from '../lib/topics';
 import {
   attemptDeadline,
   GRACE_MS,
@@ -646,6 +647,9 @@ export async function getAttemptResult(ctx: StudentContext, attemptId: string): 
 
 export interface StudentQuizRow {
   itemId: string;
+  /** The (teacher, workspace) that owns the quiz — lets callers scope rows per teacher (e.g. the student home). */
+  teacherId: string;
+  orgId: string;
   title: string;
   teacherName: string;
   dueAt: Date | null;
@@ -688,6 +692,8 @@ export async function listStudentQuizzes(ctx: StudentContext): Promise<StudentQu
     const closed = !!closes && closes <= now;
     rows.push({
       itemId: s.item.id,
+      teacherId: s.item.ownerId,
+      orgId: s.item.orgId,
       title: s.item.title,
       teacherName: s.teacherName,
       dueAt: closes,
@@ -717,6 +723,8 @@ export interface QuizIntro {
   instructions: string | null;
   teacherName: string;
   topicIds: string[];
+  /** Names of the quiz's topics (the item's topics, else the questions' topics), in order. */
+  topicNames: string[];
   questionCount: number;
   totalMarks: number;
   timeLabel: string;
@@ -761,12 +769,14 @@ export async function getQuizIntro(ctx: StudentContext, itemId: string): Promise
   const outOfAttempts = quiz.attemptsAllowed > 0 && used >= quiz.attemptsAllowed;
   const showDifficulty = shared.features.has('difficulty');
   const mix = mixOf(questions);
+  const topicNames = await topicNamesOf(shared.item.orgId, quizTopicIds(shared.item.topicIds, questions), db);
   return {
     itemId: shared.item.id,
     title: shared.item.title,
     instructions: quiz.instructions,
     teacherName: shared.teacherName,
     topicIds: shared.item.topicIds,
+    topicNames,
     questionCount: questions.length,
     totalMarks: questions.reduce((n, q) => n + q.marks, 0),
     timeLabel: timeLabel(quiz, questions),
@@ -803,6 +813,16 @@ export async function getQuizIntro(ctx: StudentContext, itemId: string): Promise
             : null,
     message: shared.share.message,
   };
+}
+
+async function topicNamesOf(orgId: string, ids: readonly string[], db: Db): Promise<string[]> {
+  if (!ids.length) return [];
+  const rows = await db
+    .select({ id: topics.id, name: topics.name })
+    .from(topics)
+    .where(and(eq(topics.orgId, orgId), inArray(topics.id, [...ids])));
+  const byId = new Map(rows.map((r) => [r.id, r.name]));
+  return ids.flatMap((id) => byId.get(id) ?? []);
 }
 
 /** Auto-submit job body: finalizes the attempt if it is still open after its deadline. */

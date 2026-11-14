@@ -8,12 +8,14 @@ import { GENERATABLE_TYPES } from './schemas';
 import { runGeneration, startGeneration } from './server/generate';
 
 /**
- * Writes AI content into a draft item. Re-checks `ai_content` for the owning teacher (a job for a disabled feature
- * completes as skipped). Failures are stored on the item, so the job itself only retries on crashes.
+ * Writes AI content into a draft item. Failures are stored on the item, so the job itself only retries on crashes.
+ *
+ * Deliberately declares no `feature`: the runner would complete the job as `skipped` without calling the handler,
+ * leaving the draft "queued" forever. `runGeneration` re-checks `ai_content` (and `quizzes` for a quiz) for the
+ * owning teacher itself and marks the draft `skipped` when it is off.
  */
 export const generateJob = defineJob({
   name: 'ai_content.generate',
-  feature: 'ai_content',
   schema: z.object({ itemId: zId('cnt') }),
   maxAttempts: 2,
   timeoutMs: 4 * 60_000,

@@ -1,14 +1,7 @@
 import 'server-only';
 import { and, asc, eq, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
-import {
-  assignments,
-  contentItems,
-  files,
-  grades,
-  quizAttempts,
-  students,
-  submissions,
-} from '@/db/schema';
+import { assignments, files, grades, students, submissions } from '@/db/schema';
+import { listUngradedQuizAnswers } from '@/features/quizzes';
 import type { TeacherContext } from '@/lib/context';
 import { getDb, withTransaction, type Db } from '@/lib/db';
 import { conflict, notFound, validation } from '@/lib/errors';
@@ -31,7 +24,9 @@ export interface GradingQueueItem {
   regrade: boolean;
   href: string;
   assignmentId: string | null;
-  /** Marks the item is out of (null when unknown). */
+  /** The quiz (content item id) for quiz items. */
+  quizItemId: string | null;
+  /** Marks the item is out of (quiz items: the marks still to give). Null when unknown. */
   marks: number | null;
 }
 
@@ -80,56 +75,52 @@ async function submissionsToGrade(ctx: TeacherContext, db: Db): Promise<GradingQ
     regrade: r.status === 'graded',
     href: `/teach/grading/${r.id}`,
     assignmentId: r.assignmentId,
+    quizItemId: null,
     marks: r.marks,
   }));
 }
 
 /**
- * Quiz answers that need a teacher's marks (shared-table contract with `quizzes`): a submitted attempt whose
- * `score` is still null after auto-grading means it contains answers only a person can mark.
- * Counted only when `quizzes` is on for the teacher.
+ * Quiz attempts with written answers waiting for the teacher's marks, read through the quizzes public API
+ * (`listUngradedQuizAnswers`, which owns the rules and the grading link). One queue item per attempt: its pending
+ * answers are grouped and `marks` is the marks still to give. Only when `quizzes` is on for the teacher.
  */
-async function quizAnswersToGrade(ctx: TeacherContext, db: Db): Promise<GradingQueueItem[]> {
+async function quizAnswersToGrade(ctx: TeacherContext): Promise<GradingQueueItem[]> {
   if (!isEnabled(ctx, 'quizzes')) return [];
-  const rows = await db
-    .select({
-      id: quizAttempts.id,
-      title: contentItems.title,
-      studentId: students.id,
-      studentName: students.name,
-      submittedAt: quizAttempts.submittedAt,
-      maxScore: quizAttempts.maxScore,
-    })
-    .from(quizAttempts)
-    .innerJoin(contentItems, eq(contentItems.id, quizAttempts.contentItemId))
-    .innerJoin(students, eq(students.id, quizAttempts.studentId))
-    .where(
-      and(
-        eq(quizAttempts.orgId, ctx.orgId),
-        eq(contentItems.ownerId, ctx.userId),
-        inArray(quizAttempts.status, ['submitted', 'auto_submitted']),
-        isNull(quizAttempts.score),
-      ),
-    )
-    .orderBy(asc(quizAttempts.submittedAt));
-  return rows.map((r) => ({
-    kind: 'quiz',
-    id: r.id,
-    title: r.title,
-    studentId: r.studentId,
-    studentName: r.studentName,
-    submittedAt: r.submittedAt,
-    late: false,
-    regrade: false,
-    href: `/teach/quizzes?attempt=${r.id}`,
-    assignmentId: null,
-    marks: r.maxScore,
-  }));
+  const answers = await listUngradedQuizAnswers(ctx);
+  const byAttempt = new Map<string, GradingQueueItem>();
+  for (const a of answers) {
+    const item = byAttempt.get(a.attemptId);
+    if (item) {
+      item.marks = (item.marks ?? 0) + a.marks;
+      continue;
+    }
+    byAttempt.set(a.attemptId, {
+      kind: 'quiz',
+      id: a.attemptId,
+      title: a.quizTitle,
+      studentId: a.studentId,
+      studentName: a.studentName,
+      submittedAt: a.submittedAt,
+      late: false,
+      regrade: false,
+      href: a.href,
+      assignmentId: null,
+      quizItemId: a.itemId,
+      marks: a.marks,
+    });
+  }
+  return [...byAttempt.values()];
+}
+
+/** Grouping key for "N items": one per assignment, one per quiz. */
+export function queueItemKey(q: Pick<GradingQueueItem, 'kind' | 'assignmentId' | 'quizItemId' | 'id'>): string {
+  return q.kind === 'submission' ? `a:${q.assignmentId ?? q.id}` : `q:${q.quizItemId ?? q.id}`;
 }
 
 export async function gradingQueue(ctx: TeacherContext, db: Db = getDb()): Promise<GradingQueueItem[]> {
   requireFeature(ctx, 'assignments');
-  const [subs, quiz] = await Promise.all([submissionsToGrade(ctx, db), quizAnswersToGrade(ctx, db)]);
+  const [subs, quiz] = await Promise.all([submissionsToGrade(ctx, db), quizAnswersToGrade(ctx)]);
   return [...subs, ...quiz].sort(
     (a, b) => (a.submittedAt?.getTime() ?? 0) - (b.submittedAt?.getTime() ?? 0),
   );
@@ -138,7 +129,7 @@ export async function gradingQueue(ctx: TeacherContext, db: Db = getDb()): Promi
 /** The "Work to grade" counter: queue size, distinct items and the oldest wait. */
 export async function workToGradeSummary(ctx: TeacherContext, db: Db = getDb()) {
   const queue = await gradingQueue(ctx, db);
-  const items = new Set(queue.map((q) => (q.kind === 'submission' ? `a:${q.assignmentId}` : `q:${q.title}`)));
+  const items = new Set(queue.map(queueItemKey));
   return {
     count: queue.length,
     items: items.size,

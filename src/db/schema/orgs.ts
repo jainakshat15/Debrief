@@ -181,6 +181,11 @@ export const teacherProfiles = pgTable('teacher_profiles', {
   /** Saved onboarding answers while the teacher goes through setup. */
   onboardingDraft: jsonb().$type<Record<string, unknown>>(),
   onboardedAt: tstz(),
+  /**
+   * Workspace the teacher last switched to. Used when the `debrief_ws` cookie is missing (new device or session)
+   * so they open where they left off. Validated against memberships on read.
+   */
+  lastActiveOrgId: text().references(() => organizations.id, { onDelete: 'set null' }),
   ...timestamps(),
 });
 

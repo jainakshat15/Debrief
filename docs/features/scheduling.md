@@ -8,13 +8,13 @@ page is a shell with a **tab registry** that other features plug into.
 
 | Route | Who | What |
 |---|---|---|
-| `/teach/classes` | teacher | Classes list: "Classes to review" strip, search, batch / subject → chapter filters, status chips (All · Upcoming · Needs review · Processing · Past · Cancelled), grouped Upcoming then Past. "Schedule a class" dialog. |
+| `/teach/classes` | teacher | Classes list: "Classes to review" strip, search, batch / subject → chapter filters, status chips (All · Upcoming · Needs review · Processing · Past · Cancelled), grouped Upcoming then Past. "Schedule a class" dialog. Header buttons from `classesHeaderActions` contributions (between "Calendar" and "Schedule a class"). |
 | `/teach/classes/[classId]?tab=` | teacher | Class page: header (batches, subject › chapter, date, time range, platform, invited, status), actions (Open in Google Calendar, Reschedule, ⋯ Edit class details / Cancel class), tab bar from the registry. |
-| `/teach/calendar?d=` | teacher | Month / Week / Agenda (Agenda by default on phones), batch + subject filters, batch colour legend, planned rows from the planner, click an empty day / hour (today on) to schedule there. |
+| `/teach/calendar?d=` | teacher | Month / Week / Agenda (Agenda by default on phones), batch + subject filters, batch colour legend, planned rows from the planner (dashed "planned" chips), events from `calendarEvents` contributions (e.g. assignment deadlines), click an empty day / hour (today on) to schedule there. |
 | `/learn/classes` | student | Upcoming and past classes across all workspaces (cards with RSVP state). |
 | `/learn/classes/[classId]?tab=` | student | Same shell; "Overview" tab with Join button and RSVP; tabs filtered by the class teacher's student-side features. |
-| `/learn/calendar?d=` | student | Same calendar, read-only. |
-| Student home widget | student | `studentHomeWidgets: scheduling.upcoming-classes` ("Your classes"). |
+| `/learn/calendar?d=` | student | Same calendar, read-only; contributed events only from teachers whose student side of the contributing feature is on. |
+| Student home widget | student | `studentHomeWidgets: scheduling.upcoming-classes` ("Your classes", order 11) — the home's only classes block: live and upcoming classes first, then the latest past ones (`lib/home-classes.ts`). Only classes of teachers with `scheduling` **and** the student portal on (`portalOwners` from `@/features/student_portal`); hidden when none. |
 
 Every page checks the feature first and renders `FeatureOffState` (teachers get a link to feature settings);
 unknown or other-tenant classes are `notFound()`.
@@ -48,8 +48,43 @@ classTabs: [
 6. **Access.** The page has already checked that the viewer may see the class (teacher host / co-teacher / workspace
    admin; student invited or enrolled in one of its batches). Your tab must still scope its queries by `orgId` and
    the viewer (e.g. a student sees only their own attendance).
-7. **Phases.** The registry has no per-status filter, so a tab renders its own empty state for classes it has nothing
-   for yet ("The summary appears after the class"). See platform requests.
+7. **Statuses.** Optional `statuses: ClassStatus[]` limits a tab to classes in those statuses
+   (e.g. `statuses: ['recording', 'processing', 'needs_review', 'ready']` for a Recording tab); omit it to show the
+   tab for every status. Applied by `getClassTabs(features, audience, { status })` before slugs are deduplicated, so a
+   hidden tab's `?tab=` falls back to the default tab. Tabs without a filter still render their own empty state for
+   classes they have nothing for yet ("The summary appears after the class").
+
+## Classes page header actions (`classesHeaderActions`)
+
+Features add buttons to the `/teach/classes` header (after "Calendar", before "Schedule a class"):
+
+```ts
+classesHeaderActions: [{ id: 'recording.record-by-link', order: 10, load: () => import('./record-by-link.contribution') }]
+```
+
+The default export receives `ClassesHeaderActionProps { orgId, teacherId }`, renders its own button + dialog (client
+island) and handles its errors (toasts / inline). Only effective features' actions render. Planned: recording's
+"Record by link" and "Upload a recording".
+
+## Calendar events (`calendarEvents`)
+
+Other features add events to both calendars:
+
+```ts
+calendarEvents: [{ id: 'assignments.deadlines', order: 50, load: () => import('./calendar-events.contribution') }]
+// module: export default async function loadCalendarEvents(query: CalendarEventsQuery): Promise<ContributedCalendarEvent[]>
+```
+
+- `CalendarEventsQuery` is `{ audience: 'teacher', userId, orgId, teacherId, from, to, timeZone }` or
+  `{ audience: 'student', userId, rosters: { studentId, orgId, batchIds }[], teachers: { teacherId, orgId }[], from, to,
+  timeZone }`. Return `ContributedCalendarEvent { id, title, start, durationMin (0 = a moment, e.g. a deadline),
+  status?, subtitle?, href?, tone?, variant?: 'solid' | 'planned', batchIds, subjectId }`.
+- Gating (`server/calendar-events.ts`): only effective features' contributions run (teacher: active workspace; student:
+  the union of their teachers' student sides), and for students each contributor gets only the teachers whose student
+  side of *that* feature is on — return events owned by those teachers only. Scope your queries by `orgId` and the
+  viewer yourself.
+- A contributor that throws is logged and skipped; the calendar still renders. Events outside the window are dropped.
+- First contributor: assignments' deadlines (`docs/features/assignments.md`).
 
 ## Public API (`@/features/scheduling`)
 
@@ -63,7 +98,7 @@ classTabs: [
 | `rescheduleClass`, `cancelClass`, `updateClass`, `inviteMore`, `respondToInvite`, `checkClashes` | Services behind the actions. |
 | `classPhase`, `joinWindow`, `CLASS_TRANSITIONS`, `canTransition` | Pure lifecycle helpers. |
 | `expandWeekly`, `wallClock`, `weekdayOf`, `addDaysToKey`, `clashesFor`, `overlaps` | Pure recurrence and clash helpers. |
-| `getClassTabs`, `pickClassTab`, `tabSlug` | The tab registry. |
+| `getClassTabs(features, audience, { status? })`, `pickClassTab`, `tabSlug`, `tabShowsForStatus` | The tab registry. |
 
 Lifecycle: `scheduled → bot_joining → recording → processing → needs_review → ready`, plus `failed`, `cancelled` and
 the new **`completed`** (the class happened but nothing was recorded; set by the auto-complete job).
@@ -76,6 +111,8 @@ the new **`completed`** (the class happened but nothing was recorded; set by the
   (tested with Europe/London). Up to 52 classes per series; each class has `seriesId` (= first class id) and
   `recurrence { freq: 'weekly', weekdays, until }`. "Cancel this and the following classes" uses the series.
 - Pages format in the viewer's zone; calendars convert to wall-clock local dates so the grid shows the viewer's zone.
+  The calendar primitives take locale and "today/now" from `ViewerLocaleProvider` (mounted by the shells with the
+  viewer's zone), so server and browser render the same.
 
 ## Clash detection
 
@@ -136,7 +173,7 @@ Actions (confirmed first): `scheduling_schedule_class`, `scheduling_reschedule_c
 | Schedule-a-class modal — batch → subject → chapter → topics, title, date/time/duration, link with platform detection, invite students, calendar invites, class context | dialog | Done (+ weekly repeat, live clash check) |
 | `#scheduled-details` — header, Details & invites (invites with replies, Invite more, joining details, bot note) | `/teach/classes/[id]` | Done. "Pre-class material" / "Assignments for this class" cards belong to content/assignments tabs. "Start class now (demo)" not built (demo only). |
 | Class page tabs (Summary, Action items, Attendance, Content, Q&A, AI context) | tab registry | Shell done; tabs come from other features |
-| `#calendar` — Today ‹ ›, Month / Week / Agenda, batch + subject filters, legend, planned rows, click empty day / hour to schedule | `/teach/calendar` | Done. Assignment deadlines on the calendar: gap (assignments has no calendar contribution point) |
-| Student home "Your classes" | widget | Done |
+| `#calendar` — Today ‹ ›, Month / Week / Agenda, batch + subject filters, legend, planned rows, click empty day / hour to schedule | `/teach/calendar` | Done, incl. assignment deadlines (via `calendarEvents`) and dashed planned rows |
+| Student home "Your classes" | widget | Done (the only classes block on /learn; "Live now" badge for classes in progress) |
 | Student class page header + overview (join, RSVP) | `/learn/classes/[id]` | Done; progress meter ("n of m done") belongs to assignments/content |
 | Student calendar | `/learn/calendar` | Done |

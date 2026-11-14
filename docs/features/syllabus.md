@@ -16,15 +16,23 @@ Class tab: `syllabus.topics` ("Topics", order 60, teacher + student) — the cla
 
 ## AI import
 
-`proposeSyllabusImport(ctx, { subjectId | subjectName, source: text | file | subject, text, notes })`
+`proposeSyllabusImport(ctx, { subjectId | subjectName, source: text | file | subject, text, notes, fileId? })`
 → `ai.generateObject({ feature: 'syllabus', task: 'syllabus.import_outline', caller: ctx })` (teacher's tier, metered)
 → `diffOutline(existing, proposed)` (case/space-insensitive name matching; never removes anything). The dialog shows
 new vs already-there chapters and topics; "Add to outline" merges into the editor (new rows badged "New") and the
 teacher saves. For a new subject the subject is created and the outline saved.
 
-Files are read **in the browser** (`lib/extract-text.ts`, no upload): `.txt/.md`, `.docx` (zip → `word/document.xml`)
-and text-based PDFs (Flate streams → text operators), up to 10 MB / 40,000 characters. Images and scanned PDFs have no
-text layer; the dialog asks for pasted text (see platform requests: multimodal AI).
+Files with a text layer are read **in the browser** (`lib/extract-text.ts`, no upload): `.txt/.md`, `.docx` (zip →
+`word/document.xml`) and text-based PDFs (Flate streams → text operators), up to 10 MB / 40,000 characters.
+
+**Scans and photos** (a PDF without extractable text, or a PNG/JPEG/WebP photo) are read by multimodal AI: the dialog
+asks for an upload slot (`requestImportUploadAction` → presigned PUT, purpose `other`, feature `syllabus`), uploads,
+confirms, then calls `proposeImportAction({ source: 'file', fileId })`. The server checks the file is the teacher's own
+in the active workspace (`NOT_FOUND` otherwise), `ready`, an allowed type and at most **8 MB**
+(`MAX_SYLLABUS_SCAN_BYTES`, checked at the upload slot, on the row and while reading), and sends it as an image part or
+a PDF `file` part (`@/lib/ai` `imagePart` / `pdfPart`). The upload is deleted after a successful read. Errors are field
+errors on `file` with plain copy ("Scans and photos can be up to 8 MB. Split the file, or paste the text.", "Upload a
+PDF or a photo (PNG, JPEG or WebP) of the syllabus.", "The upload didn’t finish. Upload the file again.").
 
 Offline: with `AI_PROVIDER=fake` outside tests, a rule-based reader (`lib/heuristic.ts`) answers the task so demos
 produce a real outline. Tests register their own fixtures.
@@ -59,7 +67,9 @@ Read: `syllabus_of_batch`, `syllabus_coverage`. Action: `syllabus_add_topics`.
 
 `lib/lib.test.ts` (diff, merge, save plan, heuristic reader, .docx and PDF extraction), `server/syllabus.test.ts`
 (create/rename/reorder/archive, duplicate names, forged ids, AI import with the fake provider + usage metering,
-other teacher denied, blocked when off, coverage from classes).
+other teacher denied, blocked when off, coverage from classes), `server/scan-import.test.ts` (photo → image part, scanned
+PDF → file part, upload deleted after reading, type and size caps, unfinished upload, another teacher's upload
+NOT_FOUND, blocked when off).
 
 ## Prototype parity
 

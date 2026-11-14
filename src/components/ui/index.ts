@@ -88,6 +88,7 @@ export * from "./calendar-event";
 export * from "./calendar-month";
 export * from "./calendar-week";
 export * from "./calendar-agenda";
+export * from "./viewer-locale";
 export * from "./chart-utils";
 export * from "./chart-frame";
 export * from "./bar-chart";

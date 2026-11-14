@@ -23,6 +23,8 @@ import { teacherPage } from '@/features/assignments/components/page-guard';
 import { DetailSkeleton } from '@/features/assignments/components/skeletons';
 import { SubmissionsTable, type SubmissionRowView } from '@/features/assignments/components/submissions-table';
 import { allowedKindsText } from '@/features/assignments/policy';
+import { teacherMaterial } from '@/features/assignments/server/material';
+import { timeZoneNote } from '@/features/assignments/zoned-time';
 import {
   attachmentsOf,
   classSummaries,
@@ -51,7 +53,7 @@ async function Content({ params }: { params: Params }) {
     const d = await getAssignmentDetail(ctx, id, now);
     const a = d.assignment;
     const fileIds = d.rows.flatMap((r) => r.submission?.fileIds ?? []);
-    const [batchNames, classes, subFiles, audienceBatches] = await Promise.all([
+    const [batchNames, classes, subFiles, audienceBatches, material] = await Promise.all([
       studentBatchNames(
         ctx,
         d.rows.map((r) => r.student.id),
@@ -59,6 +61,7 @@ async function Content({ params }: { params: Params }) {
       classSummaries(ctx, a.classId ? [a.classId] : []),
       attachmentsOf(ctx.orgId, fileIds),
       taughtBatchNames(ctx, d.batchIds),
+      teacherMaterial(ctx, a.contentItemIds),
     ]);
     const fileName = new Map(subFiles.map((f) => [f.id, f.filename]));
     const tz = { timeZone: ctx.timeZone };
@@ -100,7 +103,7 @@ async function Content({ params }: { params: Params }) {
               <Chip icon={<FileText aria-hidden />}>Assignment</Chip>
               {a.status === 'draft' && <Badge tone="warning">Draft · students can’t see it yet</Badge>}
               {a.status === 'closed' && <Badge tone="neutral">Closed</Badge>}
-              {a.difficulty && <DifficultyBadge level={a.difficulty} />}
+              {a.difficulty && ctx.features.has('difficulty') && <DifficultyBadge level={a.difficulty} />}
               {cls ? (
                 <Chip icon={<Video aria-hidden />}>
                   <Link href={`/teach/classes/${a.classId}`} variant="inherit">
@@ -141,6 +144,21 @@ async function Content({ params }: { params: Params }) {
                     </Chip>
                   ))}
                 </Cluster>
+              )}
+              {material.length > 0 && (
+                <Stack gap="sm">
+                  <span className="eyebrow">Study material</span>
+                  <Cluster gap="sm">
+                    {material.map((m) => (
+                      <Chip key={m.id} icon={<BookOpen aria-hidden />}>
+                        <Link href={m.href} variant="inherit">
+                          {m.title}
+                        </Link>
+                        <span className="sr-only"> ({m.typeLabel})</span>
+                      </Chip>
+                    ))}
+                  </Cluster>
+                </Stack>
               )}
               <ul className="grid gap-1 text-small text-ink-3">
                 <li>Students can submit {submitWays}.</li>
@@ -212,6 +230,8 @@ async function Content({ params }: { params: Params }) {
             marks={a.marks}
             dueAt={a.dueAt?.toISOString() ?? null}
             shared={a.status !== 'draft'}
+            timeZone={ctx.timeZone}
+            timeZoneNote={timeZoneNote(ctx.timeZone, now)}
           />
         </Section>
       </Page>

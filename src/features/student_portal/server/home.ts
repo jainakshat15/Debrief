@@ -1,27 +1,22 @@
 import 'server-only';
-import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, ne, or, sql } from 'drizzle-orm';
+import { cache } from 'react';
+import { and, asc, desc, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
 import {
-  assignmentAudiences,
-  assignments,
   batches,
   batchTeachers,
   classBatches,
   classes,
   classSummaries,
-  contentItems,
-  contentShares,
   enrollments,
   grades,
   organizations,
-  quizAttempts,
-  quizzes,
   students,
-  submissions,
   users,
 } from '@/db/schema';
+import { listStudentWork, type WorkState } from '@/features/assignments';
+import { listStudentQuizzes } from '@/features/quizzes';
 import type { StudentContext } from '@/lib/context';
 import { getDb, type Db } from '@/lib/db';
-import { addDays } from '@/lib/dates';
 import { notFound } from '@/lib/errors';
 import { studentFeaturesFor } from '@/lib/features/engine';
 import type { FeatureKey } from '@/lib/features/keys';
@@ -50,95 +45,6 @@ export async function portalOwners(ctx: StudentContext, feature: FeatureKey): Pr
 const ownerKey = (o: { teacherId: string; orgId: string }) => `${o.teacherId}|${o.orgId}`;
 const allBatchIds = (ctx: StudentContext) => ctx.rosters.flatMap((r) => r.batchIds);
 
-// ---------------------------------------------------------------- upcoming classes (scheduling)
-
-export interface UpcomingClass {
-  id: string;
-  title: string;
-  startsAt: string;
-  durationMin: number;
-  status: string;
-  /** Started (or the bot is in the class). */
-  live: boolean;
-  /** Not held yet (or happening now). */
-  upcoming: boolean;
-  meetingUrl: string | null;
-  teacherName: string;
-  batchNames: string[];
-  orgName: string;
-}
-
-export async function upcomingClasses(ctx: StudentContext, db: Db = getDb(), now = new Date()): Promise<UpcomingClass[]> {
-  const owners = new Set((await portalOwners(ctx, 'scheduling')).map(ownerKey));
-  const batchIds = allBatchIds(ctx);
-  if (owners.size === 0 || batchIds.length === 0) return [];
-  const rows = await db
-    .selectDistinct({
-      id: classes.id,
-      orgId: classes.orgId,
-      teacherId: classes.teacherId,
-      title: classes.title,
-      startsAt: classes.startsAt,
-      durationMin: classes.durationMin,
-      status: classes.status,
-      meetingUrl: classes.meetingUrl,
-      teacherName: users.name,
-      orgName: organizations.name,
-    })
-    .from(classes)
-    .innerJoin(classBatches, eq(classBatches.classId, classes.id))
-    .innerJoin(users, eq(users.id, classes.teacherId))
-    .innerJoin(organizations, eq(organizations.id, classes.orgId))
-    .where(
-      and(
-        inArray(classBatches.batchId, batchIds),
-        inArray(classes.status, ['scheduled', 'bot_joining', 'recording', 'ready']),
-        gte(classes.startsAt, addDays(now, -30)),
-        lte(classes.startsAt, addDays(now, 14)),
-      ),
-    )
-    .orderBy(asc(classes.startsAt))
-    .limit(40);
-  const mine = rows.filter((r) => owners.has(ownerKey(r)));
-  const isUpcoming = (r: (typeof rows)[number]) =>
-    r.status !== 'ready' && r.startsAt.getTime() + r.durationMin * 60_000 > now.getTime();
-  // Upcoming first (soonest first), then recent classes (newest first) — like the prototype's "Your classes".
-  const visible = [
-    ...mine.filter(isUpcoming),
-    ...mine.filter((r) => r.status === 'ready').reverse(),
-  ];
-  const names = await batchNamesFor(
-    visible.map((v) => v.id),
-    batchIds,
-    db,
-  );
-  return visible.slice(0, 6).map((r) => ({
-    id: r.id,
-    title: r.title,
-    startsAt: r.startsAt.toISOString(),
-    durationMin: r.durationMin,
-    status: r.status,
-    live: r.status !== 'ready' && (r.status !== 'scheduled' || r.startsAt.getTime() <= now.getTime()),
-    upcoming: r.status !== 'ready',
-    meetingUrl: r.meetingUrl,
-    teacherName: r.teacherName,
-    batchNames: names.get(r.id) ?? [],
-    orgName: r.orgName,
-  }));
-}
-
-async function batchNamesFor(classIds: string[], myBatchIds: string[], db: Db) {
-  const out = new Map<string, string[]>();
-  if (classIds.length === 0) return out;
-  const rows = await db
-    .select({ classId: classBatches.classId, name: batches.name })
-    .from(classBatches)
-    .innerJoin(batches, eq(batches.id, classBatches.batchId))
-    .where(and(inArray(classBatches.classId, classIds), inArray(classBatches.batchId, myBatchIds)));
-  for (const r of rows) out.set(r.classId, [...(out.get(r.classId) ?? []), r.name]);
-  return out;
-}
-
 // ---------------------------------------------------------------- due work (assignments + quizzes)
 
 export interface DueItem {
@@ -150,122 +56,64 @@ export interface DueItem {
   marks: number | null;
   teacherName: string;
   href: string;
+  /** Extra state worth a badge: a redo the teacher asked for, or a quiz the student already started. */
+  note: 'redo' | 'in_progress' | null;
 }
 
-export async function dueWork(ctx: StudentContext, db: Db = getDb(), now = new Date()): Promise<DueItem[]> {
+/** Assignment states that still need the student to hand something in. */
+const OPEN_WORK: ReadonlySet<WorkState> = new Set<WorkState>(['assigned', 'missing', 'returned']);
+
+/**
+ * "Due next" / "To do": assignments not handed in (or sent back for a redo) and quizzes not attempted yet (or in
+ * progress), soonest deadline first. Built on the owning features' public APIs (`listStudentWork`,
+ * `listStudentQuizzes`) so their rules (extended deadlines, closed quizzes, open dates…) live in one place, then
+ * scoped per teacher: assignments only from teachers with `assignments` + the portal on, quizzes only from teachers
+ * with `quizzes` + the portal on. Cached per request (the overview and the "Due next" block both read it).
+ */
+export const dueWork = cache(async (ctx: StudentContext, now: Date = new Date()): Promise<DueItem[]> => {
   const [asgOwners, quizOwners] = await Promise.all([portalOwners(ctx, 'assignments'), portalOwners(ctx, 'quizzes')]);
-  const batchIds = allBatchIds(ctx);
+  const asgOk = new Set(asgOwners.map(ownerKey));
+  const quizOk = new Set(quizOwners.map(ownerKey));
+  const [work, quizRows] = await Promise.all([
+    asgOk.size ? listStudentWork(ctx, now) : Promise.resolve([]),
+    quizOk.size ? listStudentQuizzes(ctx) : Promise.resolve([]),
+  ]);
   const out: DueItem[] = [];
-  if (asgOwners.length && (batchIds.length || ctx.studentIds.length)) {
-    const okOwners = new Set(asgOwners.map(ownerKey));
-    const rows = await db
-      .selectDistinct({
-        id: assignments.id,
-        orgId: assignments.orgId,
-        teacherId: assignments.teacherId,
-        title: assignments.title,
-        dueAt: assignments.dueAt,
-        marks: assignments.marks,
-        teacherName: users.name,
-      })
-      .from(assignments)
-      .innerJoin(assignmentAudiences, eq(assignmentAudiences.assignmentId, assignments.id))
-      .innerJoin(users, eq(users.id, assignments.teacherId))
-      .where(
-        and(
-          eq(assignments.status, 'published'),
-          or(
-            batchIds.length ? inArray(assignmentAudiences.batchId, batchIds) : sql`false`,
-            inArray(assignmentAudiences.studentId, ctx.studentIds),
-          ),
-        ),
-      );
-    const done = rows.length
-      ? await db
-          .select({ assignmentId: submissions.assignmentId })
-          .from(submissions)
-          .where(
-            and(
-              inArray(submissions.assignmentId, rows.map((r) => r.id)),
-              inArray(submissions.studentId, ctx.studentIds),
-              inArray(submissions.status, ['submitted', 'graded']),
-            ),
-          )
-      : [];
-    const doneSet = new Set(done.map((d) => d.assignmentId));
-    for (const r of rows) {
-      if (!okOwners.has(ownerKey(r)) || doneSet.has(r.id)) continue;
-      out.push({
-        id: r.id,
-        kind: 'assignment',
-        title: r.title,
-        dueAt: r.dueAt?.toISOString() ?? null,
-        overdue: r.dueAt !== null && r.dueAt < now,
-        marks: r.marks,
-        teacherName: r.teacherName,
-        href: `/learn/assignments/${r.id}`,
-      });
-    }
+  for (const { assignment: a, submission, state, teacherName } of work) {
+    if (a.status !== 'published' || !OPEN_WORK.has(state)) continue;
+    if (!asgOk.has(ownerKey({ teacherId: a.teacherId, orgId: a.orgId }))) continue;
+    const due = submission?.extendedDueAt ?? a.dueAt;
+    out.push({
+      id: a.id,
+      kind: 'assignment',
+      title: a.title,
+      dueAt: due?.toISOString() ?? null,
+      overdue: due !== null && due.getTime() < now.getTime(),
+      marks: a.marks,
+      teacherName,
+      href: `/learn/assignments/${a.id}`,
+      note: state === 'returned' ? 'redo' : null,
+    });
   }
-  if (quizOwners.length && (batchIds.length || ctx.studentIds.length)) {
-    const okOwners = new Set(quizOwners.map(ownerKey));
-    const rows = await db
-      .selectDistinct({
-        shareId: contentShares.id,
-        itemId: contentItems.id,
-        orgId: contentShares.orgId,
-        teacherId: contentShares.sharedById,
-        title: contentItems.title,
-        dueAt: contentShares.dueAt,
-        marks: contentShares.marks,
-        quizId: quizzes.id,
-        teacherName: users.name,
-      })
-      .from(contentShares)
-      .innerJoin(contentItems, eq(contentItems.id, contentShares.contentItemId))
-      .innerJoin(quizzes, eq(quizzes.contentItemId, contentItems.id))
-      .innerJoin(users, eq(users.id, contentShares.sharedById))
-      .where(
-        and(
-          isNull(contentShares.revokedAt),
-          eq(contentItems.type, 'quiz'),
-          or(
-            batchIds.length ? inArray(contentShares.batchId, batchIds) : sql`false`,
-            inArray(contentShares.studentId, ctx.studentIds),
-          ),
-        ),
-      );
-    const attempted = rows.length
-      ? await db
-          .select({ quizId: quizAttempts.quizId })
-          .from(quizAttempts)
-          .where(
-            and(
-              inArray(quizAttempts.quizId, rows.map((r) => r.quizId)),
-              inArray(quizAttempts.studentId, ctx.studentIds),
-              ne(quizAttempts.status, 'in_progress'),
-            ),
-          )
-      : [];
-    const doneSet = new Set(attempted.map((a) => a.quizId));
-    const seen = new Set<string>();
-    for (const r of rows) {
-      if (!okOwners.has(ownerKey(r)) || doneSet.has(r.quizId) || seen.has(r.itemId)) continue;
-      seen.add(r.itemId);
-      out.push({
-        id: r.itemId,
-        kind: 'quiz',
-        title: r.title,
-        dueAt: r.dueAt?.toISOString() ?? null,
-        overdue: r.dueAt !== null && r.dueAt < now,
-        marks: r.marks,
-        teacherName: r.teacherName,
-        href: `/learn/quizzes/${r.itemId}`,
-      });
-    }
+  for (const q of quizRows) {
+    if (q.state !== 'todo' && q.state !== 'in_progress') continue;
+    if (!quizOk.has(ownerKey(q))) continue;
+    out.push({
+      id: q.itemId,
+      kind: 'quiz',
+      title: q.title,
+      dueAt: q.dueAt?.toISOString() ?? null,
+      overdue: false,
+      marks: q.totalMarks,
+      teacherName: q.teacherName,
+      href: q.inProgressAttemptId
+        ? `/learn/quizzes/${q.itemId}/take/${q.inProgressAttemptId}`
+        : `/learn/quizzes/${q.itemId}`,
+      note: q.state === 'in_progress' ? 'in_progress' : null,
+    });
   }
   return out.sort((a, b) => (a.dueAt ?? '9999').localeCompare(b.dueAt ?? '9999'));
-}
+});
 
 // ---------------------------------------------------------------- latest summaries
 

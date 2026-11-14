@@ -49,7 +49,9 @@ A feature folder `src/features/<key>/` contains:
 - `manifest.ts` — exports `manifest` (a `FeatureManifest`): it spreads the feature's entry from
   `src/lib/features/catalog.ts` (key, name, description, category, `dependsOn`, default price, `teacherFacing`,
   `studentFacing`, `studentBenefit`) and adds lazy UI contributions: `nav.teacher` / `nav.student`, `classTabs`,
-  `dashboardWidgets` (counters/panels), `studentHomeWidgets`, `settingsSections`, `assistantTools`, `fileAccess`.
+  `dashboardWidgets` (counters/panels), `studentHomeWidgets`, `settingsSections`, `classesHeaderActions` (buttons in
+  the teacher classes page header), `calendarEvents` (extra events on the scheduling calendars), `assistantTools`,
+  `fileAccess`.
   Registered in `src/features/registry.ts`; shells and pages read them with `getNav()` / `getContributions()`, which
   only return contributions of effective features. See `docs/platform-api.md#feature-registry-and-module-contract`.
 - `seed.ts` — `seed: FeatureSeed`, the feature's demo data (called by `npm run db:seed` with the core world).

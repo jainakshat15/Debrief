@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react"
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { startOfDay, addMonths } from "./calendar-utils";
 import { cn } from "./cn";
+import { useViewerLocale, wallClockIn } from "./viewer-locale";
 
 /* ---------- date helpers (local, date-only) ---------- */
 
@@ -51,11 +52,13 @@ export function CalendarGrid({
   max,
   isDateDisabled,
   weekStartsOn = 1,
-  locale,
+  locale: localeProp,
   autoFocus = false,
   className,
 }: CalendarGridProps) {
-  const today = startOfDay(new Date());
+  const viewer = useViewerLocale();
+  const locale = localeProp ?? viewer.locale;
+  const today = startOfDay(wallClockIn(viewer.timeZone));
   const [focused, setFocused] = useState<Date>(() => startOfDay(value ?? today));
   const gridRef = useRef<HTMLTableElement | null>(null);
   const shouldFocus = useRef(autoFocus);

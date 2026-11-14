@@ -11,8 +11,8 @@ import {
   Checkbox,
   Chip,
   Cluster,
+  Combobox,
   DateTimePicker,
-  DifficultyPicker,
   Field,
   Fieldset,
   Form,
@@ -22,6 +22,7 @@ import {
   IconButton,
   Input,
   InfoTip,
+  Link,
   NumberInput,
   SegmentedControl,
   Select,
@@ -32,16 +33,27 @@ import {
 } from '@/components/ui';
 import { toast } from '@/components/ui/toast';
 import { SUBMISSION_FILE_KINDS, type SubmissionFileKind } from '@/db/schema/assessments';
+import { DifficultyField } from '@/features/difficulty';
+import { SubjectChapterPicker, TopicPicker, type PickerSubject } from '@/features/syllabus/client';
 import { saveAssignmentAction } from '../actions';
 import { FILE_KIND_LABELS } from '../policy';
 import { assignmentInput, type AssignmentFieldsInput } from '../schemas';
+import { fromWallClock, toWallClock } from '../zoned-time';
 import { AttachmentsField, type UploadedAttachment } from './attachments-field';
 
 export interface AssignmentFormOptions {
   batches: { id: string; name: string; size: number }[];
   students: { id: string; name: string; batchIds: string[]; batchNames: string[] }[];
   classes: { id: string; label: string }[];
+  /** `difficulty` is on for the teacher. */
   difficulty: boolean;
+  /** Syllabus picker data; null when `syllabus` is off. */
+  syllabus: { subjects: PickerSubject[]; batchSubjects: Record<string, string[]> } | null;
+  /** Library items that can be attached as study material; null when `content_library` is off. */
+  material: { id: string; title: string; typeLabel: string; draft: boolean }[] | null;
+  /** The teacher's time zone: deadline pickers show and read times in it. */
+  timeZone: string;
+  timeZoneNote: string;
 }
 
 export interface AssignmentFormInitial {
@@ -67,6 +79,10 @@ function toDate(v: unknown): Date | null {
   }
   return null;
 }
+
+const str = (v: unknown): string | null => (typeof v === 'string' && v ? v : null);
+const strings = (v: unknown): string[] =>
+  Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
 
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 
@@ -120,6 +136,22 @@ export function AssignmentForm({ options, initial }: { options: AssignmentFormOp
       shouldDirty: true,
     });
   }
+
+  const tz = options.timeZone;
+  const zonedValue = (val: unknown): Date | null => {
+    const d = toDate(val);
+    return d ? toWallClock(d, tz) : null;
+  };
+  const fromPicker = (wall: Date | null): Date | null => (wall ? fromWallClock(wall, tz) : null);
+
+  const subjectId = str(v.subjectId);
+  const chapterId = str(v.chapterId);
+  const topicIds = strings(v.topicIds);
+  const chapterTopics =
+    options.syllabus?.subjects.find((x) => x.id === subjectId)?.chapters.find((c) => c.id === chapterId)?.topics ?? [];
+  const preferredSubjectIds = [
+    ...new Set(batchIds.flatMap((b) => (b ? (options.syllabus?.batchSubjects[b] ?? []) : []))),
+  ];
 
   const rubric = v.rubric ?? null;
   function setRubric(next: { id: string; label: string; points: number }[] | null) {
@@ -208,22 +240,85 @@ export function AssignmentForm({ options, initial }: { options: AssignmentFormOp
               />
             )}
           </FormField>
-          {options.difficulty && (
+          {options.syllabus && (
+            <Stack gap="md">
+              {options.syllabus.subjects.length > 0 ? (
+                <>
+                  <SubjectChapterPicker
+                    subjects={options.syllabus.subjects}
+                    preferredSubjectIds={preferredSubjectIds}
+                    value={{ subjectId, chapterId }}
+                    onValueChange={(next) => {
+                      form.setValue('subjectId', next.subjectId, { shouldDirty: true });
+                      form.setValue('chapterId', next.chapterId, { shouldDirty: true });
+                      if (next.chapterId !== chapterId) form.setValue('topicIds', [], { shouldDirty: true });
+                    }}
+                    errors={{
+                      subjectId: form.formState.errors.subjectId?.message,
+                      chapterId: form.formState.errors.chapterId?.message,
+                    }}
+                  />
+                  <TopicPicker
+                    topics={chapterTopics}
+                    value={topicIds}
+                    onValueChange={(ids) => form.setValue('topicIds', ids, { shouldDirty: true })}
+                    label="Topics it practises"
+                    hint="Pick the chapter's topics this assignment works on."
+                    error={form.formState.errors.topicIds?.message}
+                  />
+                </>
+              ) : (
+                <p className="text-small text-ink-3">
+                  Link assignments to chapters and topics once you add a subject on the{' '}
+                  <Link href="/teach/syllabus">Syllabus page</Link>.
+                </p>
+              )}
+            </Stack>
+          )}
+          {options.material && (
             <FormField
               control={form.control}
-              name="difficulty"
-              label="Difficulty"
-              hint="Students see this on the assignment."
+              name="contentItemIds"
+              label="Study material"
+              optional
+              info="Students get these items from your library when you send the assignment. Drafts are published when they’re shared."
+              hint={
+                options.material.length
+                  ? 'Notes, flashcards or practice from your library that help with this assignment.'
+                  : undefined
+              }
             >
-              {(f) => (
-                <DifficultyPicker
-                  value={f.value === 'mixed' ? 'mixed' : (f.value ?? null)}
-                  onValueChange={(val) => f.onChange(val)}
-                  label="Difficulty"
-                />
-              )}
+              {(f) =>
+                options.material?.length ? (
+                  <Combobox
+                    multiple
+                    value={strings(f.value)}
+                    onValueChange={(ids) => f.onChange(ids)}
+                    placeholder="Choose from your library…"
+                    searchPlaceholder="Search your library…"
+                    emptyMessage="Nothing in your library matches"
+                    options={options.material.map((m) => ({
+                      value: m.id,
+                      label: m.title,
+                      group: m.typeLabel,
+                      description: m.draft ? 'Draft · shared when you send the assignment' : undefined,
+                    }))}
+                  />
+                ) : (
+                  <p className="text-small text-ink-3">
+                    Your library is empty. <Link href="/teach/library">Add notes or practice</Link> to attach them here.
+                  </p>
+                )
+              }
             </FormField>
           )}
+          <DifficultyField
+            enabled={options.difficulty}
+            value={v.difficulty ?? null}
+            onValueChange={(level) => form.setValue('difficulty', level, { shouldDirty: true })}
+            hint="Students see this on the assignment."
+            error={form.formState.errors.difficulty?.message}
+          />
         </Stack>
       </Card>
 
@@ -308,12 +403,12 @@ export function AssignmentForm({ options, initial }: { options: AssignmentFormOp
             <FormField control={form.control} name="dueAt" label="Deadline" optional>
               {(f) => (
                 <DateTimePicker
-                  value={toDate(f.value)}
-                  onValueChange={(d) => f.onChange(d)}
+                  value={zonedValue(f.value)}
+                  onValueChange={(wall) => f.onChange(fromPicker(wall))}
                   defaultTime="23:59"
                   dateLabel="Due date"
                   timeLabel="Due time"
-                  timeZoneNote="Times are in your device’s time zone"
+                  timeZoneNote={options.timeZoneNote}
                 />
               )}
             </FormField>
@@ -366,11 +461,12 @@ export function AssignmentForm({ options, initial }: { options: AssignmentFormOp
                   >
                     {(f) => (
                       <DateTimePicker
-                        value={toDate(f.value)}
-                        onValueChange={(d) => f.onChange(d)}
+                        value={zonedValue(f.value)}
+                        onValueChange={(wall) => f.onChange(fromPicker(wall))}
                         defaultTime="23:59"
                         dateLabel="Late work date"
                         timeLabel="Late work time"
+                        timeZoneNote={options.timeZoneNote}
                       />
                     )}
                   </FormField>

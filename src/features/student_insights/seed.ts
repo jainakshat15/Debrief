@@ -2,9 +2,8 @@ import { studentNotes } from '@/db/schema';
 import { resolveEffectiveFeatures } from '@/lib/features/engine';
 import type { FeatureSeed } from '@/lib/seed/types';
 import { computeFlags } from './server/flags';
-import { scheduleNightly } from './server/jobs';
 
-/** Private notes for Priya's students, the first falling-behind flags, and the nightly sweep. */
+/** Private notes for Priya's students and the first falling-behind flags (the nightly sweep is a schedule). */
 const NOTES: { teacher: 'priya' | 'elena'; student: string; text: string; pinned?: boolean; daysAgo: number }[] = [
   {
     teacher: 'priya',
@@ -48,6 +47,5 @@ export const seed: FeatureSeed = async ({ db, world, log }) => {
     const r = await computeFlags({ orgId: b.orgId, teacherId: b.teacherId, features: effective }, world.now);
     flagged += r.opened;
   }
-  await scheduleNightly(world.now);
-  log(`${NOTES.length} private notes, ${flagged} falling-behind flags, nightly sweep scheduled`);
+  log(`${NOTES.length} private notes, ${flagged} falling-behind flags`);
 };

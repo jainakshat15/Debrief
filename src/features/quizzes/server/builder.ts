@@ -281,7 +281,7 @@ export async function replaceQuestions(orgId: string, quizId: string, questions:
       timeLimitSec: q.timeLimitSec ?? null,
       difficulty: q.difficulty ?? null,
       topicId: q.topicId ?? null,
-      section: q.section ?? null,
+      section: q.section?.trim() || null,
     };
     if (q.id && existingIds.has(q.id)) {
       await tx.update(quizQuestions).set(values).where(eq(quizQuestions.id, q.id));

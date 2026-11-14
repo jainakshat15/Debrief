@@ -1,10 +1,12 @@
 import 'server-only';
-import { BookOpen, Paperclip, Tag, Video } from 'lucide-react';
+import { BookOpen, Library, Paperclip, Tag, Video } from 'lucide-react';
 import { notFound } from 'next/navigation';
-import { Avatar, Badge, Card, Cluster, Page, PageHeader, Stack } from '@/components/ui';
+import { Avatar, Badge, Card, Chip, Cluster, Link, Page, PageHeader, Stack } from '@/components/ui';
 import { formatDateTime, formatRelative } from '@/lib/dates';
+import { studentFeaturesFor } from '@/lib/features';
 import { isId } from '@/lib/ids';
 import { allowedKindsText, WINDOW_MESSAGES } from '../../policy';
+import { studentMaterial } from '../../server/material';
 import { studentAssignment, topicNamesFor } from '../../server/student';
 import { studentPage } from '../page-guard';
 import { FileChip } from './file-chip';
@@ -21,7 +23,12 @@ export async function StudentAssignmentDetail({ params }: { params: Promise<{ id
     const view = await studentAssignment(ctx, id, now);
     const { assignment: a, submission: s, state, window } = view;
     const tz = ctx.timeZone;
-    const topicNames = await topicNamesFor(a.orgId, a.topicIds);
+    // Optional integrations follow the teacher's student-side features: topics (syllabus), material (library).
+    const { features } = await studentFeaturesFor({ teacherId: a.teacherId, orgId: a.orgId });
+    const [topicNames, material] = await Promise.all([
+      features.has('syllabus') ? topicNamesFor(a.orgId, a.topicIds) : Promise.resolve([]),
+      features.has('content_library') ? studentMaterial(ctx, a.contentItemIds) : Promise.resolve([]),
+    ]);
     const due = s?.extendedDueAt ?? a.dueAt;
     const graded = state === 'graded';
     const score = graded ? (s?.score ?? null) : null;
@@ -135,6 +142,21 @@ export async function StudentAssignmentDetail({ params }: { params: Promise<{ id
                 <Cluster gap="sm">
                   {view.attachments.map((f) => (
                     <FileChip key={f.id} id={f.id} filename={f.filename} sizeBytes={f.sizeBytes} />
+                  ))}
+                </Cluster>
+              </Stack>
+            )}
+            {material.length > 0 && (
+              <Stack gap="sm">
+                <span className="eyebrow">Study material</span>
+                <Cluster gap="sm">
+                  {material.map((m) => (
+                    <Chip key={m.id} icon={<Library aria-hidden />}>
+                      <Link href={m.href} variant="inherit">
+                        {m.title}
+                      </Link>
+                      <span className="text-ink-3"> · {m.typeLabel}</span>
+                    </Chip>
                   ))}
                 </Cluster>
               </Stack>

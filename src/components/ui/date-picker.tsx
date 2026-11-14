@@ -10,6 +10,7 @@ import { useField, useFieldControlProps } from "./field";
 import { controlVariants, type ControlSize } from "./input";
 import { popoverSurface } from "./popover";
 import { useIsPhone } from "./use-media-query";
+import { useViewerLocale } from "./viewer-locale";
 
 export interface DatePickerProps {
   /** Selected day (local, time ignored). */
@@ -51,7 +52,7 @@ export function DatePicker({
   placeholder = "Pick a date",
   clearable = false,
   weekStartsOn = 1,
-  locale,
+  locale: localeProp,
   format = DEFAULT_FORMAT,
   nativeOnPhone = true,
   size = "md",
@@ -64,6 +65,8 @@ export function DatePicker({
   const wired = useFieldControlProps({ id, disabled, "aria-describedby": aria["aria-describedby"], "aria-invalid": aria["aria-invalid"] });
   const field = useField();
   const isPhone = useIsPhone();
+  const viewerLocale = useViewerLocale().locale;
+  const locale = localeProp ?? viewerLocale;
   const [open, setOpen] = useState(false);
   const [inner, setInner] = useState<Date | null>(defaultValue);
   const current = value === undefined ? inner : value;

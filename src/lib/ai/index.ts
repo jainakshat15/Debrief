@@ -44,4 +44,20 @@ export {
   type FakeResponse,
 } from './fake';
 export { defineAssistantTool, type AssistantTool } from './tools';
-export type { AiMessage, AiToolCall, ProviderUsage } from './types';
+export {
+  AI_IMAGE_MIME_TYPES,
+  contentText,
+  imagePart,
+  isAiImageMime,
+  pdfPart,
+  toDataUrl,
+  type AiImageMime,
+} from './content';
+export type {
+  AiContentPart,
+  AiMessage,
+  AiPdfEngine,
+  AiToolCall,
+  AiUserContent,
+  ProviderUsage,
+} from './types';

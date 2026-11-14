@@ -30,7 +30,9 @@ export interface LibraryItemDTO {
   done: number;
   opened: number;
   count: number | null;
-  generating: 'queued' | 'running' | 'failed' | null;
+  /** Quizzes: average of students' best score (%); null otherwise. */
+  averagePercent: number | null;
+  generating: 'queued' | 'running' | 'failed' | 'skipped' | null;
   createdAt: string;
 }
 

@@ -47,13 +47,23 @@ export const proposeImportSchema = z
     text: z.string().trim().max(40_000, 'That is too long. Paste up to about 40,000 characters.').default(''),
     /** Exam or board, to help the AI draft from the subject name ("JEE Main", "CBSE Class 10"). */
     notes: z.string().trim().max(500).optional(),
+    /** `source: 'file'` with a scanned PDF or a photo: the uploaded file the AI reads (see requestImportUploadAction). */
+    fileId: z.string().min(1).optional(),
   })
-  .refine((v) => v.source === 'subject' || v.text.length >= 20, {
+  .refine((v) => v.source === 'subject' || v.text.length >= 20 || (v.source === 'file' && !!v.fileId), {
     message: 'Paste the syllabus text (at least a few lines) or upload a file.',
     path: ['text'],
   })
   .refine((v) => v.subjectId || v.subjectName, { message: 'Pick or name a subject.', path: ['subjectName'] });
 export type ProposeImportInput = z.input<typeof proposeImportSchema>;
+
+/** Upload slot for a scanned PDF or photo the AI reads during import. */
+export const importUploadSchema = z.object({
+  filename: z.string().trim().min(1).max(200),
+  mimeType: z.string().trim().min(1).max(100),
+  sizeBytes: z.number().int().positive(),
+});
+export type ImportUploadInput = z.input<typeof importUploadSchema>;
 
 /** What the AI returns (also validates the model's JSON). */
 export const aiOutlineSchema = z.object({

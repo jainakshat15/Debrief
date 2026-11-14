@@ -6,6 +6,7 @@ import { defineAction } from '@/lib/actions';
 import {
   createSubjectSchema,
   linkBatchesSchema,
+  importUploadSchema,
   proposeImportSchema,
   saveOutlineSchema,
   subjectIdSchema,
@@ -16,6 +17,7 @@ import {
   createSubject,
   linkSubjectBatches,
   proposeSyllabusImport,
+  requestImportUpload,
   saveOutline,
   setSubjectArchived,
   updateSubject,
@@ -87,6 +89,15 @@ export const proposeImportAction = defineAction({
   auth: 'teacher',
   input: proposeImportSchema,
   handler: async (input, ctx) => proposeSyllabusImport(ctx, input),
+});
+
+/** Presigned upload for a scanned PDF or photo the AI reads in "Import with AI". */
+export const requestImportUploadAction = defineAction({
+  name: 'syllabus.importUpload',
+  feature: 'syllabus',
+  auth: 'teacher',
+  input: importUploadSchema,
+  handler: async (input, ctx) => requestImportUpload(ctx, input),
 });
 
 export const batchCoverageAction = defineAction({

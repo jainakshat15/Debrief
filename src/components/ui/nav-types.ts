@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 /**
  * Navigation data shared by NavList and the app shells. Plain, serialisable data so Server Components
- * (feature manifests) can build it. `icon` is a ReactNode (e.g. `<Users />`) or a name from NAV_ICONS
+ * (feature manifests) can build it. `icon` is a ReactNode (e.g. `<Users />`) or a PascalCase lucide name from NAV_ICONS
  * (see src/components/shell/nav-icons.ts) so manifests can stay JSX-free.
  */
 export interface NavItem {

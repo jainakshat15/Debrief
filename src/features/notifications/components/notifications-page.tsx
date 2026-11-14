@@ -4,10 +4,8 @@ import { getStudentContext, getTeacherContext } from '@/lib/context';
 import { startOfDayInZone } from '@/lib/dates';
 import { featureDisabled } from '@/lib/errors';
 import type { FeatureKey } from '@/lib/features/keys';
-import { logger } from '@/lib/logger';
 import { guardPage } from '@/features/student_portal';
 import { typesFor } from '../catalog';
-import { ensureDigestScheduled } from '../jobs';
 import { listInbox } from '../server/inbox';
 import { loadPreferences, resolveDelivery } from '../server/preferences';
 import { NotificationsCenter } from './notifications-center';
@@ -36,9 +34,6 @@ export async function NotificationsPage({ audience }: { audience: 'teacher' | 's
       listInbox(ctx.userId, { limit: 300 }),
       preferenceLines(ctx.userId, audience, ctx.features),
     ]);
-    if (prefs.dailyDigest) {
-      await ensureDigestScheduled().catch((err: unknown) => logger.warn({ err }, 'notifications: digest scheduling failed'));
-    }
     return (
       <Page>
         <NotificationsCenter

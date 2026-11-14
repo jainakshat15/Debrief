@@ -5,7 +5,11 @@ import { formatDateTime, formatRelative } from '@/lib/dates';
 import type { StudentHomeWidgetProps } from '@/lib/features/types';
 import { dueWork, portalOwners } from '../server/home';
 
-/** "Due next": assignments and quizzes not handed in yet, soonest first. Hidden when no teacher has either on. */
+/**
+ * "Due next": the single block for work on the student home — assignments not handed in yet (or sent back for a
+ * redo) and quizzes not taken yet (or in progress), soonest first. Assignments only from teachers with `assignments`
+ * (+ portal) on, quizzes only from teachers with `quizzes` (+ portal) on; hidden when no teacher has either on.
+ */
 export default async function DueNext(_props: StudentHomeWidgetProps) {
   const ctx = await getStudentContext();
   const [asg, quiz] = await Promise.all([portalOwners(ctx, 'assignments'), portalOwners(ctx, 'quizzes')]);
@@ -40,6 +44,8 @@ export default async function DueNext(_props: StudentHomeWidgetProps) {
               description={`${d.kind === 'quiz' ? 'Quiz' : 'Assignment'} · ${d.teacherName}`}
               trailing={
                 <>
+                  {d.note === 'redo' && <Badge tone="warning">Redo requested</Badge>}
+                  {d.note === 'in_progress' && <Badge tone="warning">In progress</Badge>}
                   {d.dueAt ? (
                     <Badge tone={d.overdue ? 'danger' : 'info'} title={formatDateTime(d.dueAt, { timeZone: ctx.timeZone })}>
                       {d.overdue ? `Overdue · ${formatRelative(d.dueAt, now)}` : `Due ${formatRelative(d.dueAt, now)}`}

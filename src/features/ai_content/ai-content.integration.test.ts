@@ -10,11 +10,11 @@ import type { FeatureKey } from '@/lib/features/keys';
 import { actAs, makeTeacher, platformOn } from '@/lib/testing';
 import { setTeacherFeatures } from '@/lib/tenancy';
 import { loadQuiz } from '@/features/quizzes';
-import { draftQuestionsAction, refineAction, startGenerationAction } from './actions';
+import { draftQuestionsAction, refineAction, retryGenerationAction, startGenerationAction } from './actions';
+import { generateFromClassJob, generateJob } from './jobs';
 import type { AiQuestion } from './schemas';
 import { distribute, sanitizeQuestion, sanitizeQuestions } from './lib/sanitize';
-import { generateFromClassJob } from './jobs';
-import { runGeneration } from './server/generate';
+import { runGeneration, SKIPPED_AI_OFF, SKIPPED_QUIZZES_OFF } from './server/generate';
 
 const ALL: FeatureKey[] = ['content_library', 'ai_content', 'quizzes', 'difficulty'];
 const TEXT = 'Breadth-first search explores a graph level by level using a queue and a visited set to avoid repeats.';
@@ -172,6 +172,57 @@ describe('gating', () => {
     } finally {
       await platformOn(['ai_content'], 'on');
     }
+  });
+
+  it('marks a queued draft skipped (not stuck "queued") when ai_content is turned off before the job runs', async () => {
+    // The runner would skip a feature job without calling the handler, so the job checks the feature itself.
+    expect(generateJob.feature).toBeNull();
+    const teacher = await makeTeacher({ features: ALL });
+    actAs(teacher.user);
+    const r = await startGenerationAction({ type: 'notes', source: 'text', text: TEXT, count: 2 });
+    if (!r.ok) throw new Error(r.error.message);
+    await setTeacherFeatures(teacher.userId, ['content_library', 'quizzes']);
+    expect(await runGeneration(r.data.itemId)).toBe('skipped');
+    let [item] = await getDb().select().from(contentItems).where(eq(contentItems.id, r.data.itemId));
+    expect(item?.generation).toMatchObject({ state: 'skipped', error: SKIPPED_AI_OFF });
+    expect(item?.body).toBeNull();
+    expect(getFakeAiRequests().some((req) => req.task === 'ai_content.generate_notes')).toBe(false);
+    // A second delivery of the same job leaves it alone.
+    expect(await runGeneration(r.data.itemId)).toBe('skipped');
+
+    // Back on: "Try again" queues it and the job writes it.
+    await setTeacherFeatures(teacher.userId, ALL);
+    expect(await retryGenerationAction({ itemId: r.data.itemId })).toMatchObject({ ok: true });
+    [item] = await getDb().select().from(contentItems).where(eq(contentItems.id, r.data.itemId));
+    expect(item?.generation?.state).toBe('queued');
+    registerAiFixture('ai_content.generate_notes', { object: { title: 'BFS', sections: [{ heading: 'Queue', body: 'Use a queue.' }] } });
+    expect(await runGeneration(r.data.itemId)).toBe('done');
+  });
+
+  it('marks a queued quiz skipped when quizzes are turned off before the job runs', async () => {
+    const teacher = await makeTeacher({ features: ALL });
+    actAs(teacher.user);
+    const r = await startGenerationAction({ type: 'quiz', source: 'text', text: TEXT, count: 3 });
+    if (!r.ok) throw new Error(r.error.message);
+    await setTeacherFeatures(teacher.userId, ['content_library', 'ai_content']);
+    expect(await runGeneration(r.data.itemId)).toBe('skipped');
+    const [item] = await getDb().select().from(contentItems).where(eq(contentItems.id, r.data.itemId));
+    expect(item?.generation).toMatchObject({ state: 'skipped', error: SKIPPED_QUIZZES_OFF });
+  });
+
+  it('marks a queued draft skipped when the platform turns ai_content off', async () => {
+    const teacher = await makeTeacher({ features: ALL });
+    actAs(teacher.user);
+    const r = await startGenerationAction({ type: 'notes', source: 'text', text: TEXT, count: 2 });
+    if (!r.ok) throw new Error(r.error.message);
+    await platformOn(['ai_content'], 'off');
+    try {
+      expect(await runGeneration(r.data.itemId)).toBe('skipped');
+    } finally {
+      await platformOn(['ai_content'], 'on');
+    }
+    const [item] = await getDb().select().from(contentItems).where(eq(contentItems.id, r.data.itemId));
+    expect(item?.generation?.state).toBe('skipped');
   });
 
   it('denies refining another workspace’s item', async () => {

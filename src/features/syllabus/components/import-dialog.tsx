@@ -27,6 +27,7 @@ import { toast } from '@/components/ui/toast';
 import { proposeImportAction } from '../actions';
 import { extractSyllabusText, MAX_SYLLABUS_FILE_BYTES } from '../lib/extract-text';
 import type { OutlineDiff } from '../lib/outline';
+import { uploadSyllabusScan } from './upload-scan';
 
 type Source = 'text' | 'file' | 'subject';
 const NEW = '__new';
@@ -38,7 +39,8 @@ export interface ImportResult {
 }
 
 /**
- * "Import with AI": paste text, upload a PDF / Word / text file (read in the browser), or draft from the subject name.
+ * "Import with AI": paste text, upload a PDF / Word / text file (read in the browser; scanned PDFs and photos are
+ * uploaded and read by the AI), or draft from the subject name.
  * Shows the proposed outline against the current one (new vs already there) before anything changes.
  */
 interface ImportDialogProps {
@@ -79,13 +81,35 @@ function ImportFlow({
   const [applying, setApplying] = useState(false);
   const [errors, setErrors] = useState<Record<string, string | undefined>>({});
   const [result, setResult] = useState<ImportResult | null>(null);
+  /** A scanned PDF or photo the AI reads directly (uploaded). */
+  const [scan, setScan] = useState<{ fileId: string; kind: 'pdf' | 'image' } | null>(null);
 
   async function onFiles(next: DropzoneFile[]) {
     const added = next.find((f) => f.file && !files.some((x) => x.id === f.id));
     setFiles(next);
+    setScan(null);
+    if (!next.length) setText('');
     if (!added?.file) return;
     setReading(true);
     const r = await extractSyllabusText(added.file);
+    if (!r.ok && r.reason === 'scan') {
+      const file = added.file;
+      setFiles(next.map((f) => (f.id === added.id ? { ...f, status: 'uploading', progress: 30 } : f)));
+      try {
+        const fileId = await uploadSyllabusScan(file, r.mimeType);
+        setScan({ fileId, kind: r.kind });
+        setText('');
+        setErrors({});
+        setFiles(next.map((f) => (f.id === added.id ? { ...f, status: 'done', progress: 100 } : f)));
+      } catch (error) {
+        const message = error instanceof Error ? error.message : 'Couldn’t upload the file. Try again.';
+        setFiles(next.map((f) => (f.id === added.id ? { ...f, status: 'error', error: message } : f)));
+        setErrors({ text: message });
+      } finally {
+        setReading(false);
+      }
+      return;
+    }
     setReading(false);
     if (!r.ok) {
       setFiles(next.map((f) => (f.id === added.id ? { ...f, status: 'error', error: r.message } : f)));
@@ -100,7 +124,7 @@ function ImportFlow({
   async function read() {
     const local: Record<string, string> = {};
     if (target === NEW && !newName.trim()) local.subjectName = 'Name the new subject.';
-    if (source !== 'subject' && text.trim().length < 20)
+    if (source !== 'subject' && text.trim().length < 20 && !(source === 'file' && scan))
       local.text =
         source === 'file'
           ? 'Upload a file with the syllabus text.'
@@ -111,14 +135,19 @@ function ImportFlow({
       subjectId: target === NEW ? undefined : target,
       subjectName: target === NEW ? newName.trim() : undefined,
       source,
-      text: source === 'subject' ? '' : text,
+      text: source === 'subject' || (source === 'file' && scan) ? '' : text,
       notes: notes || undefined,
+      ...(source === 'file' && scan ? { fileId: scan.fileId } : {}),
     }).catch(() => null);
     setBusy(false);
     if (!r) return toast.error("Couldn't reach Debrief. Try again.");
     if (!r.ok) {
-      const fe = Object.fromEntries(Object.entries(r.error.fieldErrors ?? {}).map(([k, v]) => [k, v[0]]));
+      const fe = Object.fromEntries(
+        Object.entries(r.error.fieldErrors ?? {}).map(([k, v]) => [k === 'file' ? 'text' : k, v[0]]),
+      );
       setErrors(fe);
+      // The scan is gone or unusable: ask for it again.
+      if (r.error.fieldErrors?.file || r.error.code === 'NOT_FOUND') setScan(null);
       if (!Object.keys(fe).length) toast.error(r.error.message);
       return;
     }
@@ -207,11 +236,11 @@ function ImportFlow({
                 <FileDropzone
                   files={files}
                   onFilesChange={(f) => void onFiles(f)}
-                  accept=".pdf,.docx,.txt,.md,text/plain,application/pdf"
+                  accept=".pdf,.docx,.txt,.md,.png,.jpg,.jpeg,.webp,text/plain,application/pdf,image/png,image/jpeg,image/webp"
                   maxSize={MAX_SYLLABUS_FILE_BYTES}
                   maxFiles={1}
-                  title="Drop a PDF, Word (.docx) or text file"
-                  description="Read on your device; only the text is sent. Scans and images have no text to read, so paste instead."
+                  title="Drop a PDF, Word (.docx), text file or a photo"
+                  description="Text files are read on your device and only the text is sent. Scanned PDFs and photos (up to 8 MB) are uploaded so AI can read the pages."
                 />
                 {reading && (
                   <p className="flex items-center gap-2 text-small text-ink-2">
@@ -219,7 +248,15 @@ function ImportFlow({
                   </p>
                 )}
                 {errors.text && <Alert tone="warning">{errors.text}</Alert>}
-                {text && !errors.text && (
+                {scan && !errors.text && (
+                  <p className="flex items-center gap-2 text-small text-ink-2">
+                    <FileText aria-hidden className="size-4" />
+                    {scan.kind === 'pdf'
+                      ? 'Scanned PDF uploaded. AI will read the pages.'
+                      : 'Photo uploaded. AI will read the page.'}
+                  </p>
+                )}
+                {text && !scan && !errors.text && (
                   <p className="flex items-center gap-2 text-small text-ink-2">
                     <FileText aria-hidden className="size-4" /> {text.length.toLocaleString('en-IN')}{' '}
                     characters of text found.

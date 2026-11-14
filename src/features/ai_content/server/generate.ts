@@ -291,14 +291,44 @@ async function setGeneration(itemId: string, patch: Partial<ContentGeneration>, 
   await db.update(contentItems).set({ ...extra, generation: next }).where(eq(contentItems.id, itemId));
 }
 
-/** Job body: writes the content into the draft. Failures are recorded on the item (the teacher can try again). */
+/** Shown on a draft whose job found the feature turned off (the teacher can try again once it's back on). */
+export const SKIPPED_AI_OFF = 'AI-made content was turned off before the AI started on this draft. Turn it on and try again.';
+export const SKIPPED_QUIZZES_OFF = 'Quizzes were turned off before the AI started on this quiz. Turn them on and try again.';
+
+/**
+ * Which feature (if any) blocks this run for the owning teacher. Checked here rather than by the job runner so the
+ * draft can be marked `skipped` instead of staying "queued".
+ */
+async function blockedBy(item: ContentItemRow, type: string): Promise<string | null> {
+  const owner = { teacherId: item.ownerId, orgId: item.orgId };
+  if (!(await isFeatureEnabledFor(owner, 'ai_content'))) return SKIPPED_AI_OFF;
+  if (type === 'quiz' && !(await isFeatureEnabledFor(owner, 'quizzes'))) return SKIPPED_QUIZZES_OFF;
+  return null;
+}
+
+/**
+ * Job body: writes the content into the draft. Failures are recorded on the item (the teacher can try again). When
+ * `ai_content` (or `quizzes` for a quiz) is off for the owner, nothing is generated and the draft is marked `skipped`.
+ */
 export async function runGeneration(itemId: string, signal?: AbortSignal): Promise<'done' | 'failed' | 'skipped'> {
   const db = getDb();
   const [item] = await db.select().from(contentItems).where(eq(contentItems.id, itemId)).limit(1);
   const req = item?.generation?.request;
   if (!item || !req || item.status === 'archived') return 'skipped';
-  if (item.generation?.state === 'done') return 'skipped';
+  if (item.generation?.state === 'done' || item.generation?.state === 'skipped') return 'skipped';
   if (req.type === 'file' || req.type === 'link') return 'skipped';
+  const blocked = await blockedBy(item, req.type);
+  if (blocked) {
+    await setGeneration(itemId, {
+      state: 'skipped',
+      progress: 0,
+      message: null,
+      error: blocked,
+      finishedAt: new Date().toISOString(),
+    });
+    logger.info({ itemId }, 'ai_content: feature off, draft skipped');
+    return 'skipped';
+  }
   try {
     await setGeneration(itemId, { state: 'running', progress: 15, message: 'Reading the material', error: null });
     const [org] = await db.select({ aiMaxTier: organizations.aiMaxTier }).from(organizations).where(eq(organizations.id, item.orgId));

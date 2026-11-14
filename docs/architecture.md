@@ -84,6 +84,7 @@ debrief/
         components/               feature UI
         schemas.ts                zod input schemas shared by forms and actions
         *.test.ts                 tests next to the code
+    proxy.ts                      Next 16 proxy: signed-out redirect, x-pathname header for server components
     worker/index.ts               long-running job worker (Docker modes)
   tests/e2e/                      Playwright specs
 ```
@@ -133,7 +134,9 @@ Every server entry point goes through one of three wrappers. Never write a bare 
   batch's workspace. So a student is always at least in their teacher's workspace (personal or institute).
 - **Batch** — a group of students in one workspace, taught by one or more teachers. Core, not a feature.
 - Teachers work inside one **active workspace** at a time (`/teach`, switcher in the top bar, stored in a cookie and
-  validated on every request). Students see all their batches across workspaces in `/learn`.
+  validated on every request; switching also saves it as the teacher's last-used workspace, so a new device or
+  session opens there — else the most active workspace, else personal). Students see all their batches across
+  workspaces in `/learn`.
 
 ## Feature modularity (the most important rule)
 
@@ -163,12 +166,16 @@ module exposes a `PaymentProvider` interface for later.
 - Every call records `ai_usage` (user, workspace, feature, tier, model, tokens, cost) for metering and the admin
   dashboard. Features must pass their `feature` key.
 - Structured output uses zod schemas (JSON schema mode, validated, one repair retry).
+- Messages can be multimodal: text, images (`https:` or base64 data URLs) and PDFs (OpenRouter `file` parts), e.g.
+  the syllabus import reads scanned PDFs and photos. Features cap attachment sizes.
 - Tests use the `fake` provider (`AI_PROVIDER=fake`) with deterministic fixtures; never hit the network in tests.
 
 ## Background work
 
 Long or external work (bot scheduling, transcript processing, summary and content generation, emails, digests) runs as
-jobs. Server actions enqueue and return immediately; UI shows status from the database. Jobs are idempotent (keyed by
+jobs. Server actions enqueue and return immediately; UI shows status from the database. Recurring work (nightly
+insights, the daily digest) is declared with `defineSchedule` (cron in a time zone) and queued once per period by the
+schedule registry that the worker, the inline poller and the cron route all tick. Jobs are idempotent (keyed by
 `dedupeKey`) because webhooks and retries can deliver twice.
 
 ## Data model (domains → `src/db/schema/*.ts`)

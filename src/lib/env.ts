@@ -1,3 +1,6 @@
+import { createHash } from 'node:crypto';
+import { homedir } from 'node:os';
+import { basename, join } from 'node:path';
 import { z } from 'zod';
 
 /**
@@ -33,6 +36,26 @@ const intWithDefault = (fallback: number, min = 0) =>
       return n;
     });
 
+/**
+ * Default home of local development data (PGlite database, local-fs files): a per-checkout folder in the user's
+ * data directory, OUTSIDE the repository so the dev server's file watcher never sees database writes (Turbopack
+ * re-compiles in a loop when PGlite writes inside the watched tree). Each checkout/worktree gets its own folder.
+ */
+export function defaultDataDir(
+  source: Record<string, string | undefined>,
+  cwd: string = process.cwd(),
+  platform: NodeJS.Platform = process.platform,
+): string {
+  const base =
+    platform === 'win32'
+      ? (source.LOCALAPPDATA ?? join(homedir(), 'AppData', 'Local'))
+      : platform === 'darwin'
+        ? join(homedir(), 'Library', 'Application Support')
+        : (source.XDG_DATA_HOME ?? join(homedir(), '.local', 'share'));
+  const slug = `${basename(cwd).replace(/[^\w.-]+/g, '-') || 'app'}-${createHash('sha256').update(cwd).digest('hex').slice(0, 8)}`;
+  return join(base, 'debrief', slug);
+}
+
 export const RECALL_REGIONS = ['us-east-1', 'us-west-2', 'eu-central-1', 'ap-northeast-1'] as const;
 export type RecallRegion = (typeof RECALL_REGIONS)[number];
 
@@ -42,6 +65,7 @@ const rawSchema = z.object({
   NEXT_PUBLIC_APP_URL: optionalString,
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).optional(),
 
+  DATA_DIR: optionalString,
   DATABASE_URL: optionalString,
   DB_POOL_MAX: intWithDefault(10, 1),
   DB_AUTO_MIGRATE: bool,
@@ -51,6 +75,8 @@ const rawSchema = z.object({
   GOOGLE_CLIENT_ID: optionalString,
   GOOGLE_CLIENT_SECRET: optionalString,
   AUTH_REQUIRE_EMAIL_VERIFICATION: bool,
+  AUTH_RATE_LIMIT: bool,
+  AUTH_SIGN_IN_MAX_PER_MINUTE: intWithDefault(10, 1),
 
   AI_PROVIDER: z.enum(['openrouter', 'fake']).optional(),
   OPENROUTER_API_KEY: optionalString,
@@ -73,7 +99,7 @@ const rawSchema = z.object({
   S3_ACCESS_KEY_ID: optionalString,
   S3_SECRET_ACCESS_KEY: optionalString,
   S3_FORCE_PATH_STYLE: bool,
-  LOCAL_FILES_DIR: z.string().default('.data/files'),
+  LOCAL_FILES_DIR: optionalString,
   MAX_UPLOAD_MB: intWithDefault(2048, 1),
 
   EMAIL_PROVIDER: z.enum(['resend', 'console']).optional(),
@@ -105,6 +131,8 @@ export interface ServerEnv {
     url: string;
     requireEmailVerification: boolean;
     google: { clientId: string; clientSecret: string } | null;
+    /** Better Auth rate limits (sign-in, sign-up, password reset). */
+    rateLimit: { enabled: boolean; signInPerMinute: number };
   };
   ai: {
     provider: 'openrouter' | 'fake';
@@ -179,7 +207,8 @@ export function parseEnv(source: Record<string, string | undefined>): ServerEnv 
   }
 
   // ----- database -----
-  const dbUrl = e.DATABASE_URL ?? (isTest ? 'pglite://memory' : 'pglite://.data/pglite');
+  const dataDir = e.DATA_DIR ?? defaultDataDir(source);
+  const dbUrl = e.DATABASE_URL ?? (isTest ? 'pglite://memory' : `pglite://${join(dataDir, 'pglite')}`);
   let dbKind: 'postgres' | 'pglite';
   let pgliteDir: string | null = null;
   if (dbUrl.startsWith('pglite://')) {
@@ -249,7 +278,7 @@ export function parseEnv(source: Record<string, string | undefined>): ServerEnv 
   } else if (storageProvider === 'local-fs') {
     if (isProd)
       problems.push('STORAGE_PROVIDER=local-fs is for development only; configure S3 in production');
-    storage = { provider: 'local-fs', dir: e.LOCAL_FILES_DIR, maxUploadBytes };
+    storage = { provider: 'local-fs', dir: e.LOCAL_FILES_DIR ?? join(dataDir, 'files'), maxUploadBytes };
   } else {
     storage = { provider: 'none', maxUploadBytes };
   }
@@ -290,6 +319,10 @@ export function parseEnv(source: Record<string, string | undefined>): ServerEnv 
         e.GOOGLE_CLIENT_ID && e.GOOGLE_CLIENT_SECRET
           ? { clientId: e.GOOGLE_CLIENT_ID, clientSecret: e.GOOGLE_CLIENT_SECRET }
           : null,
+      rateLimit: {
+        enabled: e.AUTH_RATE_LIMIT ?? (isProd && !isTest),
+        signInPerMinute: e.AUTH_SIGN_IN_MAX_PER_MINUTE,
+      },
     },
     ai: {
       provider: aiProvider ?? 'fake',

@@ -37,7 +37,9 @@ export function toItemDTO(row: LibraryRow, difficultyOn: boolean): LibraryItemDT
     done: row.done,
     opened: row.opened,
     count: row.count,
-    generating: state === 'queued' || state === 'running' || state === 'failed' ? state : null,
+    averagePercent: row.averagePercent,
+    generating:
+      state === 'queued' || state === 'running' || state === 'failed' || state === 'skipped' ? state : null,
     createdAt: row.createdAt.toISOString(),
   };
 }

@@ -1,6 +1,13 @@
 import { deflateRawSync, deflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { docxToText, extractSyllabusText, pdfToText, textFromContentStream } from './extract-text';
+import {
+  docxToText,
+  extractSyllabusText,
+  isSyllabusScanMime,
+  MAX_SYLLABUS_SCAN_BYTES,
+  pdfToText,
+  textFromContentStream,
+} from './extract-text';
 import { heuristicOutline } from './heuristic';
 import { diffOutline, mergeOutline, planOutlineSave } from './outline';
 
@@ -92,9 +99,24 @@ describe('file text extraction', () => {
   });
 
   it('explains unsupported files', async () => {
-    const file = { name: 'scan.png', type: 'image/png', size: 10, arrayBuffer: async () => new ArrayBuffer(10) };
+    const file = { name: 'notes.heic', type: 'image/heic', size: 10, arrayBuffer: async () => new ArrayBuffer(10) };
     expect(await extractSyllabusText(file)).toMatchObject({ ok: false, reason: 'unsupported' });
     const txt = { name: 'a.txt', type: 'text/plain', size: 5, arrayBuffer: async () => new TextEncoder().encode('Hello').buffer };
     expect(await extractSyllabusText(txt)).toEqual({ ok: true, text: 'Hello', kind: 'text' });
+  });
+
+  it('sends photos and scanned PDFs to the AI (within the size cap)', async () => {
+    const photo = { name: 'scan.JPG', type: '', size: 10, arrayBuffer: async () => new ArrayBuffer(10) };
+    expect(await extractSyllabusText(photo)).toMatchObject({ ok: false, reason: 'scan', kind: 'image', mimeType: 'image/jpeg' });
+    const bigPhoto = { name: 'scan.png', type: 'image/png', size: MAX_SYLLABUS_SCAN_BYTES + 1, arrayBuffer: async () => new ArrayBuffer(1) };
+    expect(await extractSyllabusText(bigPhoto)).toMatchObject({ ok: false, reason: 'too_large' });
+
+    const scanned = new TextEncoder().encode(['%PDF-1.4', '1 0 obj', '<< /Type /XObject /Subtype /Image >>', 'endobj', '%%EOF'].join(String.fromCharCode(10)));
+    const pdf = { name: 'syllabus.pdf', type: 'application/pdf', size: scanned.length, arrayBuffer: async () => scanned.buffer };
+    expect(await extractSyllabusText(pdf)).toMatchObject({ ok: false, reason: 'scan', kind: 'pdf', mimeType: 'application/pdf' });
+    const bigPdf = { ...pdf, size: MAX_SYLLABUS_SCAN_BYTES + 1 };
+    expect(await extractSyllabusText(bigPdf)).toMatchObject({ ok: false, reason: 'too_large' });
+    expect(isSyllabusScanMime('image/webp')).toBe(true);
+    expect(isSyllabusScanMime('image/gif')).toBe(false);
   });
 });

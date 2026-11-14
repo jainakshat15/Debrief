@@ -28,7 +28,8 @@ const toasterStyle = {
 } as CSSProperties;
 
 /**
- * Mount once (the root layout does). Bottom-right on desktop; on phones bottom-center, above the tab bar.
+ * Mount once (the root layout does). Bottom-right on desktop; on phones bottom-center, above the tab bar and above
+ * any sticky footer action bar (elements with `data-sticky-footer` raise `--toast-bottom`, see globals.css).
  */
 export function Toaster() {
   const { resolvedTheme } = useTheme();
@@ -40,8 +41,8 @@ export function Toaster() {
       richColors={false}
       visibleToasts={4}
       style={toasterStyle}
-      offset={{ bottom: "calc(16px + var(--mob-bottom))", right: "16px" }}
-      mobileOffset={{ bottom: "calc(12px + var(--mob-bottom))", left: "12px", right: "12px" }}
+      offset={{ bottom: "calc(16px + var(--mob-bottom) + var(--toast-bottom))", right: "16px" }}
+      mobileOffset={{ bottom: "calc(12px + var(--mob-bottom) + var(--toast-bottom))", left: "12px", right: "12px" }}
       containerAriaLabel="Notifications"
       icons={{
         success: <CircleCheck className="size-[18px] text-success" aria-hidden />,

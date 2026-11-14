@@ -18,11 +18,12 @@ export const manifest = {
   /**
    * Built-in blocks of the student home. Each block re-checks its owning feature per teacher (student side + portal)
    * and returns null when no teacher has it on. See docs/features/student_portal.md for the widget contract.
+   * One block per concept: "Your classes" is scheduling's (`scheduling.upcoming-classes`, order 11); work from
+   * assignments and quizzes is only here, in "Due next".
    */
   studentHomeWidgets: [
     { id: 'student_portal.overview', order: 0, load: () => import('./components/overview.contribution') },
     { id: 'student_portal.due-next', order: 10, load: () => import('./components/due-next.contribution') },
-    { id: 'student_portal.your-classes', order: 11, load: () => import('./components/your-classes.contribution') },
     {
       id: 'student_portal.latest-summaries',
       order: 30,

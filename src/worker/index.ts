@@ -4,7 +4,7 @@
  * down gracefully on SIGTERM/SIGINT (in-flight jobs get a grace period, then are aborted and retried later).
  * Run any number of workers side by side. With PGlite the database file can't be shared with a running app.
  */
-import { jobRegistry } from '@/features/jobs';
+import { jobRegistry, jobScheduler } from '@/features/jobs';
 import { installPlatformHooks } from '@/features/platform-hooks';
 import { closeDb, migrateDb } from '@/lib/db';
 import { getEnv } from '@/lib/env';
@@ -29,7 +29,7 @@ async function main(): Promise<void> {
   process.once('SIGTERM', () => stop('SIGTERM'));
   process.once('SIGINT', () => stop('SIGINT'));
 
-  await runWorker(jobRegistry, { signal: controller.signal });
+  await runWorker(jobRegistry, { signal: controller.signal, scheduler: jobScheduler });
   await closeDb();
 }
 

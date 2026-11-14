@@ -77,6 +77,51 @@ export async function myStudents(scope: InsightScope, db: Db = getDb()): Promise
   return [...byId.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
 
+/**
+ * Roster students of the workspace who are in no (live) batch: no active enrollment in a batch that isn't archived.
+ * Workspace owners/admins see all of them; other teachers only the ones they added themselves (they can't manage
+ * anyone else's roster rows). Not "my students" for flags — they only appear on the Students page and profile.
+ */
+export async function unbatchedStudents(
+  scope: InsightScope & { isOrgAdmin: boolean },
+  db: Db = getDb(),
+): Promise<MyStudent[]> {
+  const conds = [eq(students.orgId, scope.orgId), isNull(students.archivedAt)];
+  if (!scope.isOrgAdmin) conds.push(eq(students.addedById, scope.teacherId));
+  const roster = await db
+    .select({
+      id: students.id,
+      name: students.name,
+      email: students.email,
+      phone: students.phone,
+      userId: students.userId,
+      joinedAt: students.createdAt,
+    })
+    .from(students)
+    .where(and(...conds));
+  if (!roster.length) return [];
+  const enrolled = await db
+    .selectDistinct({ studentId: enrollments.studentId })
+    .from(enrollments)
+    .innerJoin(batches, eq(batches.id, enrollments.batchId))
+    .where(
+      and(
+        eq(enrollments.orgId, scope.orgId),
+        eq(enrollments.status, 'active'),
+        isNull(batches.archivedAt),
+        inArray(
+          enrollments.studentId,
+          roster.map((r) => r.id),
+        ),
+      ),
+    );
+  const inBatch = new Set(enrolled.map((e) => e.studentId));
+  return roster
+    .filter((r) => !inBatch.has(r.id))
+    .map((r) => ({ ...r, batches: [] }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
 export async function loadThresholds(userId: string, db: Db = getDb()): Promise<RiskThresholds> {
   const [row] = await db.select().from(insightSettings).where(eq(insightSettings.userId, userId)).limit(1);
   if (!row) return DEFAULT_THRESHOLDS;

@@ -1,16 +1,43 @@
 /**
  * Pulls plain text out of a syllabus file in the browser (no upload needed): .txt/.md/.csv, .docx (zip →
- * word/document.xml) and text-based PDFs (Flate streams → text operators). Scanned PDFs and images have no text
- * layer; the caller asks the teacher to paste the text instead. Uses only web APIs (DecompressionStream), so it also
- * runs in Node for tests.
+ * word/document.xml) and text-based PDFs (Flate streams → text operators). Scanned PDFs and photos have no text
+ * layer: they come back as `reason: 'scan'` and the dialog uploads them so the AI reads the pages (multimodal),
+ * within `MAX_SYLLABUS_SCAN_BYTES`. Uses only web APIs (DecompressionStream), so it also runs in Node for tests.
  */
 
 export const MAX_SYLLABUS_FILE_BYTES = 10 * 1024 * 1024;
 export const MAX_SYLLABUS_TEXT = 40_000;
+/** Largest scan or photo the AI reads directly (sent inline to the model; larger requests get slow and costly). */
+export const MAX_SYLLABUS_SCAN_BYTES = 8 * 1024 * 1024;
+/** Photo types the AI can read. */
+export const SYLLABUS_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp'] as const;
+export type SyllabusScanMime = (typeof SYLLABUS_IMAGE_TYPES)[number] | 'application/pdf';
+
+export function isSyllabusScanMime(mime: string): mime is SyllabusScanMime {
+  return mime === 'application/pdf' || (SYLLABUS_IMAGE_TYPES as readonly string[]).includes(mime);
+}
+
+const IMAGE_EXT: Record<string, (typeof SYLLABUS_IMAGE_TYPES)[number]> = {
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  webp: 'image/webp',
+};
 
 export type ExtractResult =
   | { ok: true; text: string; kind: 'text' | 'docx' | 'pdf' }
+  | {
+      ok: false;
+      /** A scanned PDF or a photo: no text layer, the AI reads the pages instead. */
+      reason: 'scan';
+      kind: 'pdf' | 'image';
+      mimeType: SyllabusScanMime;
+      message: string;
+    }
   | { ok: false; reason: 'unsupported' | 'empty' | 'too_large' | 'unreadable'; message: string };
+
+const SCAN_TOO_LARGE =
+  'This looks like a scan or photo, and it is over 8 MB, so AI can’t read it directly. Split it into smaller files, or paste the text.';
 
 async function inflate(data: Uint8Array, format: 'deflate' | 'deflate-raw'): Promise<Uint8Array> {
   const stream = new Blob([data as BlobPart]).stream().pipeThrough(new DecompressionStream(format));
@@ -143,6 +170,20 @@ export async function extractSyllabusText(file: { name: string; type: string; si
   if (file.size > MAX_SYLLABUS_FILE_BYTES)
     return { ok: false, reason: 'too_large', message: 'That file is over 10 MB. Paste the syllabus text instead.' };
   const name = file.name.toLowerCase();
+  const imageMime =
+    (SYLLABUS_IMAGE_TYPES as readonly string[]).includes(file.type)
+      ? (file.type as (typeof SYLLABUS_IMAGE_TYPES)[number])
+      : IMAGE_EXT[name.split('.').pop() ?? ''];
+  if (imageMime) {
+    if (file.size > MAX_SYLLABUS_SCAN_BYTES) return { ok: false, reason: 'too_large', message: SCAN_TOO_LARGE };
+    return {
+      ok: false,
+      reason: 'scan',
+      kind: 'image',
+      mimeType: imageMime,
+      message: 'A photo of the syllabus: AI will read the page.',
+    };
+  }
   const buf = new Uint8Array(await file.arrayBuffer());
   try {
     let text = '';
@@ -159,10 +200,21 @@ export async function extractSyllabusText(file: { name: string; type: string; si
       return {
         ok: false,
         reason: 'unsupported',
-        message: 'Images and this file type have no text Debrief can read. Upload a PDF, Word (.docx) or text file, or paste the text.',
+        message:
+          'Debrief can’t read this file type. Upload a PDF, Word (.docx), text file or a photo (PNG, JPEG, WebP), or paste the text.',
       };
     }
     text = text.trim();
+    if (!text && kind === 'pdf') {
+      if (file.size > MAX_SYLLABUS_SCAN_BYTES) return { ok: false, reason: 'too_large', message: SCAN_TOO_LARGE };
+      return {
+        ok: false,
+        reason: 'scan',
+        kind: 'pdf',
+        mimeType: 'application/pdf',
+        message: 'This PDF is a scan (no text layer): AI will read the pages.',
+      };
+    }
     if (!text)
       return {
         ok: false,

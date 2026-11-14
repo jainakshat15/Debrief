@@ -11,7 +11,10 @@ teacher to review; nothing reaches students until they share it.
   (friendly / neutral / exam-style), extra instructions. "Start from scratch" opens the empty editor instead.
 - **Runs as a job** (`ai_content.generate`): the draft item is created straight away with `generation.state = queued`;
   the job moves it through `running` (progress + message) to `done` or `failed` (error + "Try again"). The item page
-  polls the status.
+  polls the status. If `ai_content` (or `quizzes`, for a quiz) is turned off for the owner before the job starts, the
+  draft becomes `skipped` with a message ("AI-made content was turned off before the AI started on this draft…"):
+  the library shows a "Not written" badge, the item page stops polling and shows the message with "Try again" (once
+  the feature is back on), and the teacher can also edit the empty draft by hand.
 - **Refine** saved items: make it easier / harder / shorter, add examples, write it again, or a custom instruction.
   History is kept on the item.
 - **Quiz builder helpers**: "Add questions with AI" (not saved until the teacher saves) and "Regenerate" one question.
@@ -27,19 +30,23 @@ clear message.
 
 ## Data
 
-No new tables: `content_items.source = 'ai'`, `generation` JSON (`state`, `progress`, `message`, `error`, `request`,
+No new tables: `content_items.source = 'ai'`, `generation` JSON (`state`: queued / running / done / failed /
+skipped, `progress`, `message`, `error`, `request`,
 `repaired`, `model`, `tier`, `history`).
 
 ## Gating
 
-Every action `feature: 'ai_content'`; quiz generation also requires `quizzes`; the job re-checks the feature (skipped
-when off); UI entry points (Create with AI, refine menu, builder AI panel, regenerate) render only when on; assistant
+Every action `feature: 'ai_content'`; quiz generation also requires `quizzes`; the `ai_content.generate` job
+deliberately declares no `feature` (the runner would complete it as skipped without calling the handler, leaving the
+draft "queued"): `runGeneration` re-checks `ai_content` (and `quizzes` for a quiz) for the owner itself and marks the
+draft `skipped` without calling the AI; UI entry points (Create with AI, refine menu, builder AI panel, regenerate) render only when on; assistant
 tools `ai_content_make_quiz`, `ai_content_generate_for_class` are offered only when on.
 
 ## Tests
 
 `ai-content.integration.test.ts`: sanitize repairs, difficulty assignment (incl. off), topic distribution; quiz
-generation through the job with an invalid first answer repaired; unusable output → failed state; notes + refine;
+generation through the job with an invalid first answer repaired; unusable output → failed state; notes + refine; a queued draft becomes `skipped` (no AI call) when `ai_content` is
+turned off by the teacher or the platform, or `quizzes` for a quiz, and "Try again" writes it once it's back on;
 gating (ai_content off, quizzes off for quiz type, platform off); cross-tenant refine denied. Fake provider fixtures
 only, no network.
 

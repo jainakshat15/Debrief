@@ -1,6 +1,6 @@
 import { and, eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { grades, jobs, quizAttempts } from '@/db/schema';
+import { chapters, grades, jobs, quizAttempts, subjects, topics } from '@/db/schema';
 import { getStudentContext, getTeacherContext } from '@/lib/context';
 import { getDb } from '@/lib/db';
 import { createTestDb, type TestDb } from '@/lib/db/test-db';
@@ -227,6 +227,65 @@ describe('quiz flow', () => {
     await submitAttempt(sctx, attemptId);
     const r = await getAttemptResult(sctx, attemptId);
     expect(r).toMatchObject({ visible: false, score: null, review: [] });
+  });
+});
+
+describe('sections, topic names and library score', () => {
+  it('saves question sections, shows topic names on the intro and averages best scores in the library', async () => {
+    const teacher = await makeTeacher({ features: ALL });
+    const student = await makeStudent({ orgId: teacher.orgId, teacherId: teacher.userId, name: 'Arjun Rao' });
+    const db = getDb();
+    const [subject] = await db
+      .insert(subjects)
+      .values({ orgId: teacher.orgId, ownerId: teacher.userId, name: 'Algorithms' })
+      .returning();
+    const [chapter] = await db
+      .insert(chapters)
+      .values({ orgId: teacher.orgId, subjectId: subject!.id, name: 'Graphs' })
+      .returning();
+    const [bfs, dfs] = await db
+      .insert(topics)
+      .values([
+        { orgId: teacher.orgId, subjectId: subject!.id, chapterId: chapter!.id, name: 'BFS', position: 0 },
+        { orgId: teacher.orgId, subjectId: subject!.id, chapterId: chapter!.id, name: 'DFS', position: 1 },
+      ])
+      .returning();
+    actAs(teacher.user);
+    const tctx = await getTeacherContext();
+    const { itemId } = await saveQuiz(tctx, {
+      title: 'Traversals',
+      status: 'ready',
+      topicIds: [],
+      settings: { timerMode: 'none', attemptsAllowed: 2 },
+      questions: [
+        { kind: 'true_false', prompt: 'BFS uses a queue.', options: ['True', 'False'], correctIndexes: [0], marks: 1, topicId: dfs!.id, section: 'Part A' },
+        { kind: 'true_false', prompt: 'DFS uses a queue.', options: ['True', 'False'], correctIndexes: [1], marks: 1, topicId: bfs!.id, section: '  ' },
+      ],
+    });
+    const forEdit = await getQuizForEdit(tctx, itemId);
+    expect(forEdit.questions.map((q) => q.section)).toEqual(['Part A', null]);
+    await shareItems(tctx, { itemIds: [itemId], batchIds: [student.batchId], studentIds: [] });
+
+    // No item topics: the intro lists the questions' topics by name, in question order.
+    const sctx = await asStudent(student.user);
+    const intro = await getQuizIntro(sctx, itemId);
+    expect(intro.topicNames).toEqual(['DFS', 'BFS']);
+    expect(JSON.stringify(intro.topicNames)).not.toContain('top_');
+
+    const { attemptId } = await startAttempt(sctx, itemId);
+    const view = await getAttemptView(sctx, attemptId);
+    expect(view.questions.find((q) => q.prompt.startsWith('BFS'))?.section).toBe('Part A');
+    for (const q of view.questions) await saveAnswer(sctx, { attemptId, questionId: q.id, selected: [0] });
+    await submitAttempt(sctx, attemptId); // 1 of 2 → 50%
+    const second = await startAttempt(await asStudent(student.user), itemId);
+    const view2 = await getAttemptView(sctx, second.attemptId);
+    for (const q of view2.questions)
+      await saveAnswer(sctx, { attemptId: second.attemptId, questionId: q.id, selected: q.prompt.startsWith('BFS') ? [0] : [1] });
+    await submitAttempt(sctx, second.attemptId); // best 100%
+
+    actAs(teacher.user);
+    const lib = await listLibrary(await getTeacherContext());
+    expect(lib.find((r) => r.id === itemId)?.averagePercent).toBe(100);
   });
 });
 

@@ -1,6 +1,13 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { jobs, memberships, notifications, organizations, usageEvents } from '@/db/schema';
+import {
+  jobs,
+  memberships,
+  notificationPreferences,
+  notifications,
+  organizations,
+  usageEvents,
+} from '@/db/schema';
 import { audit } from '@/lib/audit';
 import { teacherMonthlyCost } from '@/lib/billing';
 import { getDb } from '@/lib/db';
@@ -91,7 +98,7 @@ describe('notify', () => {
       href: '/learn/work',
       email: true,
     });
-    expect(r).toEqual({ delivered: 1, emailed: 1, suppressed: false });
+    expect(r).toEqual({ delivered: 1, emailed: 1, suppressed: false, muted: 0 });
     expect(await unreadCount(s.userId)).toBe(1);
     const queued = await getDb().select().from(jobs).where(eq(jobs.name, 'notifications.send_email'));
     expect(queued).toHaveLength(1);
@@ -122,9 +129,81 @@ describe('notify', () => {
     const rows = await getDb().select().from(notifications).where(eq(notifications.userId, teacher.userId));
     expect(rows).toHaveLength(0);
   });
+
+  it("applies each recipient's preferences: exact type, then whole feature, then the caller's default", async () => {
+    const teacher = await makeTeacher({ features: ['assignments', 'notifications', 'student_portal'] });
+    await platformOn(['assignments', 'notifications', 'student_portal']);
+    const [plain, emailOnly, muted, inAppOnly] = await Promise.all(
+      [0, 1, 2, 3].map(() => makeStudent({ orgId: teacher.orgId, teacherId: teacher.userId })),
+    );
+    await getDb()
+      .insert(notificationPreferences)
+      .values([
+        { userId: emailOnly!.userId, type: 'assignments.graded', inApp: false, email: true },
+        { userId: muted!.userId, type: 'assignments', inApp: false, email: false },
+        { userId: inAppOnly!.userId, type: 'assignments', inApp: true, email: false },
+      ]);
+    const before = (await getDb().select().from(jobs).where(eq(jobs.name, 'notifications.send_email'))).length;
+    const r = await notify({
+      feature: 'assignments',
+      type: 'assignments.graded',
+      orgId: teacher.orgId,
+      teacherId: teacher.userId,
+      audience: 'student',
+      userIds: [plain!.userId, emailOnly!.userId, muted!.userId, inAppOnly!.userId],
+      title: 'Your work was graded',
+      href: '/learn/assignments',
+      email: { actionLabel: 'See your grade' },
+    });
+    expect(r).toEqual({ delivered: 2, emailed: 2, suppressed: false, muted: 1 });
+    const rows = await getDb().select().from(notifications).where(eq(notifications.title, 'Your work was graded'));
+    const byUser = new Map(rows.map((n) => [n.userId, n]));
+    expect(byUser.get(plain!.userId)?.emailedAt).toBeInstanceOf(Date);
+    expect(byUser.get(inAppOnly!.userId)?.emailedAt).toBeNull();
+    expect(byUser.has(emailOnly!.userId)).toBe(false);
+    expect(byUser.has(muted!.userId)).toBe(false);
+    const queued = await getDb().select().from(jobs).where(eq(jobs.name, 'notifications.send_email'));
+    expect(queued.length - before).toBe(2);
+
+    // Opt-in email (byDefault: false): only people who chose email get one.
+    const optIn = await notify({
+      feature: 'assignments',
+      type: 'assignments.graded',
+      orgId: teacher.orgId,
+      teacherId: teacher.userId,
+      audience: 'student',
+      userIds: [plain!.userId, emailOnly!.userId],
+      title: 'Second',
+      email: { byDefault: false },
+    });
+    expect(optIn).toMatchObject({ delivered: 1, emailed: 1 });
+
+    expect(
+      await notify({
+        feature: 'assignments',
+        type: 'assignments.graded',
+        orgId: teacher.orgId,
+        teacherId: teacher.userId,
+        audience: 'student',
+        userIds: [muted!.userId],
+        title: 'Nobody',
+      }),
+    ).toMatchObject({ suppressed: true, reason: 'muted' });
+  });
 });
 
 describe('usage + audit + billing', () => {
+  it('records platform.signed_in with the person’s main role', async () => {
+    const { trackSignIn } = await import('@/lib/auth/server');
+    const teacher = await makeTeacher();
+    const s = await makeStudent({ orgId: teacher.orgId, teacherId: teacher.userId });
+    await trackSignIn(teacher.userId);
+    await trackSignIn(s.userId);
+    const rows = await getDb().select().from(usageEvents).where(eq(usageEvents.event, 'platform.signed_in'));
+    expect(rows.find((r) => r.userId === teacher.userId)).toMatchObject({ role: 'teacher', orgId: teacher.orgId });
+    expect(rows.find((r) => r.userId === s.userId)).toMatchObject({ role: 'student' });
+  });
+
   it('tracks events and aggregates them for the dashboard', async () => {
     const teacher = await makeTeacher({ features: ['quizzes', 'content_library', 'student_portal'] });
     const s = await makeStudent({ orgId: teacher.orgId, teacherId: teacher.userId });

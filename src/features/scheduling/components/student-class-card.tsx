@@ -14,6 +14,7 @@ export function StudentClassCard({
   timeZone: string;
   rsvp?: 'pending' | 'accepted' | 'declined' | null;
 }) {
+  const live = c.phase === 'live';
   const upcoming = c.phase === 'upcoming';
   const crumb = syllabusCrumb(c);
   return (
@@ -23,13 +24,19 @@ export function StudentClassCard({
         className={cn('grid gap-2', c.status === 'cancelled' && 'opacity-75')}
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <Badge tone={upcoming ? 'info' : 'neutral'}>
-            {upcoming ? 'Upcoming · ' : ''}
-            {formatDateTime(c.startsAt, { timeZone })}
-          </Badge>
+          {live ? (
+            <Badge tone="danger" dot="pulse">
+              Live now · {formatDateTime(c.startsAt, { timeZone })}
+            </Badge>
+          ) : (
+            <Badge tone={upcoming ? 'info' : 'neutral'}>
+              {upcoming ? 'Upcoming · ' : ''}
+              {formatDateTime(c.startsAt, { timeZone })}
+            </Badge>
+          )}
           {upcoming && rsvp === 'accepted' && <Badge tone="success">Going</Badge>}
           {upcoming && rsvp === 'declined' && <Badge tone="danger">Can’t make it</Badge>}
-          {!upcoming && <ClassStatusBadge status={c.status} upcoming={false} audience="student" />}
+          {!upcoming && !live && <ClassStatusBadge status={c.status} upcoming={false} audience="student" />}
         </div>
         <span className="font-display text-h4 text-ink">{c.title}</span>
         <div className="flex flex-wrap items-center gap-1.5">

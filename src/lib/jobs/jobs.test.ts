@@ -9,6 +9,7 @@ import { makeTeacher, platformOn } from '@/lib/testing';
 import { createJobRegistry, defineJob } from './define';
 import { enqueue } from './queue';
 import { claimJobs, drainJobs, reapStuckJobs, runWorker } from './runner';
+import { createScheduler, defineSchedule, scheduleDedupeKey } from './schedule';
 
 let t: TestDb;
 beforeAll(async () => {
@@ -173,5 +174,49 @@ describe('job queue', () => {
     controller.abort();
     await done;
     expect(seen).toContain('w');
+  });
+});
+
+describe('schedule registry', () => {
+  const daily = defineSchedule({
+    job: ok,
+    cron: '0 18 * * *',
+    timeZone: 'Asia/Kolkata',
+    payload: (firesAt) => ({ v: firesAt.toISOString() }),
+  });
+
+  it('queues the next run once per period, however often and from however many processes it ticks', async () => {
+    const now = new Date('2026-11-14T05:00:00Z');
+    const a = createScheduler([daily], registry);
+    const b = createScheduler([daily], registry);
+    expect(await a.tick(now)).toBe(1);
+    expect(await a.tick(now)).toBe(0);
+    expect(await b.tick(new Date(now.getTime() + 60_000))).toBe(0);
+    const queued = await getDb().select().from(jobs).where(eq(jobs.name, 'test.ok'));
+    expect(queued).toHaveLength(1);
+    expect(queued[0]?.runAt.toISOString()).toBe('2026-11-14T12:30:00.000Z');
+    expect(queued[0]?.dedupeKey).toBe(scheduleDedupeKey(daily, new Date('2026-11-14T12:30:00Z')));
+    expect(queued[0]?.payload).toEqual({ v: '2026-11-14T12:30:00.000Z' });
+
+    // Once the run time has passed, the following period is queued.
+    expect(await a.tick(new Date('2026-11-14T12:31:00Z'))).toBe(1);
+    expect(await getDb().select().from(jobs).where(eq(jobs.name, 'test.ok'))).toHaveLength(2);
+  });
+
+  it('drainJobs ticks the scheduler before draining', async () => {
+    const scheduler = createScheduler([daily], registry);
+    await drainJobs(registry, { scheduler });
+    const queued = await getDb().select().from(jobs).where(eq(jobs.name, 'test.ok'));
+    expect(queued).toHaveLength(1);
+    expect(queued[0]?.status).toBe('queued');
+    expect(queued[0]!.runAt.getTime()).toBeGreaterThan(Date.now());
+  });
+
+  it('rejects bad definitions', () => {
+    expect(() => defineSchedule({ job: ok, cron: '0 25 * * *' })).toThrow(/hour/);
+    expect(() => defineSchedule({ job: ok, cron: '0 1 * * *', timeZone: 'Mars/Base' })).toThrow(/time zone/);
+    expect(() => defineSchedule({ job: ok, cron: '0 1 * * *' })).toThrow(/payload/);
+    expect(() => createScheduler([daily, daily])).toThrow(/Duplicate/);
+    expect(() => createScheduler([daily], createJobRegistry([flaky]))).toThrow(/not in the job registry/);
   });
 });

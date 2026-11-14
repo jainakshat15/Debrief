@@ -7,22 +7,24 @@ import { teacherPage } from '@/features/content_library/page-guards';
 import { teacherBatches } from '@/features/content_library/server/audience';
 import { flagsOf, toClassDTO, toItemDTO } from '@/features/content_library/server/dto';
 import { listLibrary, loadSyllabusTree, teacherClasses } from '@/features/content_library/server/items';
+import { parseLibraryQuery } from '@/features/content_library/lib/library-query';
 
 export const metadata: Metadata = { title: 'Content library' };
 
-export default function LibraryRoute() {
+export default function LibraryRoute({ searchParams }: PageProps<'/teach/library'>) {
   return (
     <Suspense fallback={<SkeletonPage label="Loading your library" />}>
-      <LibraryPage />
+      <LibraryPage searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function LibraryPage() {
+async function LibraryPage({ searchParams }: { searchParams: PageProps<'/teach/library'>['searchParams'] }) {
   const guard = await teacherPage('/teach/library', ['content_library']);
   if (!guard.ok) return guard.node;
   const { ctx } = guard;
   const flags = flagsOf(ctx);
+  const initialQuery = parseLibraryQuery(await searchParams);
   const [items, syllabus, classes, batches] = await Promise.all([
     listLibrary(ctx),
     loadSyllabusTree(ctx),
@@ -43,6 +45,7 @@ async function LibraryPage() {
         classes={classDTOs}
         batches={batches}
         flags={flags}
+        initialQuery={initialQuery}
       />
     </Page>
   );

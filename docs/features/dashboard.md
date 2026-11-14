@@ -13,9 +13,9 @@ Each counter is contributed by the feature that owns its data, in its `manifest.
 
 | Order | Widget id | Owner | Counts | Links to |
 |---|---|---|---|---|
-| 10 | `assignments.work-to-grade` | assignments | submissions waiting for marks + open regrade requests; with `quizzes` on, submitted quiz attempts whose `score` is still null (answers only a person can mark) | `/teach/grading` |
+| 10 | `assignments.work-to-grade` | assignments | submissions waiting for marks + open regrade requests; with `quizzes` on, quiz attempts with written answers waiting for marks, read through quizzes' public `listUngradedQuizAnswers` (one per attempt) | `/teach/grading` |
 | 20 | `summaries.classes-to-review` | summaries | the teacher's classes with `status = 'needs_review'` | `/teach/classes?status=needs_review` |
-| 30 | `messaging.waiting-for-reply` | messaging | unread messages from others in the teacher's conversations (`messages.created_at ≥ conversation_members.last_read_at`), plus open class questions on the teacher's classes they haven't replied to when `class_qa` is on | `/teach/messages` |
+| 30 | `messaging.waiting-for-reply` | messaging | chats whose newest message is from a student (archived chats excluded) | `/teach/messages` |
 | 40 | `student_insights.falling-behind` | student_insights | open `student_flags` for the teacher | `/teach/students?risk=1` |
 
 Rules for a counter component (`load: () => import('./x.contribution')`):
@@ -52,8 +52,11 @@ everything in one column.
 | 110 | Topics students struggle with (weak/mixed `class_topics`, Make practice when `ai_content`) | dashboard | `summaries` on |
 | 120 | Syllabus covered (topic blocks per chapter with legend) | dashboard | `syllabus` on |
 
-Note: the class_qa "Open questions" panel and the dashboard's "Waiting for your reply" panel both list class
-questions. The integrator should drop the Q&A part of one of them once class_qa's panel exists.
+Overlap with class_qa (status #4): the "Waiting for your reply" panel lists unread chats **and** open class questions
+the teacher hasn't replied to (with `class_qa` on), as in the prototype. `class_qa.open-questions` is still a
+placeholder that renders nothing, so the panel keeps its Q&A part for now. When class_qa ships a real "Open questions"
+panel, drop the `questions` half of `waitingForReply()` (server/dashboard.ts) and the "Class Q&A" rows, and change the
+description to "Messages from students" — one place per concept.
 
 ## Gating
 
@@ -68,7 +71,8 @@ questions. The integrator should drop the Q&A part of one of them once class_qa'
 `src/features/dashboard/dashboard.integration.test.ts`: the four counters in order; each hidden when its feature is
 off; dashboard panels gone when `dashboard` is off; fallback counters (classes to review, waiting for your reply)
 count correctly, render via `renderWidget` when the owner's placeholder returns null, and disappear when the owner
-feature is off; work to grade counts quiz answers only with `quizzes` on; tenant isolation; greeting time zone.
+feature is off; work to grade counts quiz attempts with written answers waiting (via `listUngradedQuizAnswers`, one per
+attempt, linking to the quiz grading page) only with `quizzes` on; tenant isolation; greeting time zone.
 E2E: `tests/e2e/work-assignments.spec.ts` (dashboard counters at 1440 and 390, no horizontal scroll).
 
 ## Prototype parity (`admin.html#dashboard`)

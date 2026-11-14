@@ -6,8 +6,8 @@ import { createTestDb, type TestDb } from '@/lib/db/test-db';
 import { getStudentContext, getTeacherContext } from '@/lib/context';
 import type { FeatureKey } from '@/lib/features/keys';
 import { createJobRegistry, drainJobs } from '@/lib/jobs';
-import { actAs, makeStudent, makeTeacher, platformOn } from '@/lib/testing';
-import { setTeacherFeatures } from '@/lib/tenancy';
+import { actAs, makeInstitute, makeStudent, makeTeacher, platformOn } from '@/lib/testing';
+import { addMember, createBatch, enrollStudent, setTeacherFeatures, upsertRosterStudent } from '@/lib/tenancy';
 import { listStudentWork, studentAssignment, studentMarks } from '@/features/assignments';
 import { addNoteAction, deleteNoteAction, dismissFlagAction, saveThresholdsAction, updateNoteAction } from './actions';
 import { jobs } from './jobs';
@@ -196,5 +196,74 @@ describe('student insights: gating and tenancy', () => {
     actAs(b.user, { workspace: b.orgId });
     await expect(studentProfile(await getTeacherContext(), a.behind.studentId)).rejects.toMatchObject({ code: 'NOT_FOUND' });
     expect((await studentsOverview(await getTeacherContext())).rows).toEqual([]);
+  });
+});
+
+describe('students not in a batch', () => {
+  it('lists roster students with no active batch, opens their profile, and stays inside the workspace', async () => {
+    const { teacher } = await world();
+    const { studentId: loose } = await upsertRosterStudent({
+      orgId: teacher.orgId,
+      name: 'Arjun Mehta',
+      email: `arjun-${Date.now()}@example.com`,
+      addedById: teacher.userId,
+    });
+    const other = await makeTeacher({ features: FEATURES });
+    const { studentId: elsewhere } = await upsertRosterStudent({
+      orgId: other.orgId,
+      name: 'Kabir Rao',
+      email: `kabir-${Date.now()}@example.com`,
+      addedById: other.userId,
+    });
+
+    actAs(teacher.user, { workspace: teacher.orgId });
+    const ctx = await getTeacherContext();
+    const overview = await studentsOverview(ctx);
+    expect(overview.notInBatch).toBe(1);
+    const row = overview.rows.find((r) => r.student.id === loose);
+    expect(row?.student.batches).toEqual([]);
+    expect(overview.rows.some((r) => r.student.id === elsewhere)).toBe(false);
+    // Not a batch card of its own and not counted as a flaggable student.
+    expect(overview.batches.every((b) => b.count >= 1)).toBe(true);
+    await expect(studentProfile(ctx, loose)).resolves.toMatchObject({});
+    await expect(studentProfile(ctx, elsewhere)).rejects.toMatchObject({ code: 'NOT_FOUND' });
+
+    // Once enrolled they move into the batch.
+    const { batchId } = await createBatch({ orgId: teacher.orgId, name: `Late joiners ${Date.now()}`, teacherId: teacher.userId });
+    await enrollStudent({ batchId, studentId: loose });
+    const after = await studentsOverview(ctx);
+    expect(after.notInBatch).toBe(0);
+    expect(after.rows.find((r) => r.student.id === loose)?.student.batches.map((b) => b.id)).toEqual([batchId]);
+  });
+
+  it('in an institute a plain teacher sees only the unbatched students they added', async () => {
+    const owner = await makeTeacher({ features: FEATURES, name: 'Owner' });
+    const { orgId } = await makeInstitute(owner.userId);
+    const teacher = await makeTeacher({ features: FEATURES, name: 'Plain teacher' });
+    await addMember(orgId, teacher.userId, 'teacher');
+    await addMember(orgId, owner.userId, 'teacher');
+    const { studentId: mine } = await upsertRosterStudent({
+      orgId,
+      name: 'Mine',
+      email: `mine-${Date.now()}@example.com`,
+      addedById: teacher.userId,
+    });
+    const { studentId: theirs } = await upsertRosterStudent({
+      orgId,
+      name: 'Theirs',
+      email: `theirs-${Date.now()}@example.com`,
+      addedById: owner.userId,
+    });
+
+    actAs(teacher.user, { workspace: orgId });
+    const ids = (await studentsOverview(await getTeacherContext())).rows.map((r) => r.student.id);
+    expect(ids).toContain(mine);
+    expect(ids).not.toContain(theirs);
+
+    actAs(owner.user, { workspace: orgId });
+    const ownerCtx = await getTeacherContext();
+    expect(ownerCtx.orgId).toBe(orgId);
+    const ownerIds = (await studentsOverview(ownerCtx)).rows.map((r) => r.student.id);
+    expect(ownerIds).toEqual(expect.arrayContaining([mine, theirs]));
   });
 });

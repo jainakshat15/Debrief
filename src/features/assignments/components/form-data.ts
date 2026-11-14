@@ -1,13 +1,22 @@
 import 'server-only';
+import { getSyllabusPickerData } from '@/features/syllabus';
 import type { TeacherContext } from '@/lib/context';
 import { formatDate } from '@/lib/dates';
+import { isEnabled } from '@/lib/features';
+import { materialOptions } from '../server/material';
 import { assignmentFormOptions, getAssignmentDetail } from '../server/teacher';
+import { defaultDueAt, timeZoneNote } from '../zoned-time';
 import type { AssignmentFormInitial, AssignmentFormOptions } from './assignment-form';
 import { reminderHours } from './format';
 
 /** Builds the props of <AssignmentForm> for the new and edit pages. */
 export async function formOptions(ctx: TeacherContext): Promise<AssignmentFormOptions> {
-  const o = await assignmentFormOptions(ctx);
+  const syllabusOn = isEnabled(ctx, 'syllabus');
+  const [o, syllabus, material] = await Promise.all([
+    assignmentFormOptions(ctx),
+    syllabusOn ? getSyllabusPickerData(ctx) : Promise.resolve(null),
+    isEnabled(ctx, 'content_library') ? materialOptions(ctx) : Promise.resolve(null),
+  ]);
   return {
     batches: o.batches.map((b) => ({ id: b.id, name: b.name, size: b.size })),
     students: o.students.map((s) => ({ id: s.id, name: s.name, batchIds: s.batchIds, batchNames: s.batchNames })),
@@ -16,12 +25,24 @@ export async function formOptions(ctx: TeacherContext): Promise<AssignmentFormOp
       label: `${c.title} · ${formatDate(c.startsAt, { timeZone: ctx.timeZone })}`,
     })),
     difficulty: o.difficulty,
+    syllabus,
+    material: material
+      ? material.map((m) => ({ id: m.id, title: m.title, typeLabel: m.typeLabel, draft: m.draft }))
+      : null,
+    timeZone: ctx.timeZone,
+    timeZoneNote: timeZoneNote(ctx.timeZone),
   };
 }
 
+/** Drops links the form can't show (e.g. material deleted since), so saving doesn't fail on them. */
+function linkable(options: AssignmentFormOptions, ids: readonly string[]): string[] {
+  if (!options.material) return [...ids];
+  const known = new Set(options.material.map((m) => m.id));
+  return ids.filter((id) => known.has(id));
+}
+
 export function newAssignmentInitial(options: AssignmentFormOptions, classId: string | null): AssignmentFormInitial {
-  const due = new Date(Date.now() + 5 * 86_400_000);
-  due.setHours(23, 59, 0, 0);
+  const due = defaultDueAt(new Date(), options.timeZone);
   return {
     values: {
       title: '',
@@ -40,7 +61,10 @@ export function newAssignmentInitial(options: AssignmentFormOptions, classId: st
       latePenaltyPct: 10,
       difficulty: options.difficulty ? 'medium' : null,
       classId: classId && options.classes.some((c) => c.id === classId) ? classId : null,
+      subjectId: null,
+      chapterId: null,
       topicIds: [],
+      contentItemIds: [],
       attachmentFileIds: [],
       rubric: null,
       remindBeforeHours: 24,
@@ -49,7 +73,11 @@ export function newAssignmentInitial(options: AssignmentFormOptions, classId: st
   };
 }
 
-export async function editAssignmentInitial(ctx: TeacherContext, id: string): Promise<AssignmentFormInitial & { title: string }> {
+export async function editAssignmentInitial(
+  ctx: TeacherContext,
+  id: string,
+  options: AssignmentFormOptions,
+): Promise<AssignmentFormInitial & { title: string }> {
   const d = await getAssignmentDetail(ctx, id);
   const a = d.assignment;
   return {
@@ -73,7 +101,10 @@ export async function editAssignmentInitial(ctx: TeacherContext, id: string): Pr
       latePenaltyPct: a.latePenaltyPct,
       difficulty: a.difficulty,
       classId: a.classId,
+      subjectId: a.subjectId,
+      chapterId: a.chapterId,
       topicIds: a.topicIds,
+      contentItemIds: linkable(options, a.contentItemIds),
       attachmentFileIds: a.attachmentFileIds,
       rubric: a.rubric,
       remindBeforeHours: reminderHours(a.dueAt, a.remindAt),

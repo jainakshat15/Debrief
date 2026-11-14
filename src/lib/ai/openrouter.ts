@@ -5,6 +5,7 @@ import { logger } from '@/lib/logger';
 import type {
   AiMessage,
   AiProvider,
+  AiUserContent,
   AiToolCall,
   FinishReason,
   ProviderRequest,
@@ -135,6 +136,7 @@ export function toOpenRouterBody(req: ProviderRequest, stream: boolean): Record<
     stream,
   };
   if (req.temperature !== undefined) body.temperature = req.temperature;
+  if (req.pdfEngine) body.plugins = [{ id: 'file-parser', pdf: { engine: req.pdfEngine } }];
   if (req.maxTokens !== undefined) body.max_tokens = req.maxTokens;
   if (req.responseFormat) {
     body.response_format = {
@@ -179,9 +181,26 @@ function toWireMessage(m: AiMessage): Record<string, unknown> {
       };
     case 'tool':
       return { role: 'tool', content: m.content, tool_call_id: m.toolCallId };
+    case 'user':
+      return { role: 'user', content: toWireContent(m.content) };
     default:
       return { role: m.role, content: m.content };
   }
+}
+
+/** User content → OpenAI/OpenRouter content parts (`text`, `image_url`, `file` with a base64 PDF data URL). */
+function toWireContent(content: AiUserContent): string | Record<string, unknown>[] {
+  if (typeof content === 'string') return content;
+  return content.map((part) => {
+    switch (part.type) {
+      case 'text':
+        return { type: 'text', text: part.text };
+      case 'image':
+        return { type: 'image_url', image_url: { url: part.url, ...(part.detail ? { detail: part.detail } : {}) } };
+      case 'file':
+        return { type: 'file', file: { filename: part.filename, file_data: part.data } };
+    }
+  });
 }
 
 function isRetryableStatus(status: number): boolean {

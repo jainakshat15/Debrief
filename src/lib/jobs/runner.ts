@@ -10,6 +10,7 @@ import { isFeatureKey } from '@/lib/features/keys';
 import { idFor } from '@/lib/ids';
 import { childLogger, errorForLog, logger } from '@/lib/logger';
 import type { JobDefinition, JobRegistry } from './define';
+import type { Scheduler } from './schedule';
 
 type JobRow = typeof jobs.$inferSelect;
 export type JobOutcome = 'succeeded' | 'failed' | 'dead' | 'skipped';
@@ -219,6 +220,8 @@ export interface DrainOptions {
   timeMs?: number;
   concurrency?: number;
   workerId?: string;
+  /** Recurring jobs: queues the next run of each schedule before draining. */
+  scheduler?: Scheduler;
 }
 
 /** Processes due jobs until none are left or a limit is hit. Used by /api/cron/jobs and inline mode. */
@@ -238,6 +241,7 @@ export async function drainJobs(registry: JobRegistry, options: DrainOptions = {
     durationMs: 0,
   };
 
+  if (options.scheduler) await options.scheduler.tick();
   stats.reaped = await reapStuckJobs();
   while (stats.claimed < max && Date.now() - started < timeMs) {
     const batch = await claimJobs(registry, workerId, Math.min(concurrency, max - stats.claimed));
@@ -256,6 +260,8 @@ export interface WorkerOptions {
   /** Abort to stop: no new claims, in-flight jobs get `graceMs` to finish, then are aborted. */
   signal: AbortSignal;
   graceMs?: number;
+  /** Recurring jobs: ticked on every poll (cheap; the database is touched once per period). */
+  scheduler?: Scheduler;
 }
 
 /** Long-running poll loop for Docker/VM deployments (`npm run worker`). */
@@ -276,6 +282,7 @@ export async function runWorker(registry: JobRegistry, options: WorkerOptions): 
         await reapStuckJobs();
         lastReap = Date.now();
       }
+      if (options.scheduler) await options.scheduler.tick();
       const free = concurrency - inFlight.size;
       const claimed = free > 0 ? await claimJobs(registry, workerId, free) : [];
       for (const row of claimed) {

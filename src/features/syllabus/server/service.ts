@@ -11,21 +11,26 @@ import {
   users,
 } from '@/db/schema';
 import type { TeacherContext } from '@/lib/context';
-import { ai, registerAiFixture } from '@/lib/ai';
+import { ai, contentText, imagePart, pdfPart, registerAiFixture, type AiUserContent } from '@/lib/ai';
 import { getDb, withTransaction, type Db } from '@/lib/db';
 import { getEnv } from '@/lib/env';
 import { forbidden, notFound, validation } from '@/lib/errors';
 import { requireFeature } from '@/lib/features';
+import { errorForLog, logger } from '@/lib/logger';
+import { createFileRecord, getFileRow, getObject, softDeleteFile } from '@/lib/storage';
 import { track } from '@/lib/usage';
 import { heuristicOutline, starterOutline } from '../lib/heuristic';
+import { isSyllabusScanMime, MAX_SYLLABUS_SCAN_BYTES } from '../lib/extract-text';
 import { diffOutline, planOutlineSave, type OutlineChapter, type OutlineDiff } from '../lib/outline';
 import {
   aiOutlineSchema,
   createSubjectSchema,
+  importUploadSchema,
   linkBatchesSchema,
   proposeImportSchema,
   saveOutlineSchema,
   updateSubjectSchema,
+  type ImportUploadInput,
   type ProposeImportInput,
   type SaveOutlineInput,
 } from '../schemas';
@@ -350,7 +355,9 @@ function ensureOfflineFixture() {
   if (devFixtureRegistered || env.ai.provider !== 'fake' || env.isTest) return;
   devFixtureRegistered = true;
   registerAiFixture(SYLLABUS_IMPORT_TASK, (req) => {
-    const prompt = req.messages.map((m) => m.content).join('\n');
+    const prompt = req.messages
+      .map((m) => (typeof m.content === 'string' ? m.content : contentText(m.content)))
+      .join('\n');
     const subject = /Subject: (.*)/.exec(prompt)?.[1]?.trim() || 'Subject';
     const text = prompt.split('<syllabus>')[1]?.split('</syllabus>')[0]?.trim() ?? '';
     return { object: text ? heuristicOutline(text, subject) : starterOutline(subject) };
@@ -364,9 +371,83 @@ export interface ImportProposal {
   model: string;
 }
 
+const SCAN_MAX_MB = Math.floor(MAX_SYLLABUS_SCAN_BYTES / (1024 * 1024));
+const SCAN_TOO_LARGE = `Scans and photos can be up to ${SCAN_MAX_MB} MB. Split the file, or paste the text.`;
+const SCAN_WRONG_TYPE = 'Upload a PDF or a photo (PNG, JPEG or WebP) of the syllabus.';
+
 /**
- * Reads pasted text (or a file's text, or just the subject name) with AI into a proposed outline and diffs it against
- * the subject's current outline. Nothing is saved: the teacher reviews and edits, then saves with `saveOutline`.
+ * A presigned upload for a scanned PDF or a photo of the syllabus (no text layer), which the AI then reads as an
+ * image / PDF content part. Only PDFs and PNG/JPEG/WebP photos up to MAX_SYLLABUS_SCAN_BYTES.
+ */
+export async function requestImportUpload(ctx: TeacherContext, raw: ImportUploadInput) {
+  requireFeature(ctx, 'syllabus');
+  const input = importUploadSchema.parse(raw);
+  const mimeType = input.mimeType.split(';')[0]?.trim().toLowerCase() ?? '';
+  if (!isSyllabusScanMime(mimeType)) throw validation({ file: [SCAN_WRONG_TYPE] });
+  if (input.sizeBytes > MAX_SYLLABUS_SCAN_BYTES) throw validation({ file: [SCAN_TOO_LARGE] });
+  const created = await createFileRecord({
+    orgId: ctx.orgId,
+    ownerId: ctx.userId,
+    filename: input.filename,
+    mimeType,
+    sizeBytes: input.sizeBytes,
+    purpose: 'other',
+    feature: 'syllabus',
+  });
+  return {
+    fileId: created.file.id,
+    uploadUrl: created.uploadUrl,
+    method: created.uploadMethod,
+    headers: created.uploadHeaders,
+  };
+}
+
+async function readAll(body: ReadableStream<Uint8Array>, max: number): Promise<Uint8Array> {
+  const reader = body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > max) {
+      await reader.cancel();
+      throw validation({ file: [SCAN_TOO_LARGE] });
+    }
+    chunks.push(value);
+  }
+  const out = new Uint8Array(size);
+  let offset = 0;
+  for (const c of chunks) {
+    out.set(c, offset);
+    offset += c.byteLength;
+  }
+  return out;
+}
+
+/** Loads the teacher's own uploaded scan as an AI content part (NOT_FOUND for anyone else's file). */
+async function scanPart(ctx: TeacherContext, fileId: string) {
+  const file = await getFileRow(fileId);
+  if (!file || file.orgId !== ctx.orgId || file.ownerId !== ctx.userId || file.feature !== 'syllabus') {
+    throw notFound('File');
+  }
+  if (file.status !== 'ready') throw validation({ file: ['The upload didn’t finish. Upload the file again.'] });
+  const mime = file.mimeType;
+  if (!isSyllabusScanMime(mime)) throw validation({ file: [SCAN_WRONG_TYPE] });
+  if (file.sizeBytes > MAX_SYLLABUS_SCAN_BYTES) throw validation({ file: [SCAN_TOO_LARGE] });
+  const object = await getObject(file.storageKey);
+  const bytes = await readAll(object.body, MAX_SYLLABUS_SCAN_BYTES);
+  return {
+    file,
+    kind: mime === 'application/pdf' ? ('scanned PDF' as const) : ('photo' as const),
+    part: mime === 'application/pdf' ? pdfPart(file.filename, bytes) : imagePart(mime, bytes),
+  };
+}
+
+/**
+ * Reads pasted text (or a file's text, a scanned PDF / photo through multimodal AI, or just the subject name) into a
+ * proposed outline and diffs it against the subject's current outline. Nothing is saved: the teacher reviews and
+ * edits, then saves with `saveOutline`.
  */
 export async function proposeSyllabusImport(ctx: TeacherContext, raw: ProposeImportInput): Promise<ImportProposal> {
   requireFeature(ctx, 'syllabus');
@@ -375,7 +456,16 @@ export async function proposeSyllabusImport(ctx: TeacherContext, raw: ProposeImp
   const subject = input.subjectId ? await loadEditableSubject(ctx, input.subjectId, db) : null;
   const subjectName = subject?.name ?? input.subjectName ?? 'Subject';
   ensureOfflineFixture();
+  const scan = input.source === 'file' && input.fileId ? await scanPart(ctx, input.fileId) : null;
   const fromText = input.source !== 'subject';
+  const header = [`Subject: ${subjectName}`, input.notes ? `Exam, board or notes: ${input.notes}` : '']
+    .filter(Boolean)
+    .join('\n');
+  const prompt: AiUserContent = scan
+    ? [{ type: 'text', text: `${header}\nThe syllabus is in the attached ${scan.kind}. Read every page.` }, scan.part]
+    : [header, fromText ? `<syllabus>\n${input.text}\n</syllabus>` : 'Draft a complete outline for this subject.'].join(
+        '\n',
+      );
   const result = await ai.generateObject({
     feature: 'syllabus',
     task: SYLLABUS_IMPORT_TASK,
@@ -387,20 +477,20 @@ export async function proposeSyllabusImport(ctx: TeacherContext, raw: ProposeImp
       'You turn school and coaching syllabi into a clean outline of chapters (units) and topics, in teaching order. ' +
       'Use the names from the source; drop numbering, marks, hours and page numbers; merge duplicates; keep topic names short (2-8 words). ' +
       (fromText ? 'Only use what is in the syllabus text.' : 'Draft a typical outline for the subject and exam.'),
-    prompt: [
-      `Subject: ${subjectName}`,
-      input.notes ? `Exam, board or notes: ${input.notes}` : '',
-      fromText ? `<syllabus>\n${input.text}\n</syllabus>` : 'Draft a complete outline for this subject.',
-    ]
-      .filter(Boolean)
-      .join('\n'),
+    prompt,
   });
   const existing = subject ? await outlineOf(subject.id, ctx.orgId, db) : [];
   const proposed: OutlineChapter[] = result.object.chapters.map((c) => ({ name: c.name, topics: c.topics.map((t) => ({ name: t })) }));
   const diff = diffOutline(existing, proposed);
   if (diff.chapters.length === 0)
     throw validation({ text: ["We couldn't find chapters or topics in that text. Try pasting the syllabus section only."] });
-  await track(ctx, 'syllabus.import_proposed', { source: input.source, chapters: diff.chapters.length });
+  await track(ctx, 'syllabus.import_proposed', { source: input.source, scan: !!scan, chapters: diff.chapters.length });
+  if (scan) {
+    // The scan was only needed for this read; don't keep the teacher's upload around.
+    await softDeleteFile(scan.file.id).catch((error: unknown) =>
+      logger.warn({ fileId: scan.file.id, ...errorForLog(error) }, 'syllabus: could not delete the import scan'),
+    );
+  }
   return { subjectId: subject?.id ?? null, subjectName: subject?.name ?? result.object.subjectName ?? subjectName, diff, model: result.model };
 }
 

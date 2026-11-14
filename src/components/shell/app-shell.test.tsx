@@ -13,12 +13,12 @@ vi.mock("next/navigation", () => ({
 const nav: NavGroup[] = [
   {
     items: [
-      { label: "Dashboard", href: "/teach", icon: "dashboard" },
-      { label: "Classes", href: "/teach/classes", icon: "classes" },
-      { label: "Calendar", href: "/teach/calendar", icon: "calendar" },
-      { label: "Messages", href: "/teach/messages", icon: "messages", badge: 4 },
-      { label: "Library", href: "/teach/library", icon: "library", badge: 2 },
-      { label: "Students", href: "/teach/students", icon: "students" },
+      { label: "Dashboard", href: "/teach", icon: "LayoutDashboard" },
+      { label: "Classes", href: "/teach/classes", icon: "Video" },
+      { label: "Calendar", href: "/teach/calendar", icon: "Calendar" },
+      { label: "Messages", href: "/teach/messages", icon: "MessageSquare", badge: 4 },
+      { label: "Library", href: "/teach/library", icon: "Library", badge: 2 },
+      { label: "Students", href: "/teach/students", icon: "Users" },
     ],
   },
 ];

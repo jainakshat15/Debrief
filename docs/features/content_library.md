@@ -7,8 +7,13 @@ individual students, tracked per student.
 ## Teacher
 
 - **Library** (`/teach/library`): syllabus tree (subject › chapter › topic, "Not linked to the syllabus"), search,
-  filters (type, batch, class, status draft / shared / not shared, difficulty when on, source), sort, grid / list,
-  bulk share / move to topic / delete, and a detail panel (where it's used, shared with, preview).
+  filters (type, batch, class, status draft / shared / not shared, difficulty when on, source), sort (newest, oldest,
+  title, most shared, **Highest average score** when `quizzes` is on — quizzes by the average of each student's best
+  finished attempt, everything else last), grid / list,
+  bulk share / move to topic / delete, and a detail panel (where it's used, shared with, preview). Filters, sort and view live
+  in the URL (`?in=ch:…&type=quiz&level=hard&sort=score&view=list`; parsed with zod in `lib/library-query.ts`, invalid
+  values fall back to defaults; changes use `history.replaceState`, so reloads and shared links keep the view without
+  a server round trip).
 - **Create** menu (library, class Content tab): Quiz, Assignment (when `assignments` is on), Study notes, Flashcards,
   Practice set, Upload a file, Cheat sheet, Case study, Link. Text types open the AI configure dialog when
   `ai_content` is on ("Create with AI" or "Start from scratch").
@@ -29,7 +34,9 @@ individual students, tracked per student.
   know, study the missed ones), practice with hints and answers behind "Show", notes / cheat sheets / case studies,
   links, files (download through `/api/files/[id]`, granted by `file-access.ts`). Opening is tracked; "Mark as
   complete" records done.
-- Student home widget "New for you"; class Content tab for students.
+- Student home widget "New for you" (`content_library.new-for-you`, order 20): study material not finished yet
+  (quizzes excluded — they are in "Due next"), only from teachers with `content_library` **and** the student portal on;
+  hidden when none. Class Content tab for students.
 
 ## Data
 
@@ -51,7 +58,8 @@ tabs and home widget via the registry, assistant tools (`content_find`, `content
 
 ## Tests
 
-`content-library.integration.test.ts`: create / edit / validation, audience resolution (batch + named students,
+`lib/library-query.test.ts` (URL params parse / write / round trip, sorts incl. Highest average score, average of best
+scores). `content-library.integration.test.ts`: create / edit / validation, audience resolution (batch + named students,
 deduped), re-share updates, opened / done tracking, unshare, open dates, drafts and deleted items hidden, only own
 batches, feature off (teacher + student, restored when back on), platform off, cross-tenant denial.
 
@@ -75,5 +83,5 @@ Checked side by side at 1440 px and 390 px (puppeteer screenshots of `../prototy
 | Quiz result (Your score, Try again, Your score by difficulty, Review)                               | `quiz-result-view.tsx`                                                                                                   | Done                                                                                                                                                                                                                                                      |
 | Flashcards "Tap a card to flip it"                                                                  | `flashcard-study.tsx`                                                                                                    | Done as a study mode (flip, I knew it / Didn't know, study the missed ones) plus "See all cards"                                                                                                                                                          |
 
-Known gaps: "Highest average score" sort is not offered; library filters aren't kept in the URL; the builder has no
-input for question sections (the field exists); quiz intro lists no topic names.
+Closed gaps: "Highest average score" sort (average of students' best finished quiz score; other items last), library
+filters / sort / view kept in the URL, a section input on each builder question, topic names on the quiz intro.

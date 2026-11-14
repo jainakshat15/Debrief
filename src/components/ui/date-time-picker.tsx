@@ -5,6 +5,7 @@ import { cn } from "./cn";
 import { DatePicker } from "./date-picker";
 import { useField } from "./field";
 import { TimePicker } from "./time-picker";
+import { useViewerLocale, wallClockIn } from "./viewer-locale";
 
 export interface DateTimePickerProps {
   value?: Date | null;
@@ -46,6 +47,7 @@ export function DateTimePicker({
   timeLabel = "Time",
 }: DateTimePickerProps) {
   const field = useField();
+  const viewer = useViewerLocale();
   const [inner, setInner] = useState<Date | null>(defaultValue);
   const current = value === undefined ? inner : value;
   const time = current ? `${pad(current.getHours())}:${pad(current.getMinutes())}` : "";
@@ -84,7 +86,7 @@ export function DateTimePicker({
           onValueChange={(t) => {
             const [h, m] = t.split(":").map(Number);
             if (h === undefined || m === undefined || Number.isNaN(h) || Number.isNaN(m)) return;
-            const base = current ?? new Date();
+            const base = current ?? wallClockIn(viewer.timeZone);
             set(new Date(base.getFullYear(), base.getMonth(), base.getDate(), h, m));
           }}
         />

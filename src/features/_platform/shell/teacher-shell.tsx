@@ -5,11 +5,14 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { AppShell, SIDEBAR_COOKIE, type AccountItem, type Workspace } from '@/components/shell';
+import { ViewerLocaleProvider } from '@/components/ui';
 import { organizations } from '@/db/schema';
 import { getNav } from '@/features/registry';
 import { getOptionalViewer, getTeacherContext, teachingWorkspaces, type Viewer } from '@/lib/context';
 import { getDb } from '@/lib/db';
 import { FeaturesProvider } from '@/lib/features/client';
+import { matchesPrefix, signInUrlFor } from '@/lib/request-path';
+import { getRequestUrlPath } from '@/lib/routes';
 import { switchWorkspaceAction } from '../actions/account';
 import { routeFeatureTable } from '../route-features';
 import { loadTeacherAccount } from '../server/account';
@@ -18,6 +21,8 @@ import { toShellNav } from './nav';
 import { RouteGuard } from './route-guard';
 import { SectionFrame } from './section-frame';
 import { AssistantSlot, NotificationsSlot } from './slots';
+
+const ONBOARDING_PATH = '/teach/onboarding';
 
 export function workspacesOf(viewer: Viewer, roles: 'teaching' | 'all' = 'teaching'): Workspace[] {
   const list = roles === 'teaching' ? teachingWorkspaces(viewer) : viewer.memberships;
@@ -43,20 +48,25 @@ export function crossRoleLinks(viewer: Viewer, current: 'teacher' | 'student'): 
   const isStudent = viewer.memberships.some((m) => m.roles.includes('student'));
   const isTeacher = teachingWorkspaces(viewer).length > 0;
   if (current === 'teacher' && isStudent)
-    items.push({ id: 'role-student', label: 'Switch to student view', href: '/learn', icon: 'students' });
+    items.push({ id: 'role-student', label: 'Switch to student view', href: '/learn', icon: 'Users' });
   if (current === 'student' && isTeacher)
-    items.push({ id: 'role-teacher', label: 'Switch to teacher view', href: '/teach', icon: 'teachers' });
+    items.push({
+      id: 'role-teacher',
+      label: 'Switch to teacher view',
+      href: '/teach',
+      icon: 'GraduationCap',
+    });
   for (const m of viewer.memberships) {
     if (m.orgType === 'institute' && (m.roles.includes('owner') || m.roles.includes('admin')))
       items.push({
         id: `inst-${m.orgId}`,
         label: `${m.orgName} console`,
         href: `/institute/${m.orgSlug}`,
-        icon: 'institutes',
+        icon: 'Building2',
       });
   }
   if (viewer.isPlatformAdmin)
-    items.push({ id: 'admin', label: 'Admin console', href: '/admin', icon: 'flags' });
+    items.push({ id: 'admin', label: 'Admin console', href: '/admin', icon: 'Flag' });
   return items;
 }
 
@@ -67,18 +77,24 @@ export function crossRoleLinks(viewer: Viewer, current: 'teacher' | 'student'): 
 export async function TeacherShell({ children }: { children: ReactNode }) {
   // Request-time only: never prerender a session read.
   await connection();
-  const viewer = await getOptionalViewer();
-  if (!viewer) redirect('/sign-in?next=%2Fteach');
+  const [viewer, path] = await Promise.all([getOptionalViewer(), getRequestUrlPath()]);
+  if (!viewer) redirect(signInUrlFor(path ?? '/teach'));
   const account = await loadTeacherAccount(viewer.userId);
   const teaches = teachingWorkspaces(viewer).length > 0;
   const ready = teaches && account.onboarded;
 
   if (!ready) {
+    // Server-side onboarding gate on the first render (the proxy provides the path); SectionFrame keeps client-side
+    // navigations in line, since layouts don't re-render on soft navigation.
+    if (path !== null && !matchesPrefix(path.split('?')[0] ?? path, ONBOARDING_PATH))
+      redirect(ONBOARDING_PATH);
     return (
       <ActionToasts>
-        <SectionFrame barePrefixes={['/teach/onboarding']} redirectTo="/teach/onboarding" shell={null}>
-          {children}
-        </SectionFrame>
+        <ViewerLocaleProvider timeZone={viewer.timeZone}>
+          <SectionFrame barePrefixes={['/teach/onboarding']} redirectTo="/teach/onboarding" shell={null}>
+            {children}
+          </SectionFrame>
+        </ViewerLocaleProvider>
       </ActionToasts>
     );
   }
@@ -106,21 +122,21 @@ export async function TeacherShell({ children }: { children: ReactNode }) {
       workspaces={workspaces}
       onWorkspaceSwitch={switchWorkspaceAction}
       workspaceLinks={[
-        { id: 'new-institute', label: 'Create an institute', href: '/institute/new', icon: 'institutes' },
+        { id: 'new-institute', label: 'Create an institute', href: '/institute/new', icon: 'Building2' },
         {
           id: 'workspaces',
           label: 'Manage workspaces',
           href: '/teach/settings?section=workspaces',
-          icon: 'settings',
+          icon: 'Settings',
         },
       ]}
       accountItems={[
-        { id: 'profile', label: 'Profile', href: '/teach/settings?section=profile', icon: 'profile' },
+        { id: 'profile', label: 'Profile', href: '/teach/settings?section=profile', icon: 'User' },
         {
           id: 'features',
           label: 'Features and billing',
           href: '/teach/settings?section=features',
-          icon: 'features',
+          icon: 'ToggleRight',
         },
         ...crossRoleLinks(viewer, 'teacher'),
       ]}
@@ -158,11 +174,13 @@ export async function TeacherShell({ children }: { children: ReactNode }) {
 
   return (
     <ActionToasts>
-      <FeaturesProvider features={features}>
-        <SectionFrame barePrefixes={['/teach/onboarding']} redirectTo={null} shell={shell}>
-          {children}
-        </SectionFrame>
-      </FeaturesProvider>
+      <ViewerLocaleProvider timeZone={viewer.timeZone}>
+        <FeaturesProvider features={features}>
+          <SectionFrame barePrefixes={['/teach/onboarding']} redirectTo={null} shell={shell}>
+            {children}
+          </SectionFrame>
+        </FeaturesProvider>
+      </ViewerLocaleProvider>
     </ActionToasts>
   );
 }

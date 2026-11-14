@@ -43,7 +43,7 @@ export const manifest = {
   studentHomeWidgets: [
     {
       id: 'content_library.new-for-you',
-      order: 30,
+      order: 20,
       load: () => import('./new-for-you.contribution'),
     },
   ],

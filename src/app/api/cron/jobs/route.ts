@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { jobRegistry } from '@/features/jobs';
+import { jobRegistry, jobScheduler } from '@/features/jobs';
 import { drainJobs } from '@/lib/jobs';
 import { defineRoute } from '@/lib/routes';
 
@@ -11,7 +11,7 @@ const query = z.object({
 });
 
 /**
- * Runs due background jobs. Called every minute by Vercel Cron (`Authorization: Bearer $CRON_SECRET`) or any
+ * Queues the next run of every recurring job (schedule registry) and runs due background jobs. Called every minute by Vercel Cron (`Authorization: Bearer $CRON_SECRET`) or any
  * scheduler in deployments without a long-running worker.
  */
 const handler = defineRoute({
@@ -19,7 +19,7 @@ const handler = defineRoute({
   auth: 'cron',
   query,
   handler: async ({ query: q, log }) => {
-    const stats = await drainJobs(jobRegistry, { max: q.max ?? 100, timeMs: 45_000 });
+    const stats = await drainJobs(jobRegistry, { max: q.max ?? 100, timeMs: 45_000, scheduler: jobScheduler });
     log.info(stats, 'cron: drained jobs');
     return stats;
   },
