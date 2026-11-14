@@ -11,7 +11,7 @@ Updated 2026-11-14.
   - K (content_library, ai_content, quizzes, difficulty): MERGED.
   - C (scheduling, syllabus, planner): MERGED. `@/features/<key>/client` entries now allowed (syllabus pickers moved).
   - R (recording, attendance, summaries, class_qa): MERGED. Class status machine unified (scheduling owns CLASS_TRANSITIONS); scheduling queues `recording.schedule-bot` on create/reschedule/cancel.
-- Phase 3 running: assistant agent; platform to-dos agent (items below not owned by others). (resumed after a network outage; commit WIP regularly).
+- Phase 3: MERGED — AI assistant; platform to-dos (agent H). Combined: typecheck + lint + 749 tests green.
 - Next: merge each branch, drop per-branch `drizzle/0001_*` migrations and regenerate one, run check/build/seed;
   then phase 3 (assistant, e2e + parity audit), phase 4 (review, Docker verification).
 
@@ -25,17 +25,17 @@ Updated 2026-11-14.
 7. DONE: assignment deadline, late-until and extension pickers work in the teacher's time zone (`assignments/zoned-time.ts`, tested) and name it in the field help.
 8. DONE: AI pre-call guard installed via src/features/platform-hooks.ts (test added in lib/ai/ai.test.ts; re-run when machine is idle).
 9. PARTLY DONE: `assignments.submitted`, `quizzes.attempt_submitted` and now `platform.signed_in` (session create hook) are emitted; `recording.completed`, `attendance.present`, `class_qa.question_asked` belong to the recording/attendance/class_qa agent.
-10. OPEN (assistant agent): seed sets `assistant` to beta (BrightPath + Elena) — revisit when the assistant ships.
+10. OPEN: seed sets `assistant` to beta (BrightPath + Elena); decide rollout default for the demo.
 11. When merging remaining branches: drop their `drizzle/0001_*` files, restore the journal from master, run `npx drizzle-kit generate --name <x>`.
 12. DONE: student_insights nightly (`30 1 * * *`) and the daily digest (`0 18 * * *`) are schedules; self-rescheduling and the page-visit/seed kicks removed.
 13. DONE: `digest` email template (intro + titled item lists with links + button); the daily digest uses it.
 14. DONE: `notify()` resolves each recipient's preferences (type → feature → caller default), emails instantly only when wanted and marks `emailedAt`; `notifyUsers()` is a thin layer (catalog defaults, dedupe, bell data).
 15. DONE: the student home shows one block per concept: "Due next" (student_portal), "Your classes" (scheduling), "New for you" (content_library). All three are gated per teacher with the portal.
 16. DONE: no cookie → last-used workspace (`teacher_profiles.lastActiveOrgId`, saved by `setActiveWorkspace`) → most active (batches + classes) → personal; seed opens Priya/Rahul/Fatima in BrightPath (migration `0002_last_active_workspace`).
-17. OPEN (assistant agent): messaging assistant tools (list chats, post to batch) — owned by the phase-3 assistant work.
+17. DONE: messaging_list_chats + messaging_post_to_batch re-added by the assistant agent.
 18. DONE: manifests' PascalCase lucide names go straight to the shell; `NAV_ICONS` is now a PascalCase-keyed typed map (only nav icons bundled), mapping removed from nav.tsx, `shell/nav.test.ts` checks every manifest icon resolves.
 19. DONE: `src/proxy.ts` sets `x-pathname`/`x-search` and redirects signed-out visitors with the real `next`; the teacher shell redirects to onboarding on the server (`getRequestPathname()`). The route guard stays a `usePathname()` client check (server-rendered correctly) because layouts don't re-render on soft navigation.
-20. OPEN (assistant agent): `shellSlots` contribution kind for the assistant panel (_platform/shell/slots.tsx).
+20. DONE (simplified): assistant panel plugged via SHELL_SLOTS.assistantPanel; a `shellSlots` contribution kind is optional future cleanup.
 21. DONE: PGlite and local files default to `DATA_DIR` (per-checkout folder in the user data dir, outside the repo).
 22. DONE: elements with `data-sticky-footer` (FormActions sticky, onboarding footers) raise `--toast-bottom` on phones; the Toaster adds it to its offset.
 23. DONE: cause was ThemeProvider's context changing after hydration and leaking into late-hydrating Suspense sections; `useTheme()` now reads the store per component with useSyncExternalStore (repro test in theme-switch.test.tsx).
@@ -56,3 +56,7 @@ Updated 2026-11-14.
 38. Class page must make the class's workspace active (R's actions run in the active workspace).
 39. DONE: added ai_content.generate-from-class job + lib/context getTeacherContextForJob.
 40. Copy Recall media to our S3 for retention (now streamed from Recall's presigned URL).
+41. DONE: lib/ai toolSpec uses the input side of zod schemas (dates as ISO strings).
+42. toSSE generic event type; fake provider unique tool-call ids; AssistantLauncher header action/subtitle props (assistant agent requests).
+43. Assistant Change opens only simple fields — expose prefilled feature forms by URL so Change can open them.
+44. Remaining usage events: recording.completed / attendance.present / class_qa.question_asked — verify R emits them (R said yes).
