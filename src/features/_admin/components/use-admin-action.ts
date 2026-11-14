@@ -10,7 +10,7 @@ import type { ActionResult } from '@/lib/result';
  * with the server's message. Actions revalidate their pages, so the UI refreshes on its own.
  */
 export function useAdminAction<I, O>(
-  action: (input: I) => Promise<ActionResult<O>>,
+  action: (input: I | FormData) => Promise<ActionResult<O>>,
   options: {
     success?: string | ((data: O, input: I) => string);
     onSuccess?: (data: O, input: I) => void;
@@ -19,7 +19,7 @@ export function useAdminAction<I, O>(
     quietErrors?: boolean;
   } = {},
 ) {
-  return useAction(action, {
+  return useAction<I, O>(action, {
     onSuccess: (data, input) => {
       if (options.success) toast.success(typeof options.success === 'function' ? options.success(data, input) : options.success);
       options.onSuccess?.(data, input);

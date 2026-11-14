@@ -16,6 +16,7 @@ import { blendedPerMillion, getModelCatalog } from '../../server/models';
 import { aiBreakdown } from '../../server/usage';
 import { BudgetSettingsCard, ModelCatalogBar, TeacherBudgetsCard, TierCard } from '../ai-panels';
 import { SimpleBars } from '../charts';
+import { featureLabel, modelLabel } from './usage-page';
 
 export async function AiPage() {
   await requireAdminPage('/admin/ai');
@@ -119,13 +120,13 @@ export async function AiPage() {
             <SimpleBars
               title="Spend by feature this month"
               info="OpenRouter cost of AI calls per feature since the 1st."
-              data={breakdown.byFeature.slice(0, 8).map((r) => ({ label: r.key, value: r.costMicroUsd }))}
+              data={breakdown.byFeature.slice(0, 8).map((r) => ({ label: featureLabel(r.key), value: r.costMicroUsd }))}
               unit="usd"
             />
             <SimpleBars
               title="Spend by model this month"
               info="OpenRouter cost of AI calls per model since the 1st."
-              data={breakdown.byModel.slice(0, 8).map((r) => ({ label: r.key, value: r.costMicroUsd }))}
+              data={breakdown.byModel.slice(0, 8).map((r) => ({ label: modelLabel(r.key), value: r.costMicroUsd }))}
               unit="usd"
             />
           </Grid>

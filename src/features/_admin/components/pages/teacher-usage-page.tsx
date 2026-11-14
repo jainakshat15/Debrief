@@ -18,7 +18,7 @@ import { requireAdminPage } from '../../server/guard';
 import { instituteOptions, aiBreakdown, teacherFeatureTimeline, teacherStudents, teacherSummary, teacherUsage } from '../../server/usage';
 import { SimpleBars, TrendChart } from '../charts';
 import { FeatureChips, StudentActivityTable, UsageFilters } from '../usage-panels';
-import { featureLabel, parseUsageFilter, rangeQuery, type RawSearchParams } from './usage-page';
+import { featureLabel, modelLabel, parseUsageFilter, rangeQuery, type RawSearchParams } from './usage-page';
 
 export async function TeacherUsagePage({
   params,
@@ -155,7 +155,7 @@ export async function TeacherUsagePage({
         <SimpleBars
           title="AI by model"
           info="OpenRouter cost of this teacher’s AI calls per model in the range."
-          data={ai.byModel.map((r) => ({ label: r.key, value: r.costMicroUsd }))}
+          data={ai.byModel.map((r) => ({ label: modelLabel(r.key), value: r.costMicroUsd }))}
           unit="usd"
         />
       </Grid>

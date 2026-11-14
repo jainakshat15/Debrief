@@ -47,7 +47,7 @@ export async function JobsPage({ searchParams }: { searchParams: Promise<RawSear
         description="Background work (bots, transcripts, summaries, emails) and deliveries from Recall.ai."
         info="Jobs run on the worker, or on the cron route in serverless deployments. Retries are automatic; you only need to act on jobs that gave up."
       />
-      <StatGrid>
+      <StatGrid className="sm:grid-cols-3">
         <Stat label="Queued" value={formatCount(health.byStatus.queued)} info="Jobs waiting to run (including ones scheduled for later)." />
         <Stat label="Running" value={formatCount(health.byStatus.running)} tone="info" info="Jobs a worker is running right now." />
         <Stat

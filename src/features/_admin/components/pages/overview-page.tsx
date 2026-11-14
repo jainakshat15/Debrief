@@ -18,7 +18,7 @@ import { requireAdminPage } from '../../server/guard';
 import { queueHealth, recentWebhooks } from '../../server/jobs';
 import { revenueTotals } from '../../server/pricing';
 import { overview } from '../../server/usage';
-import { DailyBars, SimpleBars, TrendChart } from '../charts';
+import { SimpleBars, TrendChart } from '../charts';
 
 function delta(now: number, before: number) {
   if (before === 0 && now === 0) return undefined;
@@ -109,7 +109,7 @@ export async function OverviewPage() {
         }
       />
 
-      <StatGrid>
+      <StatGrid className="sm:grid-cols-3">
         <Stat
           label="Active teachers"
           value={formatCount(data.activeTeachers7d)}
@@ -179,12 +179,13 @@ export async function OverviewPage() {
               { id: 'students', label: 'Students', values: data.dau.map((d) => d.students) },
             ]}
           />
-          <DailyBars
+          <TrendChart
             title="AI spend per day"
             info="OpenRouter cost of all AI calls per day, last 30 days."
             days={data.aiCostByDay.map((d) => d.day)}
-            values={data.aiCostByDay.map((d) => d.costMicroUsd)}
+            series={[{ id: 'cost', label: 'AI spend', values: data.aiCostByDay.map((d) => d.costMicroUsd) }]}
             unit="usd"
+            area
           />
         </Stack>
         <Stack gap="lg">

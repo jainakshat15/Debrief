@@ -28,7 +28,7 @@ export async function AdminShell({ children }: { children: ReactNode }) {
       variant="admin"
       nav={adminNav()}
       user={{ name: ctx.viewer.name, email: ctx.viewer.email, avatarUrl: ctx.viewer.image ?? undefined }}
-      onSignOut={adminSignOutAction}
+      onSignOut={adminSignOutAction.bind(null, undefined)}
       homeHref="/admin"
     >
       {children}

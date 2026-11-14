@@ -36,6 +36,11 @@ export function rangeQuery(f: UsageFilter, extra: Record<string, string | undefi
   return s ? `?${s}` : '';
 }
 
+/** "anthropic/claude-sonnet-5.5" → "claude-sonnet-5.5" (the provider is obvious from the name). */
+export function modelLabel(id: string): string {
+  return id.includes('/') ? id.slice(id.indexOf('/') + 1) : id;
+}
+
 export function featureLabel(key: string): string {
   return isFeatureKey(key) ? FEATURE_CATALOG[key].name : key === 'platform' ? 'Platform (admin tests)' : key;
 }
@@ -77,7 +82,7 @@ export async function UsagePage({ searchParams }: { searchParams: Promise<RawSea
           label="Students"
           value={formatCount(t.students)}
           hint={`${formatCount(t.activeStudents)} active in range`}
-          info="Students actively enrolled in these teachers’ batches today. “Active” = did at least one recorded thing (attended, took a quiz, submitted, asked) in the range."
+          info="Students actively enrolled in these teachers’ batches today, added up per teacher (a student taught by two teachers counts twice). “Active” = did at least one recorded thing (attended, took a quiz, submitted, asked) in the range."
           tone="info"
         />
         <Stat
@@ -129,7 +134,7 @@ export async function UsagePage({ searchParams }: { searchParams: Promise<RawSea
         <SimpleBars
           title="AI cost by model"
           info="OpenRouter cost of AI calls per model in the range."
-          data={ai.byModel.slice(0, 8).map((r) => ({ label: r.key, value: r.costMicroUsd }))}
+          data={ai.byModel.slice(0, 8).map((r) => ({ label: modelLabel(r.key), value: r.costMicroUsd }))}
           unit="usd"
         />
         <SimpleBars

@@ -24,7 +24,7 @@ export async function PricingPage({ searchParams }: { searchParams: Promise<Reco
     revenueTotals(),
     teacherRevenue({ limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE, q: q || undefined }),
   ]);
-  const avg = totals.teachers ? Math.round(totals.totalPaise / totals.teachers) : 0;
+  const avg = totals.teachers ? Math.round(totals.totalPaise / totals.teachers / 100) * 100 : 0;
   return (
     <Page>
       <PageHeader
