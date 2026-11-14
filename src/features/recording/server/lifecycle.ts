@@ -334,9 +334,11 @@ export async function syncBot(recordingId: string): Promise<{ status: RecordingS
   }
   const after = await loadRecording(rec.id);
   if (!after) return { status: 'missing' };
-  if (!isRecordingTerminal(after.status) && after.status !== 'processing') {
+  // Keep polling until the bot reports `done` (then `recording.import` takes over).
+  const botDone = after.statusHistory.some((h) => h.code === 'done');
+  if (!isRecordingTerminal(after.status) && !botDone) {
     const fake = getEnv().recall.provider === 'fake';
-    const delay = after.status === 'pending' ? 60_000 : fake ? 4_000 : 5 * 60_000;
+    const delay = after.status === 'pending' ? 60_000 : fake ? 4_000 : after.status === 'processing' ? 2 * 60_000 : 5 * 60_000;
     const next =
       after.status === 'pending' && after.joinAt && after.joinAt.getTime() > Date.now()
         ? after.joinAt

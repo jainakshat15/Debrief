@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { connection } from 'next/server';
 import { Suspense } from 'react';
 import { z } from 'zod';
 import { SkeletonPage } from '@/components/ui';
@@ -17,6 +18,7 @@ const query = z.object({
 });
 
 async function Content({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  await connection();
   const parsed = query.parse(await searchParams);
   return withSignIn('/teach/questions', () => TeacherQuestionsInbox({ filter: parsed.filter, focus: parsed.q ?? null }));
 }

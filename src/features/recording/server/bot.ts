@@ -122,7 +122,7 @@ async function createBot(cls: ClassRow, meetingUrl: string, joinAt: Date | null,
   }
 }
 
-/** Queues a poll of the bot (dedupe per bot and minute). */
+/** Queues a poll of the bot (dedupe per bot and second). */
 export async function enqueueBotSync(rec: Pick<RecordingRow, 'id' | 'orgId' | 'recallBotId'>, at: Date) {
   if (!rec.recallBotId) return;
   const [cls] = await getDb()
@@ -131,7 +131,8 @@ export async function enqueueBotSync(rec: Pick<RecordingRow, 'id' | 'orgId' | 'r
     .innerJoin(recordings, eq(recordings.classId, classes.id))
     .where(eq(recordings.id, rec.id))
     .limit(1);
-  const slot = Math.floor(at.getTime() / 60_000);
+  // One poll per bot and second: a running poll can queue the next one a few seconds later.
+  const slot = Math.floor(at.getTime() / 1000);
   await enqueue(
     'recording.sync-bot',
     { recordingId: rec.id },

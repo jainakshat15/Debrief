@@ -25,6 +25,10 @@ import { UploadRecording } from './upload-recording';
 
 const ACTIVE: ReadonlySet<string> = new Set(['pending', 'joining', 'waiting_room', 'recording', 'processing']);
 
+function classEnded(startsAt: Date, durationMin: number): boolean {
+  return startsAt.getTime() + durationMin * 60_000 < Date.now();
+}
+
 function secondsSince(iso: string): number {
   return Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
 }
@@ -72,8 +76,10 @@ export async function TeacherRecordingTab({ classId, orgId }: { classId: string;
           <CardHeader
             title="Record this class"
             description={
-              cls.recordingSource === 'bot' && cls.meetingUrl
-                ? `The bot joins ${platform ?? 'the meeting'} at ${fmtTime.format(new Date(cls.startsAt.getTime() - 2 * 60_000))} and records the class. Starting early? Send it now.`
+              classEnded(cls.startsAt, cls.durationMin)
+                ? "This class wasn't recorded. Upload the recording, or send the bot if the meeting is still running."
+                : cls.recordingSource === 'bot' && cls.meetingUrl
+                ?`The bot joins ${platform ?? 'the meeting'} at ${fmtTime.format(new Date(cls.startsAt.getTime() - 2 * 60_000))} and records the class. Starting early? Send it now.`
                 : 'Send the recording bot to the meeting. It joins, records and transcribes the class.'
             }
           />

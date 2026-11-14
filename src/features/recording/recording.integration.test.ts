@@ -210,6 +210,18 @@ describe('polling, record by link and uploads', () => {
     expect((await classRow(res.data.classId))?.status).toBe('needs_review');
   });
 
+  it('keeps polling while the bot is processing until it reports done', async () => {
+    const teacher = await makeTeacher({ features: ALL_RECORDING_FEATURES });
+    actAs(teacher.user, { workspace: teacher.orgId });
+    const res = await recordAdHocAction({ title: 'Polling', meetingUrl: 'https://meet.google.com/pol-ling-abc', batchIds: [] });
+    if (!res.ok) throw new Error(res.error.message);
+    const rec = await recordingOf(res.data.classId);
+    advanceFakeBot(rec.recallBotId as string, 'call_ended');
+    expect((await syncBot(rec.id)).status).toBe('processing');
+    const queued = await getDb().select().from(jobs).where(and(eq(jobs.name, 'recording.sync-bot'), eq(jobs.status, 'queued')));
+    expect(queued.some((j) => (j.payload as { recordingId: string }).recordingId === rec.id)).toBe(true);
+  });
+
   it('rejects links a bot cannot join', async () => {
     const teacher = await makeTeacher({ features: ALL_RECORDING_FEATURES });
     actAs(teacher.user, { workspace: teacher.orgId });
