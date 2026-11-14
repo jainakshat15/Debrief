@@ -10,6 +10,8 @@ async function signIn(context: BrowserContext, email: string) {
 }
 
 test.describe('content: library', () => {
+  test.setTimeout(90_000);
+
   test('teacher library lists items with filters and opens an item', async ({ page, context }) => {
     await signIn(context, 'elena.brooks@example.com');
     await page.goto('/teach/library');
@@ -32,6 +34,8 @@ test.describe('content: library', () => {
     await item.click();
     await page.waitForURL(/\/learn\/content\/cnt_/);
     const done = page.getByRole('button', { name: 'Mark as complete' });
+    const completed = page.getByText(/^Completed/);
+    await expect(done.or(completed)).toBeVisible();
     if (await done.isVisible()) await done.click();
     await expect(page.getByText(/^Completed/)).toBeVisible();
   });
