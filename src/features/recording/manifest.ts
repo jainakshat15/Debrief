@@ -20,4 +20,5 @@ export const manifest = {
     },
   ],
   assistantTools: () => import('./assistant'),
+  fileAccess: () => import('./file-access'),
 } satisfies FeatureManifest;

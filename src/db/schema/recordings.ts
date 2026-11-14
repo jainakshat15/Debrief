@@ -71,6 +71,14 @@ export const recordings = pgTable(
     failureCode: text(),
     failureMessage: text(),
     statusHistory: jsonb().$type<RecordingStatusChange[]>().notNull().default([]),
+    /** Meeting link the bot was sent to (kept to detect reschedules / link changes). */
+    meetingUrl: text(),
+    /** Original file name of an uploaded recording. */
+    sourceFilename: text(),
+    /** Last time we reconciled with Recall (webhook or poll). */
+    lastSyncedAt: tstz(),
+    /** Media and transcript imported into our tables. */
+    importedAt: tstz(),
     ...timestamps(),
   },
   (t) => [
@@ -107,6 +115,12 @@ export const participants = pgTable(
     studentId: text().references(() => students.id, { onDelete: 'set null' }),
     userId: text().references(() => users.id, { onDelete: 'set null' }),
     platform: text(),
+    /** How the participant was linked to a roster student: email, name (fuzzy) or confirmed by the teacher. */
+    matchMethod: text().$type<'email' | 'name' | 'teacher'>(),
+    /** 0..1 confidence of the automatic match; teacher confirmations are 1. */
+    matchConfidence: real(),
+    /** A fuzzy name match below the auto-accept threshold, waiting for the teacher to confirm. */
+    suggestedStudentId: text().references(() => students.id, { onDelete: 'set null' }),
     firstJoinedAt: tstz(),
     lastLeftAt: tstz(),
     presenceSec: integer().notNull().default(0),
@@ -172,6 +186,11 @@ export const attendance = pgTable(
     minutes: integer().notNull().default(0),
     talkSec: integer().notNull().default(0),
     spoke: boolean().notNull().default(false),
+    /** Left more than the threshold before the end of the class. */
+    leftEarly: boolean().notNull().default(false),
+    /** What the AI worked out (kept so "Undo my changes" can restore it). */
+    aiStatus: attendanceStatusEnum().notNull().default('absent'),
+    participantId: text().references(() => participants.id, { onDelete: 'set null' }),
     note: text(),
     overriddenById: text().references(() => users.id, { onDelete: 'set null' }),
     ...timestamps(),

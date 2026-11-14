@@ -117,6 +117,11 @@ export const classQuestions = pgTable(
     /** Visible to the whole class or only to the teacher. */
     visibleToClass: boolean().notNull().default(true),
     resolvedAt: tstz(),
+    /** class_qa: the class topic (summaries' class_topics.id) the question is about, if any. */
+    classTopicId: text(),
+    /** class_qa: AI-suggested answer from the transcript around the moment (the teacher edits it before sending). */
+    aiSuggestion: text(),
+    answeredAt: tstz(),
     ...timestamps(),
   },
   (t) => [

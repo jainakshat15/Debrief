@@ -1,6 +1,7 @@
 import type { ClassTabProps } from '@/lib/features/types';
+import { StudentAttendanceTab, TeacherAttendanceTab } from './components/attendance-tab';
 
-/** Placeholder: replaced by the feature agent in phase 2. */
-export default function AttendanceTabPlaceholder(_props: ClassTabProps) {
-  return null;
+/** Class tab "Attendance" (teacher) / "My attendance" (student). Rendered inside <Suspense> by the class page. */
+export default async function AttendanceTab({ classId, audience }: ClassTabProps) {
+  return audience === 'teacher' ? <TeacherAttendanceTab classId={classId} /> : <StudentAttendanceTab classId={classId} />;
 }
