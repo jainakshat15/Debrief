@@ -62,3 +62,10 @@ deployment modes' build steps.
 - New behaviour has tests, including "blocked when the feature is off" and "other tenant can't see it".
 - Feature doc `docs/features/<key>.md` written/updated; gating checklist ticked.
 - No TODOs left without an issue note in `docs/plans/backlog.md`.
+
+## Parity requirement (product owner, 2026-11-14)
+
+"Finish this end to end with every feature like the prototype and UI matching the prototype. Verify everything end to
+end and make this repo production ready." Every phase-2/3 agent compares its screens with the prototype at 1440px and
+390px and records a parity checklist in its `docs/features/<key>.md`. Phase 3 adds a prototype-parity audit across all
+screens (`docs/parity.md`).
