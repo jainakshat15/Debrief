@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EnvError, parseEnv } from './env';
+import { defaultDataDir, EnvError, parseEnv } from './env';
 
 const prodBase = {
   NODE_ENV: 'production',
@@ -25,8 +25,12 @@ function problems(source: Record<string, string | undefined>): string[] {
 
 describe('parseEnv', () => {
   it('runs fully local in development with no variables', () => {
-    const env = parseEnv({ NODE_ENV: 'development' });
-    expect(env.db).toMatchObject({ kind: 'pglite', pgliteDir: '.data/pglite', autoMigrate: true });
+    const env = parseEnv({ NODE_ENV: 'development', DATA_DIR: '/tmp/debrief-data' });
+    expect(env.db).toMatchObject({ kind: 'pglite', autoMigrate: true });
+    expect(env.db.pgliteDir?.replaceAll('\\', '/')).toBe('/tmp/debrief-data/pglite');
+    expect(env.storage).toMatchObject({ provider: 'local-fs' });
+    expect(env.storage.provider === 'local-fs' && env.storage.dir.replaceAll('\\', '/')).toBe('/tmp/debrief-data/files');
+    expect(env.auth.rateLimit).toEqual({ enabled: false, signInPerMinute: 10 });
     expect(env.ai.provider).toBe('fake');
     expect(env.recall.provider).toBe('fake');
     expect(env.email.provider).toBe('console');
@@ -37,6 +41,25 @@ describe('parseEnv', () => {
 
   it('uses in-memory PGlite in tests', () => {
     expect(parseEnv({ NODE_ENV: 'test' }).db.pgliteDir).toBeNull();
+  });
+
+  it('keeps local data outside the repository by default, one folder per checkout', () => {
+    const repo = process.cwd();
+    const dir = defaultDataDir({ LOCALAPPDATA: 'C:\\Users\\me\\AppData\\Local' }, repo, 'win32');
+    expect(dir.startsWith('C:\\Users\\me\\AppData\\Local')).toBe(true);
+    expect(dir).not.toContain(repo);
+    expect(defaultDataDir({}, '/work/debrief', 'linux')).not.toBe(defaultDataDir({}, '/work/other/debrief', 'linux'));
+    expect(defaultDataDir({ XDG_DATA_HOME: '/xdg' }, '/work/debrief', 'linux').replaceAll('\\', '/')).toMatch(
+      /^\/xdg\/debrief\/debrief-[0-9a-f]{8}$/,
+    );
+    const env = parseEnv({ NODE_ENV: 'development' });
+    expect(env.db.pgliteDir?.startsWith(repo)).toBe(false);
+  });
+
+  it('rate-limits auth in production unless turned off', () => {
+    expect(parseEnv(prodBase).auth.rateLimit).toEqual({ enabled: true, signInPerMinute: 10 });
+    expect(parseEnv({ ...prodBase, AUTH_RATE_LIMIT: 'false' }).auth.rateLimit.enabled).toBe(false);
+    expect(parseEnv({ ...prodBase, AUTH_SIGN_IN_MAX_PER_MINUTE: '50' }).auth.rateLimit.signInPerMinute).toBe(50);
   });
 
   it('picks real providers when keys are present', () => {

@@ -89,12 +89,13 @@ function createAuth() {
       accountLinking: { enabled: true, trustedProviders: ['google'] },
     },
     rateLimit: {
-      enabled: env.isProd,
+      // On in production; AUTH_RATE_LIMIT=false turns it off (e2e runs sign in many times from one IP).
+      enabled: env.auth.rateLimit.enabled,
       storage: 'database',
       window: 60,
       max: 100,
       customRules: {
-        '/sign-in/email': { window: 60, max: 10 },
+        '/sign-in/email': { window: 60, max: env.auth.rateLimit.signInPerMinute },
         '/sign-up/email': { window: 60, max: 5 },
         '/request-password-reset': { window: 60, max: 5 },
       },

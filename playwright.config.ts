@@ -18,6 +18,8 @@ const serverEnv = {
   RECALL_PROVIDER: 'fake',
   EMAIL_PROVIDER: 'console',
   AUTH_REQUIRE_EMAIL_VERIFICATION: 'false',
+  // Every spec signs in; the per-IP sign-in limit would trip a full run from one machine.
+  AUTH_RATE_LIMIT: 'false',
   LOG_LEVEL: 'warn',
 };
 
