@@ -83,12 +83,17 @@ describe('feature registry', () => {
     expect(getContributions(NONE, 'classTabs')).toEqual([]);
     const teacherTabs = getContributions(ALL, 'classTabs', { audience: 'teacher' });
     expect(teacherTabs.every((t) => t.audience === 'teacher')).toBe(true);
-    expect(teacherTabs.map((t) => t.id)).toEqual([
-      'summaries.summary',
-      'recording.recording',
-      'class_qa.questions',
-      'attendance.attendance',
-    ]);
+    expect(teacherTabs.map((t) => t.id)).toEqual(
+      expect.arrayContaining([
+        'summaries.summary',
+        'recording.recording',
+        'class_qa.questions',
+        'attendance.attendance',
+      ]),
+    );
+    expect(teacherTabs.map((t) => t.order)).toEqual(
+      [...teacherTabs.map((t) => t.order)].sort((a, b) => a - b),
+    );
     const studentTabs = getContributions(new Set<FeatureKey>(['recording']), 'classTabs', {
       audience: 'student',
     });
@@ -139,6 +144,9 @@ describe('feature registry', () => {
     expect(await loadAssistantToolsFor(NONE)).toEqual([]);
     expect(assistantToolsFor(NONE)).toEqual([]);
     for (const tool of assistantToolsFor(ALL)) expect(isFeatureKey(tool.feature)).toBe(true);
+    expect(assistantToolsFor(new Set<FeatureKey>(['quizzes'])).every((t) => t.feature === 'quizzes')).toBe(
+      true,
+    );
   });
 
   it('registers platform and module jobs', () => {

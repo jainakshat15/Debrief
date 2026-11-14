@@ -187,13 +187,19 @@ export const quizAttemptStatusEnum = pgEnum('quiz_attempt_status', QUIZ_ATTEMPT_
 
 export interface QuizAnswer {
   questionId: string;
-  /** Selected option indexes (single/multi/true_false). */
+  /** Selected option indexes (single/multi/true_false), in the question's original option order. */
   selected?: number[];
-  /** Typed answer (short). */
+  /** Typed answer (short, numeric, long). */
   text?: string;
   correct?: boolean;
   earned?: number;
   usedSec?: number;
+  /** Long answers waiting for the teacher's marks. */
+  pending?: boolean;
+  /** Teacher's comment on a manually graded answer. */
+  feedback?: string;
+  /** Per-question timer ran out before an answer arrived. */
+  timedOut?: boolean;
 }
 
 export type ScoreByDifficulty = Partial<Record<'easy' | 'medium' | 'hard', { right: number; total: number }>>;
@@ -226,11 +232,29 @@ export const quizAttempts = pgTable(
     correctCount: integer(),
     questionCount: integer(),
     byDifficulty: jsonb().$type<ScoreByDifficulty>(),
+    /** Server-authoritative end time (null = untimed). Answers after it (plus a short grace) are rejected. */
+    deadlineAt: tstz(),
+    /** Question ids in the order this attempt shows them (shuffled per attempt when the quiz asks for it). */
+    questionOrder: text()
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    /** Option display order per question id (shuffled per attempt). */
+    optionOrders: jsonb().$type<Record<string, number[]>>().notNull().default({}),
+    /** Per-question timers: the question on screen and when it started. */
+    currentIndex: integer().notNull().default(0),
+    currentStartedAt: tstz(),
+    /** Has long answers waiting for manual marks. */
+    needsGrading: boolean().notNull().default(false),
+    gradedAt: tstz(),
+    gradedById: text().references(() => users.id, { onDelete: 'set null' }),
+    passed: boolean(),
     ...timestamps(),
   },
   (t) => [
     uniqueIndex('quiz_attempts_quiz_student_no_uq').on(t.quizId, t.studentId, t.attemptNo),
     index('quiz_attempts_student_idx').on(t.studentId),
+    index('quiz_attempts_org_grading_idx').on(t.orgId, t.needsGrading),
   ],
 );
 

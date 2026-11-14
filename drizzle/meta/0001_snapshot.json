@@ -1,5 +1,5 @@
 {
-  "id": "fdf223c5-4313-4564-bcd3-b3bae85ce07e",
+  "id": "c19ceb49-ec69-4e9f-bf59-6095ba9ffb9d",
   "prevId": "c92f998c-9596-41f3-b551-fe340e43e095",
   "version": "7",
   "dialect": "postgresql",
@@ -974,6 +974,64 @@
           "primaryKey": false,
           "notNull": false
         },
+        "deadline_at": {
+          "name": "deadline_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "question_order": {
+          "name": "question_order",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::text[]"
+        },
+        "option_orders": {
+          "name": "option_orders",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        },
+        "current_index": {
+          "name": "current_index",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "current_started_at": {
+          "name": "current_started_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "needs_grading": {
+          "name": "needs_grading",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "graded_at": {
+          "name": "graded_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "graded_by_id": {
+          "name": "graded_by_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "passed": {
+          "name": "passed",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -1022,6 +1080,27 @@
           "columns": [
             {
               "expression": "student_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "quiz_attempts_org_grading_idx": {
+          "name": "quiz_attempts_org_grading_idx",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "needs_grading",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -1097,6 +1176,19 @@
             "id"
           ],
           "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "quiz_attempts_graded_by_id_users_id_fk": {
+          "name": "quiz_attempts_graded_by_id_users_id_fk",
+          "tableFrom": "quiz_attempts",
+          "tableTo": "users",
+          "columnsFrom": [
+            "graded_by_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
           "onUpdate": "no action"
         }
       },
@@ -4265,6 +4357,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "opens_at": {
+          "name": "opens_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "due_at": {
           "name": "due_at",
           "type": "timestamp with time zone",
@@ -4499,6 +4597,25 @@
           "notNull": true,
           "default": "'{}'::text[]"
         },
+        "numeric_answer": {
+          "name": "numeric_answer",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "tolerance": {
+          "name": "tolerance",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "section": {
+          "name": "section",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "explanation": {
           "name": "explanation",
           "type": "text",
@@ -4714,6 +4831,24 @@
           "notNull": true,
           "default": "'immediately'"
         },
+        "instructions": {
+          "name": "instructions",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "pass_mark_pct": {
+          "name": "pass_mark_pct",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "closed_at": {
+          "name": "closed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -4781,6 +4916,10 @@
         "quizzes_attempts_nonneg": {
           "name": "quizzes_attempts_nonneg",
           "value": "\"quizzes\".\"attempts_allowed\" >= 0"
+        },
+        "quizzes_pass_mark_range": {
+          "name": "quizzes_pass_mark_range",
+          "value": "\"quizzes\".\"pass_mark_pct\" is null or (\"quizzes\".\"pass_mark_pct\" >= 0 and \"quizzes\".\"pass_mark_pct\" <= 100)"
         }
       },
       "isRLSEnabled": false
@@ -11419,7 +11558,10 @@
         "notes",
         "flashcards",
         "practice",
+        "cheatsheet",
+        "case_study",
         "file",
+        "link",
         "quiz"
       ]
     },
@@ -11430,7 +11572,9 @@
         "single",
         "multi",
         "true_false",
-        "short"
+        "short",
+        "numeric",
+        "long"
       ]
     },
     "public.quiz_result_visibility": {
@@ -11448,7 +11592,8 @@
       "values": [
         "none",
         "quiz",
-        "question"
+        "question",
+        "both"
       ]
     },
     "public.feature_status": {

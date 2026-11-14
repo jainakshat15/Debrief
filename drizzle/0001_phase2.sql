@@ -1,3 +1,9 @@
+ALTER TYPE "public"."content_type" ADD VALUE 'cheatsheet' BEFORE 'file';--> statement-breakpoint
+ALTER TYPE "public"."content_type" ADD VALUE 'case_study' BEFORE 'file';--> statement-breakpoint
+ALTER TYPE "public"."content_type" ADD VALUE 'link' BEFORE 'quiz';--> statement-breakpoint
+ALTER TYPE "public"."question_kind" ADD VALUE 'numeric';--> statement-breakpoint
+ALTER TYPE "public"."question_kind" ADD VALUE 'long';--> statement-breakpoint
+ALTER TYPE "public"."quiz_timer_mode" ADD VALUE 'both';--> statement-breakpoint
 CREATE TABLE "insight_settings" (
 	"user_id" text PRIMARY KEY NOT NULL,
 	"attendance_pct" integer DEFAULT 75 NOT NULL,
@@ -43,6 +49,15 @@ ALTER TABLE "assignments" ADD COLUMN "late_penalty_pct" integer DEFAULT 0 NOT NU
 ALTER TABLE "assignments" ADD COLUMN "rubric" jsonb;--> statement-breakpoint
 ALTER TABLE "assignments" ADD COLUMN "remind_at" timestamp with time zone;--> statement-breakpoint
 ALTER TABLE "assignments" ADD COLUMN "last_reminded_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "quiz_attempts" ADD COLUMN "deadline_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "quiz_attempts" ADD COLUMN "question_order" text[] DEFAULT '{}'::text[] NOT NULL;--> statement-breakpoint
+ALTER TABLE "quiz_attempts" ADD COLUMN "option_orders" jsonb DEFAULT '{}'::jsonb NOT NULL;--> statement-breakpoint
+ALTER TABLE "quiz_attempts" ADD COLUMN "current_index" integer DEFAULT 0 NOT NULL;--> statement-breakpoint
+ALTER TABLE "quiz_attempts" ADD COLUMN "current_started_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "quiz_attempts" ADD COLUMN "needs_grading" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+ALTER TABLE "quiz_attempts" ADD COLUMN "graded_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "quiz_attempts" ADD COLUMN "graded_by_id" text;--> statement-breakpoint
+ALTER TABLE "quiz_attempts" ADD COLUMN "passed" boolean;--> statement-breakpoint
 ALTER TABLE "submissions" ADD COLUMN "attempts" integer DEFAULT 0 NOT NULL;--> statement-breakpoint
 ALTER TABLE "submissions" ADD COLUMN "extended_due_at" timestamp with time zone;--> statement-breakpoint
 ALTER TABLE "submissions" ADD COLUMN "penalty_pct" integer DEFAULT 0 NOT NULL;--> statement-breakpoint
@@ -53,6 +68,13 @@ ALTER TABLE "submissions" ADD COLUMN "regrade_requested_at" timestamp with time 
 ALTER TABLE "submissions" ADD COLUMN "regrade_reason" text;--> statement-breakpoint
 ALTER TABLE "submissions" ADD COLUMN "regrade_resolved_at" timestamp with time zone;--> statement-breakpoint
 ALTER TABLE "submissions" ADD COLUMN "reminded_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "content_shares" ADD COLUMN "opens_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "quiz_questions" ADD COLUMN "numeric_answer" real;--> statement-breakpoint
+ALTER TABLE "quiz_questions" ADD COLUMN "tolerance" real DEFAULT 0 NOT NULL;--> statement-breakpoint
+ALTER TABLE "quiz_questions" ADD COLUMN "section" text;--> statement-breakpoint
+ALTER TABLE "quizzes" ADD COLUMN "instructions" text;--> statement-breakpoint
+ALTER TABLE "quizzes" ADD COLUMN "pass_mark_pct" integer;--> statement-breakpoint
+ALTER TABLE "quizzes" ADD COLUMN "closed_at" timestamp with time zone;--> statement-breakpoint
 ALTER TABLE "pricing_settings" ADD COLUMN "ai_budget_micro_usd" bigint DEFAULT 0 NOT NULL;--> statement-breakpoint
 ALTER TABLE "pricing_settings" ADD COLUMN "ai_budget_warn_pct" integer DEFAULT 80 NOT NULL;--> statement-breakpoint
 ALTER TABLE "pricing_settings" ADD COLUMN "ai_budget_overrides" jsonb DEFAULT '{}'::jsonb NOT NULL;--> statement-breakpoint
@@ -69,8 +91,10 @@ ALTER TABLE "notification_dismissals" ADD CONSTRAINT "notification_dismissals_us
 ALTER TABLE "notification_dismissals" ADD CONSTRAINT "notification_dismissals_notification_id_notifications_id_fk" FOREIGN KEY ("notification_id") REFERENCES "public"."notifications"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "notification_preferences" ADD CONSTRAINT "notification_preferences_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "notification_settings" ADD CONSTRAINT "notification_settings_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "quiz_attempts" ADD CONSTRAINT "quiz_attempts_graded_by_id_users_id_fk" FOREIGN KEY ("graded_by_id") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "conversations" ADD CONSTRAINT "conversations_teacher_id_users_id_fk" FOREIGN KEY ("teacher_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "messages" ADD CONSTRAINT "messages_deleted_by_id_users_id_fk" FOREIGN KEY ("deleted_by_id") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "quiz_attempts_org_grading_idx" ON "quiz_attempts" USING btree ("org_id","needs_grading");--> statement-breakpoint
 CREATE UNIQUE INDEX "student_flags_live_uq" ON "student_flags" USING btree ("org_id","teacher_id","student_id","kind") WHERE "student_flags"."status" <> 'resolved';--> statement-breakpoint
 CREATE UNIQUE INDEX "conversations_batch_teacher_uq" ON "conversations" USING btree ("batch_id","teacher_id") WHERE "conversations"."kind" = 'batch';--> statement-breakpoint
 CREATE INDEX "messages_author_created_idx" ON "messages" USING btree ("author_id","created_at");--> statement-breakpoint
@@ -83,5 +107,6 @@ CREATE INDEX "usage_events_teacher_event_idx" ON "usage_events" USING btree ("te
 CREATE INDEX "webhook_events_status_idx" ON "webhook_events" USING btree ("status","received_at");--> statement-breakpoint
 ALTER TABLE "assignments" ADD CONSTRAINT "assignments_penalty_range" CHECK ("assignments"."late_penalty_pct" between 0 and 100);--> statement-breakpoint
 ALTER TABLE "assignments" ADD CONSTRAINT "assignments_file_limits" CHECK ("assignments"."max_files" between 0 and 20 and "assignments"."max_file_mb" between 1 and 500);--> statement-breakpoint
+ALTER TABLE "quizzes" ADD CONSTRAINT "quizzes_pass_mark_range" CHECK ("quizzes"."pass_mark_pct" is null or ("quizzes"."pass_mark_pct" >= 0 and "quizzes"."pass_mark_pct" <= 100));--> statement-breakpoint
 ALTER TABLE "pricing_settings" ADD CONSTRAINT "pricing_settings_ai_budget_nonneg" CHECK ("pricing_settings"."ai_budget_micro_usd" >= 0);--> statement-breakpoint
 ALTER TABLE "pricing_settings" ADD CONSTRAINT "pricing_settings_ai_warn_range" CHECK ("pricing_settings"."ai_budget_warn_pct" BETWEEN 1 AND 100);
