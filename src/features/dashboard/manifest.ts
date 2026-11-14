@@ -1,33 +1,41 @@
 import { FEATURE_CATALOG } from '@/lib/features/catalog';
 import type { FeatureManifest } from '@/lib/features/types';
 
+/**
+ * Panel placement on /teach (see docs/features/dashboard.md): order < 50 → main column, 50–99 → side column,
+ * ≥ 100 → full width under "How your batches are doing". Counters render in the top row by order.
+ */
 export const manifest = {
   ...FEATURE_CATALOG.dashboard,
   nav: {
     teacher: [
       {
         id: 'dashboard.home',
-        label: 'Home',
+        label: 'Dashboard',
         href: '/teach',
         icon: 'LayoutDashboard',
-        order: 0,
+        order: 10,
         match: 'exact',
       },
     ],
   },
   dashboardWidgets: [
+    { id: 'dashboard.today', kind: 'panel', order: 5, load: () => import('./today.contribution') },
     {
-      id: 'dashboard.today',
+      id: 'dashboard.classes-to-review',
       kind: 'panel',
-      order: 100,
-      load: () => import('./today.contribution'),
+      order: 20,
+      load: () => import('./classes-to-review.contribution'),
     },
     {
-      id: 'dashboard.next-7-days',
+      id: 'dashboard.waiting-for-reply',
       kind: 'panel',
-      order: 110,
-      load: () => import('./next-7-days.contribution'),
+      order: 55,
+      load: () => import('./waiting-for-reply.contribution'),
     },
+    { id: 'dashboard.batches', kind: 'panel', order: 100, load: () => import('./batches.contribution') },
+    { id: 'dashboard.weak-topics', kind: 'panel', order: 110, load: () => import('./weak-topics.contribution') },
+    { id: 'dashboard.syllabus', kind: 'panel', order: 120, load: () => import('./syllabus.contribution') },
   ],
   assistantTools: () => import('./assistant'),
 } satisfies FeatureManifest;

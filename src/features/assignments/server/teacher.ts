@@ -366,12 +366,25 @@ export async function assignmentFormOptions(ctx: TeacherContext) {
     batchRows.map((b) => b.id),
     db,
   );
-  const studentsById = new Map<string, { id: string; name: string; batchNames: string[] }>();
+  const studentsById = new Map<
+    string,
+    { id: string; name: string; batchNames: string[]; batchIds: string[]; hasAccount: boolean }
+  >();
   for (const m of members) {
     const batch = batchRows.find((b) => b.id === m.batchId)?.name ?? '';
     const existing = studentsById.get(m.id);
-    if (existing) existing.batchNames.push(batch);
-    else studentsById.set(m.id, { id: m.id, name: m.name, batchNames: [batch] });
+    if (existing) {
+      existing.batchNames.push(batch);
+      existing.batchIds.push(m.batchId);
+    } else {
+      studentsById.set(m.id, {
+        id: m.id,
+        name: m.name,
+        batchNames: [batch],
+        batchIds: [m.batchId],
+        hasAccount: m.userId !== null,
+      });
+    }
   }
   const classRows = ctx.features.has('scheduling')
     ? await db
@@ -390,4 +403,48 @@ export async function assignmentFormOptions(ctx: TeacherContext) {
     classes: classRows,
     difficulty: ctx.features.has('difficulty'),
   };
+}
+
+/** Batch names (of the teacher's batches) per student, for chips in tables. */
+export async function studentBatchNames(ctx: TeacherContext, studentIds: readonly string[]) {
+  requireFeature(ctx, 'assignments');
+  const db = getDb();
+  const batchRows = await taughtBatches(ctx, db);
+  const members = await studentsOfBatches(
+    ctx.orgId,
+    batchRows.map((b) => b.id),
+    db,
+  );
+  const wanted = new Set(studentIds);
+  const out: Record<string, string[]> = {};
+  for (const m of members) {
+    if (!wanted.has(m.id)) continue;
+    const name = batchRows.find((b) => b.id === m.batchId)?.name;
+    if (!name) continue;
+    (out[m.id] ??= []).push(name);
+  }
+  return out;
+}
+
+/** Names of the given batches (only batches the teacher can see), in name order. */
+export async function taughtBatchNames(ctx: TeacherContext, batchIds: readonly string[]) {
+  requireFeature(ctx, 'assignments');
+  if (!batchIds.length) return [];
+  const rows = await taughtBatches(ctx);
+  return rows.filter((b) => batchIds.includes(b.id)).map((b) => b.name);
+}
+
+/** Titles and start times of classes in the workspace (for "Class and topics" cells and chips). */
+export async function classSummaries(
+  ctx: TeacherContext,
+  classIds: readonly string[],
+): Promise<Record<string, { title: string; startsAt: Date }>> {
+  requireFeature(ctx, 'assignments');
+  const ids = [...new Set(classIds)];
+  if (!ids.length) return {};
+  const rows = await getDb()
+    .select({ id: classes.id, title: classes.title, startsAt: classes.startsAt })
+    .from(classes)
+    .where(and(eq(classes.orgId, ctx.orgId), inArray(classes.id, ids)));
+  return Object.fromEntries(rows.map((r) => [r.id, { title: r.title, startsAt: r.startsAt }]));
 }

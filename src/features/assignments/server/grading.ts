@@ -31,6 +31,8 @@ export interface GradingQueueItem {
   regrade: boolean;
   href: string;
   assignmentId: string | null;
+  /** Marks the item is out of (null when unknown). */
+  marks: number | null;
 }
 
 /** Submissions waiting for marks (and open regrade requests) on the teacher's assignments, oldest first. */
@@ -46,6 +48,7 @@ async function submissionsToGrade(ctx: TeacherContext, db: Db): Promise<GradingQ
       late: submissions.late,
       status: submissions.status,
       regradeRequestedAt: submissions.regradeRequestedAt,
+      marks: assignments.marks,
     })
     .from(submissions)
     .innerJoin(assignments, eq(assignments.id, submissions.assignmentId))
@@ -77,6 +80,7 @@ async function submissionsToGrade(ctx: TeacherContext, db: Db): Promise<GradingQ
     regrade: r.status === 'graded',
     href: `/teach/grading/${r.id}`,
     assignmentId: r.assignmentId,
+    marks: r.marks,
   }));
 }
 
@@ -94,6 +98,7 @@ async function quizAnswersToGrade(ctx: TeacherContext, db: Db): Promise<GradingQ
       studentId: students.id,
       studentName: students.name,
       submittedAt: quizAttempts.submittedAt,
+      maxScore: quizAttempts.maxScore,
     })
     .from(quizAttempts)
     .innerJoin(contentItems, eq(contentItems.id, quizAttempts.contentItemId))
@@ -118,6 +123,7 @@ async function quizAnswersToGrade(ctx: TeacherContext, db: Db): Promise<GradingQ
     regrade: false,
     href: `/teach/quizzes?attempt=${r.id}`,
     assignmentId: null,
+    marks: r.maxScore,
   }));
 }
 

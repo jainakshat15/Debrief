@@ -1,6 +1,6 @@
 import 'server-only';
 import { and, desc, eq, inArray } from 'drizzle-orm';
-import { assignmentAudiences, assignments, classes, files, grades, submissions, users } from '@/db/schema';
+import { assignmentAudiences, assignments, classes, files, grades, submissions, topics, users } from '@/db/schema';
 import { requireStudentFeature, type StudentContext } from '@/lib/context';
 import { getDb, withTransaction } from '@/lib/db';
 import { conflict, notFound, validation } from '@/lib/errors';
@@ -309,4 +309,14 @@ export async function studentMarks(ctx: StudentContext) {
     if (features.has(feature)) out.push(r);
   }
   return out;
+}
+
+/** Names of the syllabus topics an assignment is linked to (same workspace). */
+export async function topicNamesFor(orgId: string, topicIds: readonly string[]): Promise<string[]> {
+  if (!topicIds.length) return [];
+  const rows = await getDb()
+    .select({ name: topics.name })
+    .from(topics)
+    .where(and(eq(topics.orgId, orgId), inArray(topics.id, [...topicIds])));
+  return rows.map((r) => r.name);
 }
