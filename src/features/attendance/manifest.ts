@@ -9,7 +9,7 @@ export const manifest = {
         id: 'attendance.my-attendance',
         label: 'Attendance',
         href: '/learn/attendance',
-        icon: 'grading',
+        icon: 'UserCheck',
         order: 45,
       },
     ],
