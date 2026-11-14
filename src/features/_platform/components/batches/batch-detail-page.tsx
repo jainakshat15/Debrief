@@ -78,7 +78,7 @@ export async function BatchDetailPage({ batchId }: { batchId: string }) {
           />
         </Stack>
         {link && (
-          <Stack gap="lg">
+          <Stack gap="lg" className="max-md:order-first">
             <InviteLinkCard
               batchId={batch.id}
               batchName={batch.name}
