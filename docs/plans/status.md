@@ -55,5 +55,5 @@ Updated 2026-11-14.
 36. lib/ai speech-to-text for uploaded recordings (Recall can't transcribe uploads); R's Transcriber is fake in dev, fails clearly in prod.
 37. ids: add `smv` prefix for summary versions.
 38. Class page must make the class's workspace active (R's actions run in the active workspace).
-39. Quick review "content to create now" enqueues `ai_content.generate-from-class` — verify K's job name matches.
+39. DONE: added ai_content.generate-from-class job + lib/context getTeacherContextForJob.
 40. Copy Recall media to our S3 for retention (now streamed from Recall's presigned URL).
