@@ -2,7 +2,7 @@
 
 import { Check, Plus, Send, Trash2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useWatch } from 'react-hook-form';
 import {
   Button,
@@ -93,11 +93,8 @@ export function AssignmentForm({ options, initial }: { options: AssignmentFormOp
     allBatchIds.length > 0 && allBatchIds.every((id) => batchIds.includes(id)) && studentIds.length === 0;
   const [mode, setMode] = useState<'everyone' | 'choose'>(everyone ? 'everyone' : 'choose');
 
-  const selectedStudents = useMemo(() => {
-    const ids = new Set(studentIds);
-    for (const s of options.students) if (s.batchIds.some((b) => batchIds.includes(b))) ids.add(s.id);
-    return ids;
-  }, [options.students, batchIds, studentIds]);
+  const selectedStudents = new Set(studentIds);
+  for (const s of options.students) if (s.batchIds.some((b) => batchIds.includes(b))) selectedStudents.add(s.id);
 
   function chooseMode(next: 'everyone' | 'choose') {
     setMode(next);
