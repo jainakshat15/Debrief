@@ -26,6 +26,7 @@ export interface AssignmentListRow {
   files: number;
   classId: string | null;
   classTitle: string | null;
+  topics: string[];
   audience: string[];
   assigned: number;
   handedIn: number;
@@ -76,7 +77,7 @@ export function AssignmentList({ rows }: { rows: AssignmentListRow[] }) {
         <Stack gap="xs">
           <Cluster gap="sm">
             <span className="font-semibold text-ink">{r.title}</span>
-            {r.difficulty && <DifficultyBadge level={r.difficulty} compact />}
+            {r.difficulty && <DifficultyBadge level={r.difficulty} />}
             {r.status === 'draft' && <Badge tone="warning">Draft</Badge>}
             {r.status === 'closed' && <Badge tone="neutral">Closed</Badge>}
           </Cluster>
@@ -86,13 +87,26 @@ export function AssignmentList({ rows }: { rows: AssignmentListRow[] }) {
     },
     {
       id: 'class',
-      header: 'Class',
-      cell: (r) =>
-        r.classTitle ? (
-          <span className="font-semibold text-ink-2">{clip(r.classTitle, 34)}</span>
-        ) : (
-          <span className="text-ink-3">No class</span>
-        ),
+      header: 'Class and topics',
+      cell: (r) => (
+        <Stack gap="xs">
+          {r.classTitle ? (
+            <span className="font-semibold text-ink-2">{clip(r.classTitle, 34)}</span>
+          ) : (
+            <span className="text-ink-3">No class</span>
+          )}
+          {r.topics.length ? (
+            <Cluster gap="xs">
+              {r.topics.slice(0, 3).map((t) => (
+                <Badge key={t} tone="neutral" size="sm">
+                  {t}
+                </Badge>
+              ))}
+              {r.topics.length > 3 ? <span className="text-caption text-ink-3">+{r.topics.length - 3}</span> : null}
+            </Cluster>
+          ) : null}
+        </Stack>
+      ),
     },
     {
       id: 'students',

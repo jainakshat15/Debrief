@@ -5,6 +5,7 @@ import { Button, Link, Page, PageHeader, SkeletonTable } from '@/components/ui';
 import { AssignmentList, type AssignmentListRow } from '@/features/assignments/components/assignment-list';
 import { teacherPage } from '@/features/assignments/components/page-guard';
 import { gradingQueue } from '@/features/assignments/server/grading';
+import { topicNamesFor } from '@/features/assignments/server/student';
 import { classSummaries, listAssignments } from '@/features/assignments/server/teacher';
 import { formatDateTime } from '@/lib/dates';
 
@@ -35,7 +36,9 @@ async function AssignmentsContent() {
       ctx,
       list.flatMap((l) => (l.assignment.classId ? [l.assignment.classId] : [])),
     );
-    const rows: AssignmentListRow[] = list.map(({ assignment: a, audienceLabels, counts, regradeRequests }) => ({
+    const topicNames = await Promise.all(list.map((l) => topicNamesFor(ctx.orgId, l.assignment.topicIds)));
+    const rows: AssignmentListRow[] = list.map(({ assignment: a, audienceLabels, counts, regradeRequests }, i) => ({
+      topics: topicNames[i] ?? [],
       id: a.id,
       title: a.title,
       status: a.status,

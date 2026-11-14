@@ -1,4 +1,5 @@
 import 'server-only';
+import { connection } from 'next/server';
 import { notFound, redirect } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { Button, EmptyState, FeatureOffState, Link, Page } from '@/components/ui';
@@ -63,6 +64,8 @@ function handle(error: unknown, path: string): ReactNode {
 export async function insightsPage(path: string, render: (ctx: TeacherContext) => Promise<ReactNode>) {
   let ctx: TeacherContext;
   try {
+    // Request-time only: never touch the session while prerendering.
+    await connection();
     ctx = await getTeacherContext();
   } catch (error) {
     return handle(error, path);

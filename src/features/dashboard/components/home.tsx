@@ -1,4 +1,5 @@
 import 'server-only';
+import { connection } from 'next/server';
 import { CalendarDays, Plus } from 'lucide-react';
 import { notFound, redirect } from 'next/navigation';
 import { getContributions, getNav } from '@/features/registry';
@@ -27,6 +28,8 @@ import { renderWidget } from './widget-slot';
 export async function TeacherHome() {
   let ctx: TeacherContext;
   try {
+    // Request-time only: never touch the session while prerendering.
+    await connection();
     ctx = await getTeacherContext();
   } catch (error) {
     if (isAppError(error) && error.code === 'UNAUTHENTICATED') redirect('/sign-in?next=%2Fteach');

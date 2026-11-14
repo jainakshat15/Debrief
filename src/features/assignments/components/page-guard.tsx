@@ -1,4 +1,5 @@
 import 'server-only';
+import { connection } from 'next/server';
 import { notFound, redirect } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { Button, EmptyState, FeatureOffState, Page } from '@/components/ui';
@@ -69,6 +70,8 @@ function FeatureOff({ audience }: { audience: 'teacher' | 'student' }) {
 export async function teacherPage(path: string, render: (ctx: TeacherContext) => Promise<ReactNode>) {
   let ctx: TeacherContext;
   try {
+    // Request-time only: never touch the session while prerendering.
+    await connection();
     ctx = await getTeacherContext();
   } catch (error) {
     return handle(error, path, 'teacher');
@@ -84,6 +87,8 @@ export async function teacherPage(path: string, render: (ctx: TeacherContext) =>
 export async function studentPage(path: string, render: (ctx: StudentContext) => Promise<ReactNode>) {
   let ctx: StudentContext;
   try {
+    // Request-time only: never touch the session while prerendering.
+    await connection();
     ctx = await getStudentContext();
   } catch (error) {
     return handle(error, path, 'student');
