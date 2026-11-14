@@ -84,6 +84,7 @@ debrief/
         components/               feature UI
         schemas.ts                zod input schemas shared by forms and actions
         *.test.ts                 tests next to the code
+    proxy.ts                      Next 16 proxy: signed-out redirect, x-pathname header for server components
     worker/index.ts               long-running job worker (Docker modes)
   tests/e2e/                      Playwright specs
 ```
@@ -168,7 +169,9 @@ module exposes a `PaymentProvider` interface for later.
 ## Background work
 
 Long or external work (bot scheduling, transcript processing, summary and content generation, emails, digests) runs as
-jobs. Server actions enqueue and return immediately; UI shows status from the database. Jobs are idempotent (keyed by
+jobs. Server actions enqueue and return immediately; UI shows status from the database. Recurring work (nightly
+insights, the daily digest) is declared with `defineSchedule` (cron in a time zone) and queued once per period by the
+schedule registry that the worker, the inline poller and the cron route all tick. Jobs are idempotent (keyed by
 `dedupeKey`) because webhooks and retries can deliver twice.
 
 ## Data model (domains → `src/db/schema/*.ts`)
