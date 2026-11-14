@@ -46,9 +46,13 @@ Keys are fixed in `src/lib/features/keys.ts`. Prices are defaults the admin can 
 
 A feature folder `src/features/<key>/` contains:
 
-- `manifest.ts` — exports a `FeatureManifest` (key, name, short description, category, `dependsOn`, default price,
-  nav items for teacher/student with icon + route, settings section, assistant tool loader). Registered in
-  `src/features/registry.ts`.
+- `manifest.ts` — exports `manifest` (a `FeatureManifest`): it spreads the feature's entry from
+  `src/lib/features/catalog.ts` (key, name, description, category, `dependsOn`, default price, `teacherFacing`,
+  `studentFacing`, `studentBenefit`) and adds lazy UI contributions: `nav.teacher` / `nav.student`, `classTabs`,
+  `dashboardWidgets` (counters/panels), `studentHomeWidgets`, `settingsSections`, `assistantTools`, `fileAccess`.
+  Registered in `src/features/registry.ts`; shells and pages read them with `getNav()` / `getContributions()`, which
+  only return contributions of effective features. See `docs/platform-api.md#feature-registry-and-module-contract`.
+- `seed.ts` — `seed: FeatureSeed`, the feature's demo data (called by `npm run db:seed` with the core world).
 - `index.ts` — the public API other features may import (types and server functions only).
 - `server/` — services and queries. **Every exported server function receives a context and calls
   `requireFeature(ctx, '<key>')` (or is only reachable through `defineAction({ feature })`).**
@@ -71,9 +75,13 @@ Places a feature must be gated (checklist — reviewers verify each):
 - [ ] AI calls pass `feature` for metering
 - [ ] usage events tracked with `track(ctx, '<key>.<event>')`
 
+Two always-on core modules have the same folder shape but are not switchable or priced: `src/features/_platform`
+(profile, onboarding, batches, invites, institutes) and `src/features/_admin` (admin console). The engine treats them
+as always on; their nav and contributions are always included.
+
 ## Adding a new feature
 
-1. Add the key to `src/lib/features/keys.ts` and a row to the catalog above.
+1. Add the key to `src/lib/features/keys.ts`, its entry to `src/lib/features/catalog.ts` and a row to the catalog above.
 2. Create `src/features/<key>/manifest.ts` and register it in `src/features/registry.ts`.
 3. Add a seed default to `platform_features` (status `off` — new features always start off).
 4. Build server → actions → components → jobs → assistant tools, following the checklist.

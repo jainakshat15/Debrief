@@ -1,0 +1,97 @@
+import { describe, expect, it } from 'vitest';
+import { EnvError, parseEnv } from './env';
+
+const prodBase = {
+  NODE_ENV: 'production',
+  BETTER_AUTH_SECRET: 'x'.repeat(40),
+  CRON_SECRET: 'c'.repeat(32),
+  DATABASE_URL: 'postgres://u:p@db:5432/debrief',
+  OPENROUTER_API_KEY: 'sk-or-test',
+  RECALL_API_KEY: 'recall-key',
+  RECALL_WEBHOOK_SECRET: 'whsec_dGVzdA==',
+  RESEND_API_KEY: 're_test',
+  S3_BUCKET: 'debrief',
+} as const;
+
+function problems(source: Record<string, string | undefined>): string[] {
+  try {
+    parseEnv(source);
+    return [];
+  } catch (e) {
+    if (e instanceof EnvError) return e.problems;
+    throw e;
+  }
+}
+
+describe('parseEnv', () => {
+  it('runs fully local in development with no variables', () => {
+    const env = parseEnv({ NODE_ENV: 'development' });
+    expect(env.db).toMatchObject({ kind: 'pglite', pgliteDir: '.data/pglite', autoMigrate: true });
+    expect(env.ai.provider).toBe('fake');
+    expect(env.recall.provider).toBe('fake');
+    expect(env.email.provider).toBe('console');
+    expect(env.storage.provider).toBe('local-fs');
+    expect(env.jobs.inline).toBe(true);
+    expect(env.appUrl).toBe('http://localhost:3000');
+  });
+
+  it('uses in-memory PGlite in tests', () => {
+    expect(parseEnv({ NODE_ENV: 'test' }).db.pgliteDir).toBeNull();
+  });
+
+  it('picks real providers when keys are present', () => {
+    const env = parseEnv(prodBase);
+    expect(env.ai.provider).toBe('openrouter');
+    expect(env.recall).toMatchObject({
+      provider: 'recall',
+      baseUrl: 'https://us-east-1.recall.ai',
+      webhookSecrets: ['whsec_dGVzdA=='],
+    });
+    expect(env.email.provider).toBe('resend');
+    expect(env.storage.provider).toBe('s3');
+    expect(env.db.kind).toBe('postgres');
+    expect(env.jobs.inline).toBe(false);
+    expect(env.auth.requireEmailVerification).toBe(true);
+  });
+
+  it('fails fast in production with a readable list of every problem', () => {
+    const p = problems({ NODE_ENV: 'production' });
+    expect(p.join('\n')).toMatch(/BETTER_AUTH_SECRET/);
+    expect(p.join('\n')).toMatch(/OPENROUTER_API_KEY/);
+    expect(p.join('\n')).toMatch(/RECALL_API_KEY/);
+    expect(p.join('\n')).toMatch(/RESEND_API_KEY/);
+    expect(p.join('\n')).toMatch(/CRON_SECRET/);
+  });
+
+  it('refuses local-fs storage in production', () => {
+    expect(problems({ ...prodBase, STORAGE_PROVIDER: 'local-fs' }).join()).toMatch(/local-fs/);
+  });
+
+  it('allows explicit fake providers in production (e2e)', () => {
+    const env = parseEnv({
+      NODE_ENV: 'production',
+      BETTER_AUTH_SECRET: 'y'.repeat(40),
+      CRON_SECRET: 'z'.repeat(20),
+      AI_PROVIDER: 'fake',
+      RECALL_PROVIDER: 'fake',
+      EMAIL_PROVIDER: 'console',
+      DATABASE_URL: 'pglite://.data/e2e',
+    });
+    expect(env.ai.provider).toBe('fake');
+    expect(env.storage.provider).toBe('none');
+  });
+
+  it('validates shapes', () => {
+    expect(problems({ DATABASE_URL: 'mysql://x' }).join()).toMatch(/DATABASE_URL/);
+    expect(problems({ RECALL_WEBHOOK_SECRET: 'nope' }).join()).toMatch(/whsec_/);
+    expect(problems({ GOOGLE_CLIENT_ID: 'only-id' }).join()).toMatch(/GOOGLE_CLIENT_ID/);
+    expect(problems({ WORKER_CONCURRENCY: 'abc' }).join()).toMatch(/WORKER_CONCURRENCY/);
+    expect(problems({ RECALL_REGION: 'mars-1' }).join()).toMatch(/RECALL_REGION/);
+  });
+
+  it('supports several webhook secrets for rotation and region URLs', () => {
+    const env = parseEnv({ RECALL_WEBHOOK_SECRET: 'whsec_a, whsec_b', RECALL_REGION: 'eu-central-1' });
+    expect(env.recall.webhookSecrets).toEqual(['whsec_a', 'whsec_b']);
+    expect(env.recall.baseUrl).toBe('https://eu-central-1.recall.ai');
+  });
+});

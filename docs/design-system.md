@@ -6,7 +6,7 @@ and `@/components/shell`, with the semantic tokens below. Live gallery: **`/dev/
 - Components: `src/components/ui/*` (one per file, all exported from `@/components/ui`)
 - Shells: `src/components/shell/*` (exported from `@/components/shell`)
 - Tokens: `src/app/globals.css` · theme runtime: `src/components/ui/theme/*`
-- Component tests: `npm run test:ui` (`vitest.ui.config.ts`, jsdom) — see [Tests](#tests)
+- Component tests: `npm run test:ui` (`vitest.ui.config.mts`, jsdom) — see [Tests](#tests)
 
 ## Principles
 
@@ -950,12 +950,12 @@ Before you ship a screen:
 
 ## Tests
 
-- `npm run test:ui` runs `vitest.ui.config.ts` (jsdom, React plugin, `@` alias, setup in `src/components/test/setup.ts`).
+- `npm run test:ui` runs `vitest.ui.config.mts` (jsdom, React plugin, `@` alias, setup in `src/components/test/setup.ts`).
   It covers `src/components/**/*.test.{ts,tsx}`.
 - Helpers: `renderUI(ui)` (wraps providers, returns `user` from `@testing-library/user-event`) and `mockViewport(width)`
   for phone layouts, in `src/components/test/render.tsx`.
 - Integrator note: to run with platform tests under `npm run test`, add this file as a Vitest project
-  (`test.projects: ['vitest.config.ts', 'vitest.ui.config.ts']`). Vitest prints a harmless warning that the config is
+  (`test.projects: ['vitest.config.ts', 'vitest.ui.config.mts']`). Vitest prints a harmless warning that the config is
   ESM loaded as CommonJS because `package.json` has no `"type": "module"`.
 
 ## Decisions

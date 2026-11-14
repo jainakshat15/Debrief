@@ -1,0 +1,132 @@
+import 'server-only';
+import { eq } from 'drizzle-orm';
+import { cache } from 'react';
+import { organizations, orgFeaturePolicies, platformFeatures, teacherFeatures } from '@/db/schema';
+import { getDb } from '@/lib/db';
+import { featureDisabled } from '@/lib/errors';
+import { isFeatureKey, type FeatureKey } from './keys';
+import {
+  platformAllows,
+  resolveFeatures,
+  studentSide,
+  validateSelection,
+  type FeatureResolution,
+  type PlatformFeatureState,
+  type SelectionValidation,
+} from './resolve';
+
+/** Anything that carries an effective feature set (TeacherContext, StudentContext, JobContext…). */
+export interface FeatureScope {
+  features: ReadonlySet<FeatureKey>;
+}
+
+export function isEnabled(scope: FeatureScope, key: FeatureKey): boolean {
+  return scope.features.has(key);
+}
+
+/** Throws FEATURE_DISABLED unless `key` is effective in `scope`. */
+export function requireFeature(scope: FeatureScope, key: FeatureKey): void {
+  if (!scope.features.has(key)) throw featureDisabled(key);
+}
+
+// ---------------------------------------------------------------- loaders (cached per request)
+
+/** All platform switches. Missing rows count as `off`. */
+export const loadPlatformFeatures = cache(
+  async (): Promise<Partial<Record<FeatureKey, PlatformFeatureState>>> => {
+    const rows = await getDb().select().from(platformFeatures);
+    const out: Partial<Record<FeatureKey, PlatformFeatureState>> = {};
+    for (const r of rows) {
+      if (!isFeatureKey(r.key)) continue;
+      out[r.key] = { status: r.status, betaUserIds: r.betaUserIds, betaOrgIds: r.betaOrgIds };
+    }
+    return out;
+  },
+);
+
+const loadOrg = cache(async (orgId: string) => {
+  const [org] = await getDb()
+    .select({ id: organizations.id, type: organizations.type })
+    .from(organizations)
+    .where(eq(organizations.id, orgId))
+    .limit(1);
+  return org ?? null;
+});
+
+const loadInstitutePolicy = cache(async (orgId: string): Promise<Partial<Record<FeatureKey, boolean>>> => {
+  const rows = await getDb().select().from(orgFeaturePolicies).where(eq(orgFeaturePolicies.orgId, orgId));
+  const out: Partial<Record<FeatureKey, boolean>> = {};
+  for (const r of rows) if (isFeatureKey(r.featureKey)) out[r.featureKey] = r.allowed;
+  return out;
+});
+
+export const loadTeacherSelection = cache(async (userId: string): Promise<FeatureKey[]> => {
+  const rows = await getDb()
+    .select({ featureKey: teacherFeatures.featureKey })
+    .from(teacherFeatures)
+    .where(eq(teacherFeatures.userId, userId));
+  return rows.map((r) => r.featureKey).filter(isFeatureKey);
+});
+
+const resolveCached = cache(async (userId: string, orgId: string | null): Promise<FeatureResolution> => {
+  const [platform, org, policy, selection] = await Promise.all([
+    loadPlatformFeatures(),
+    orgId ? loadOrg(orgId) : Promise.resolve(null),
+    orgId ? loadInstitutePolicy(orgId) : Promise.resolve({}),
+    loadTeacherSelection(userId),
+  ]);
+  return resolveFeatures({ userId, org, platform, institutePolicy: policy, selection });
+});
+
+/**
+ * The full resolution for a teacher in a workspace: effective set, what they may pick (`available`),
+ * and per-feature state with the blocking reason. Cached per request.
+ */
+export function resolveEffectiveFeatures({
+  userId,
+  orgId,
+}: {
+  userId: string;
+  orgId: string | null;
+}): Promise<FeatureResolution> {
+  return resolveCached(userId, orgId);
+}
+
+/** True when `key` is effective for `teacherId` in `orgId` (jobs, webhooks, notifications). */
+export async function isFeatureEnabledFor(
+  { teacherId, orgId }: { teacherId: string; orgId: string | null },
+  key: FeatureKey,
+): Promise<boolean> {
+  const r = await resolveCached(teacherId, orgId);
+  return r.effective.has(key);
+}
+
+/** Student-facing features a teacher's students get in a workspace; `portal: false` = email-only. */
+export async function studentFeaturesFor({
+  teacherId,
+  orgId,
+}: {
+  teacherId: string;
+  orgId: string;
+}): Promise<{ features: Set<FeatureKey>; portal: boolean }> {
+  const r = await resolveCached(teacherId, orgId);
+  return studentSide(r.effective);
+}
+
+/** Platform switch only (status + beta allow-list) — for surfaces without a teacher, e.g. public pages. */
+export async function isPlatformEnabled(
+  key: FeatureKey,
+  { userId, orgId }: { userId?: string | null; orgId?: string | null } = {},
+): Promise<boolean> {
+  const platform = await loadPlatformFeatures();
+  return platformAllows(platform[key], userId ?? '', orgId ?? null).allowed;
+}
+
+/** Validates a teacher's requested selection for a workspace (adds dependencies, rejects unavailable keys). */
+export async function validateTeacherSelection(
+  { userId, orgId }: { userId: string; orgId: string | null },
+  requested: Iterable<FeatureKey>,
+): Promise<SelectionValidation> {
+  const r = await resolveCached(userId, orgId);
+  return validateSelection(requested, r.available);
+}

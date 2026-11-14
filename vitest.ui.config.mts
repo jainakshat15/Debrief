@@ -16,7 +16,7 @@ export default defineConfig({
     name: "ui",
     environment: "jsdom",
     globals: false,
-    include: ["src/components/**/*.test.{ts,tsx}", "src/app/dev/**/*.test.{ts,tsx}"],
+    include: ["src/components/**/*.test.{ts,tsx}", "src/**/*.test.tsx"],
     setupFiles: ["./src/components/test/setup.ts"],
     css: false,
     restoreMocks: true,
