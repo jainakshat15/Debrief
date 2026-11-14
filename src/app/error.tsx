@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useTransition } from 'react';
+import { useTransition } from 'react';
 import NextLink from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Button, ErrorState, FeatureOffState } from '@/components/ui';
@@ -12,10 +12,6 @@ import { Button, ErrorState, FeatureOffState } from '@/components/ui';
 export default function RouteError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   const router = useRouter();
   const [retrying, startRetry] = useTransition();
-  useEffect(() => {
-    // Surfaces in the browser console for support; server errors are logged with the same digest on the server.
-    console.error(error);
-  }, [error]);
 
   if (/FEATURE_DISABLED|isn't turned on/i.test(error.message)) {
     return (

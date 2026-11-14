@@ -11,12 +11,12 @@ import {
   updateBatch,
 } from '../server/batches';
 import {
-  getOrCreateLinkInvite,
   importRosterCsv,
   inviteToBatch,
   regenerateLinkInvite,
   resendBatchInvite,
   revokeBatchInvite,
+  type LinkInvite,
 } from '../server/invites';
 import { nameFromEmail } from '../csv';
 
@@ -59,7 +59,7 @@ export const removeStudentAction = defineAction({
   },
 });
 
-function serialiseLink(link: Awaited<ReturnType<typeof getOrCreateLinkInvite>>) {
+function serialiseLink(link: LinkInvite) {
   return { url: link.url, code: link.code, expiresAt: link.expiresAt.toISOString(), useCount: link.useCount };
 }
 
