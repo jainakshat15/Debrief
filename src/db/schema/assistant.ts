@@ -75,6 +75,8 @@ export const assistantActions = pgTable(
       .references(() => users.id, { onDelete: 'cascade' }),
     feature: text().notNull(),
     tool: text().notNull(),
+    /** The model's tool call id, so the thread history can report the action's latest status back to the model. */
+    toolCallId: text(),
     /** Human-readable summary shown in the confirm card. */
     summary: text().notNull(),
     input: jsonb().$type<unknown>().notNull(),

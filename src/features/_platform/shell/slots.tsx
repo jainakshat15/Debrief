@@ -25,7 +25,7 @@ export interface ShellSlotProps {
 type SlotLoader = () => Promise<{ default: ComponentType<ShellSlotProps> }>;
 
 export const SHELL_SLOTS: { assistantPanel: SlotLoader | null } = {
-  assistantPanel: null,
+  assistantPanel: () => import('@/features/assistant/components/assistant-panel'),
 };
 
 /**
