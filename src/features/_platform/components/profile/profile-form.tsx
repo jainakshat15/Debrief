@@ -132,12 +132,28 @@ export function ProfileForm({ id, initial, onboarding = false, onSaved, onPendin
       </Fieldset>
       <Fieldset legend="Board or exam you teach for" hint="Pick any that apply.">
         <div className="flex flex-wrap gap-2">
-          {EXAMS.map((x) => (
+          {[...EXAMS, ...values.exams.filter((x) => !(EXAMS as readonly string[]).includes(x))].map((x) => (
             <Chip key={x} selected={values.exams.includes(x)} onClick={() => toggleIn('exams', x)}>
               {x}
             </Chip>
           ))}
         </div>
+        <Input
+          className="mt-2"
+          aria-label="Other boards or exams"
+          placeholder="Anything else? e.g. Olympiad, GMAT (separate with commas, press Enter)"
+          onKeyDown={(e) => {
+            if (e.key !== 'Enter') return;
+            e.preventDefault();
+            const extra = e.currentTarget.value
+              .split(/[,;]/)
+              .map((x) => x.trim())
+              .filter(Boolean);
+            if (!extra.length) return;
+            setValues((p) => ({ ...p, exams: [...new Set([...p.exams, ...extra])].slice(0, 20) }));
+            e.currentTarget.value = '';
+          }}
+        />
       </Fieldset>
       <Field
         label="Subjects you teach"
