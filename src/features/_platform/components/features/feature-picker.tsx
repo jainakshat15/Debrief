@@ -73,10 +73,12 @@ export interface FeaturePickerProps {
   state: PickerState;
   onToggle: (key: FeatureKey, on: boolean) => void;
   disabled?: boolean;
+  /** Two cards per row on wide screens (settings); one per row in onboarding. */
+  twoColumn?: boolean;
 }
 
 /** "Choose your features": cards by category, price per month, what students get, dependency notes. */
-export function FeaturePicker({ data, state, onToggle, disabled }: FeaturePickerProps) {
+export function FeaturePicker({ data, state, onToggle, disabled, twoColumn = false }: FeaturePickerProps) {
   const visible = visibleFeatures(data);
   const settings = pricingOf(data);
   const selected = new Set(state.selection);
@@ -90,7 +92,7 @@ export function FeaturePicker({ data, state, onToggle, disabled }: FeaturePicker
             <h2 id={`cat-${cat.key}`} className="eyebrow">
               {cat.label}
             </h2>
-            <div className="grid gap-2.5 md:grid-cols-2">
+            <div className={cn('grid gap-2.5', twoColumn && 'xl:grid-cols-2')}>
               {keys.map((key) => {
                 const def = FEATURE_CATALOG[key];
                 const st = data.resolution.states[key];

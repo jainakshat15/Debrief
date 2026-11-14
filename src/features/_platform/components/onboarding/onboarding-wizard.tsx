@@ -33,7 +33,9 @@ import { ImportReport } from '../batches/import-report';
 import { InviteLinkCard, type LinkInfo } from '../batches/invite-link-card';
 import { readCsvFile, validateEmailTag } from '../batches/add-students-card';
 import { AiTierPicker, type TierOption } from '../features/ai-tier-picker';
-import { FeaturePicker, PriceSummary, usePickerState } from '../features/feature-picker';
+import { FeaturePicker, PriceSummary, pricingOf, usePickerState } from '../features/feature-picker';
+import { priceFor } from '@/lib/billing/pricing';
+import { formatINR } from '@/lib/money';
 import { ProfileForm, type ProfileValues } from '../profile/profile-form';
 
 export const STEPS = [
@@ -178,8 +180,14 @@ function FeaturesStep({ picker, onDone, onBack }: { picker: FeaturePickerData; o
       <aside className="min-w-0">
         <PriceSummary data={picker} selection={state.selection} />
       </aside>
+      <div className="lg:col-span-2">
       <StepActions
         onBack={onBack}
+        skip={
+          <span className="text-small text-ink-2 tabular lg:hidden" data-testid="mobile-total">
+            <strong className="text-ink">{formatINR(priceFor(state.selection, pricingOf(picker)).totalPaise)}</strong>/month
+          </span>
+        }
         primary={
           <Button
             variant="primary"
@@ -191,6 +199,7 @@ function FeaturesStep({ picker, onDone, onBack }: { picker: FeaturePickerData; o
           </Button>
         }
       />
+      </div>
     </div>
   );
 }
@@ -462,7 +471,7 @@ function SummaryRow({ done, label }: { done: boolean; label: string }) {
 
 function StepActions({ onBack, primary, skip }: { onBack: () => void; primary: React.ReactNode; skip?: React.ReactNode }) {
   return (
-    <div className="flex flex-wrap items-center gap-2 border-t border-line pt-4 lg:col-span-2 max-sm:sticky max-sm:bottom-0 max-sm:z-(--z-sticky) max-sm:-mx-(--gutter) max-sm:bg-surface max-sm:px-(--gutter) max-sm:pb-[calc(12px+env(safe-area-inset-bottom,0px))] max-sm:pt-3">
+    <div className="flex flex-wrap items-center gap-2 border-t border-line pt-4 max-sm:sticky max-sm:bottom-0 max-sm:z-(--z-sticky) max-sm:-mx-(--gutter) max-sm:bg-surface max-sm:px-(--gutter) max-sm:pb-[calc(12px+env(safe-area-inset-bottom,0px))] max-sm:pt-3">
       <Button variant="secondary" iconLeft={<ArrowLeft />} onClick={onBack}>
         Back
       </Button>

@@ -1,4 +1,5 @@
 import 'server-only';
+import { connection } from 'next/server';
 import { CalendarClock, CircleSlash, Link2Off, UserCheck } from 'lucide-react';
 import { AuthLayout } from '@/components/shell';
 import { Alert, Avatar, Button, DescriptionList, EmptyState, Link } from '@/components/ui';
@@ -32,6 +33,7 @@ const BAD_STATES: Record<Exclude<InviteStatus, 'valid'>, { title: string; descri
 };
 
 export async function InviteContent({ params }: { params: Promise<{ token: string }> }) {
+  await connection();
   const { token: raw } = await params;
   const token = normaliseInviteInput(raw);
   const [details, viewer] = await Promise.all([
