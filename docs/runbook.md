@@ -59,7 +59,7 @@ rm -rf .data           # reset local data (PGlite + local files)
 ## Demo data and accounts
 
 `npm run db:seed` creates a platform admin, the institute "BrightPath Academy" (owner + 2 teachers), an independent
-teacher with a personal workspace, ~12 students across batches, subjects/chapters/topics and a few classes in
+teacher with a personal workspace, 14 students across 5 batches (4 with accounts), subjects/chapters/topics and a few classes in
 different states. It also seeds `platform_features` (all 18 features `on` in the dev seed, with default prices) and the
 default AI tiers. Feature modules add their own demo data through `src/features/<key>/seed.ts`.
 
@@ -69,7 +69,7 @@ All demo accounts use the password **`Debrief!2026`**.
 |---|---|
 | Platform admin | `admin@debrief.local` |
 | BrightPath Academy owner + teacher | `priya.sharma@brightpath.example` |
-| BrightPath teacher | `rahul.mehta@brightpath.example` |
+| BrightPath teacher + workspace admin | `rahul.mehta@brightpath.example` |
 | BrightPath teacher | `fatima.shaikh@brightpath.example` |
 | Independent teacher (personal workspace) | `elena.brooks@example.com` |
 | Student | `aarav.patel@student.example` |
@@ -78,6 +78,10 @@ All demo accounts use the password **`Debrief!2026`**.
 | Student | `riya.desai@student.example` |
 
 More students exist on rosters without accounts (they get email-only delivery until they accept an invite).
+Riya is a student in Elena's personal workspace; the other three are BrightPath students.
+
+Re-running the seed on a seeded database is a no-op. Start over with `npm run db:seed -- --reset` (truncates every
+table; refused when `NODE_ENV=production`) or, for PGlite, delete `.data/pglite`.
 
 Create a platform admin anywhere (local or production — `DATABASE_URL` decides):
 
