@@ -1,5 +1,6 @@
 import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+// eslint-disable-next-line no-restricted-imports -- the test drives the real webhook route end to end
 import { POST } from '@/app/api/webhooks/recall/route';
 import { attendance, classTopics, classes, jobs, notifications, participants, recordings, transcriptSegments, webhookEvents } from '@/db/schema';
 import { clearAiFixtures, registerAiFixture } from '@/lib/ai';
