@@ -54,6 +54,8 @@ export const jobs = pgTable(
       .where(sql`${t.status} = 'running'`),
     index('jobs_name_status_idx').on(t.name, t.status),
     index('jobs_org_idx').on(t.orgId),
+    // Admin console: failed/dead jobs, newest first.
+    index('jobs_status_updated_idx').on(t.status, t.updatedAt),
   ],
 );
 
@@ -78,6 +80,9 @@ export const auditLog = pgTable(
     index('audit_log_created_idx').on(t.createdAt),
     index('audit_log_org_idx').on(t.orgId, t.createdAt),
     index('audit_log_target_idx').on(t.targetType, t.targetId),
+    // Admin console filters.
+    index('audit_log_action_idx').on(t.action, t.createdAt),
+    index('audit_log_actor_idx').on(t.actorId, t.createdAt),
   ],
 );
 
@@ -110,6 +115,9 @@ export const usageEvents = pgTable(
     index('usage_events_org_idx').on(t.orgId, t.createdAt),
     index('usage_events_teacher_idx').on(t.teacherId, t.createdAt),
     index('usage_events_user_idx').on(t.userId, t.createdAt),
+    // Admin console: counts by event name and per-teacher event breakdowns.
+    index('usage_events_event_idx').on(t.event, t.createdAt),
+    index('usage_events_teacher_event_idx').on(t.teacherId, t.event, t.createdAt),
   ],
 );
 
@@ -146,6 +154,8 @@ export const aiUsage = pgTable(
     index('ai_usage_org_idx').on(t.orgId, t.createdAt),
     index('ai_usage_teacher_idx').on(t.teacherId, t.createdAt),
     index('ai_usage_feature_idx').on(t.feature, t.createdAt),
+    // Admin console: spend by model.
+    index('ai_usage_model_idx').on(t.model, t.createdAt),
   ],
 );
 
@@ -251,5 +261,7 @@ export const webhookEvents = pgTable(
   (t) => [
     uniqueIndex('webhook_events_provider_external_uq').on(t.provider, t.externalId),
     index('webhook_events_received_idx').on(t.receivedAt),
+    // Admin console: failed deliveries.
+    index('webhook_events_status_idx').on(t.status, t.receivedAt),
   ],
 );
