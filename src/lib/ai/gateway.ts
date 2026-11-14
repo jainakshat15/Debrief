@@ -238,8 +238,24 @@ async function chatMetered(opts: AiCallOptions, req: ProviderRequest): Promise<P
 
 // ---------------------------------------------------------------- public API
 
+/**
+ * Tool parameters describe what the model must SEND, so the input side of the schema is used (transforms,
+ * defaults and pipes don't break it). Dates are described as ISO strings; anything JSON Schema can't express
+ * becomes `{}` instead of throwing. Arguments are still validated with the zod schema itself (`parseToolArguments`).
+ */
 export function toolSpec(tool: AiTool): AiToolSpec {
-  return { name: tool.name, description: tool.description, parameters: z.toJSONSchema(tool.parameters) };
+  const parameters = z.toJSONSchema(tool.parameters, {
+    io: 'input',
+    unrepresentable: 'any',
+    override: (ctx) => {
+      const def = (ctx.zodSchema as { _zod?: { def?: { type?: string } } })._zod?.def;
+      if (def?.type === 'date') {
+        ctx.jsonSchema.type = 'string';
+        ctx.jsonSchema.format = 'date-time';
+      }
+    },
+  });
+  return { name: tool.name, description: tool.description, parameters };
 }
 
 /** Plain text (optionally with tool calling). */

@@ -374,3 +374,23 @@ describe('pre-call guard', () => {
     }
   });
 });
+
+describe('toolSpec', () => {
+  it('describes inputs with transforms, defaults and dates without throwing', async () => {
+    const { toolSpec } = await import('@/lib/ai');
+    const spec = toolSpec({
+      name: 'make_thing',
+      description: 'test',
+      parameters: z.object({
+        title: z.string().trim().transform((s) => s.toUpperCase()),
+        dueAt: z.coerce.date(),
+        when: z.date().optional(),
+        count: z.number().int().default(3),
+      }),
+    } as never);
+    expect(spec.parameters).toMatchObject({ type: 'object' });
+    const props = (spec.parameters as { properties: Record<string, { type?: string; format?: string }> }).properties;
+    expect(props.title?.type).toBe('string');
+    expect(props.when).toMatchObject({ type: 'string', format: 'date-time' });
+  });
+});

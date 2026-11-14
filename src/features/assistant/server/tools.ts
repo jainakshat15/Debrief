@@ -27,8 +27,8 @@ const schemaCache = new Map<string, Json>();
 
 /**
  * JSON Schema of a tool's input as the model should fill it: the *input* side (fields with defaults are optional),
- * dates as ISO strings, transforms tolerated. (`toolSpec` in lib/ai uses zod's output defaults, which throw on dates
- * and transforms used by some feature schemas.)
+ * dates as ISO strings, transforms tolerated (same rules as `toolSpec` in lib/ai). Cached per tool name because the
+ * registry's tool set is rebuilt on every request.
  */
 export function inputJsonSchema(tool: AssistantTool): Json {
   const cached = schemaCache.get(tool.name);
