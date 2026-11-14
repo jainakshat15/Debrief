@@ -7,7 +7,8 @@ Updated 2026-11-14.
   - W (assignments, student_insights, dashboard) and A (admin console): MERGED into master; their migrations replaced by one `drizzle/0001_phase2.sql`.
     Post-merge check NOT yet green: run `npm run typecheck` (runs `next typegen` first; bare tsc showed route-type errors) and fix the 1 failing node test.
   - M (messaging, notifications, student_portal): MERGED.
-  - P, C, R, K: in progress (resumed after a network outage; commit WIP regularly).
+  - P (auth, onboarding, shells, settings, batches, institute console): MERGED; bell slot wired to the notifications feature.
+  - C, R, K: in progress (resumed after a network outage; commit WIP regularly).
 - Next: merge each branch, drop per-branch `drizzle/0001_*` migrations and regenerate one, run check/build/seed;
   then phase 3 (assistant, e2e + parity audit), phase 4 (review, Docker verification).
 
@@ -30,3 +31,9 @@ Updated 2026-11-14.
 15. Student home duplicates: M ships "Your classes" and "Due next"; drop overlapping placeholders from scheduling/assignments/quizzes at merge.
 16. Teachers default to their personal workspace; seed/demo should open Priya in BrightPath (set default active workspace to last used).
 17. Messaging assistant tools were removed by M because registry.test asserted none — re-add in phase 3 (list chats, post to batch).
+18. Shell: accept manifest (PascalCase lucide) icon names directly; remove the mapping in _platform/shell/nav.tsx.
+19. Add a proxy that sets `x-pathname` so the onboarding gate and route guard run on the server (today small client frames).
+20. Add a `shellSlots` contribution kind (assistant panel still uses SHELL_SLOTS in _platform/shell/slots.tsx — wire when the assistant ships).
+21. Dev: Turbopack loops when PGlite lives in `.data/pglite` inside the repo — move the default to outside the watched tree or ignore `.data`.
+22. Toasts overlap sticky footer actions on phone pages without a tab bar (onboarding) — offset the Toaster.
+23. Hydration warning on /teach/settings?section=account at 390px (ThemeSwitch).
