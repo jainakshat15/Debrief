@@ -5,7 +5,7 @@ import { startOfDayInZone } from '@/lib/dates';
 import { featureDisabled } from '@/lib/errors';
 import type { FeatureKey } from '@/lib/features/keys';
 import { logger } from '@/lib/logger';
-import { guardPage } from '@/features/student_portal/components/guard';
+import { guardPage } from '@/features/student_portal';
 import { typesFor } from '../catalog';
 import { ensureDigestScheduled } from '../jobs';
 import { listInbox } from '../server/inbox';

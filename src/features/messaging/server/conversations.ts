@@ -22,9 +22,8 @@ import { conflict, forbidden, notFound, rateLimited, validation } from '@/lib/er
 import { requireFeature, studentFeaturesFor } from '@/lib/features/engine';
 import { logger } from '@/lib/logger';
 import { track } from '@/lib/usage';
-import { markReadByKey } from '@/features/notifications/server/inbox';
-import { notifyUsers } from '@/features/notifications/server/deliver';
-import { deliverToStudents } from '@/features/student_portal/server/deliver';
+import { markReadByKey, notifyUsers } from '@/features/notifications';
+import { deliverToStudents } from '@/features/student_portal';
 import {
   assertConversationFeature,
   loadConversationFor,

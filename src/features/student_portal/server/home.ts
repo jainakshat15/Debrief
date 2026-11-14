@@ -58,6 +58,8 @@ export interface UpcomingClass {
   startsAt: string;
   durationMin: number;
   status: string;
+  /** Started (or the bot is in the class). */
+  live: boolean;
   meetingUrl: string | null;
   teacherName: string;
   batchNames: string[];
@@ -107,6 +109,7 @@ export async function upcomingClasses(ctx: StudentContext, db: Db = getDb(), now
     startsAt: r.startsAt.toISOString(),
     durationMin: r.durationMin,
     status: r.status,
+    live: r.status !== 'scheduled' || r.startsAt.getTime() <= now.getTime(),
     meetingUrl: r.meetingUrl,
     teacherName: r.teacherName,
     batchNames: names.get(r.id) ?? [],

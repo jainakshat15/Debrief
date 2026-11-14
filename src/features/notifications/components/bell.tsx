@@ -7,7 +7,7 @@ import { NotificationBell } from '@/components/shell';
 import { Button } from '@/components/ui';
 import { toast } from '@/components/ui/toast';
 import { useAction } from '@/lib/actions/use-action';
-import { useVisiblePoll } from '@/features/messaging/components/use-visible-poll';
+import { useVisiblePoll } from './use-visible-poll';
 import { markNotificationsReadAction } from '../actions';
 import type { InboxItem } from '../server/inbox';
 import { NotificationItem } from './notification-item';

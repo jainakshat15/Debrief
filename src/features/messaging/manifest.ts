@@ -32,5 +32,13 @@ export const manifest = {
       load: () => import('./waiting-for-reply.contribution'),
     },
   ],
+  studentHomeWidgets: [
+    {
+      id: 'messaging.unread-messages',
+      order: 25,
+      load: () => import('./unread-messages.contribution'),
+    },
+  ],
+  fileAccess: () => import('./file-access'),
   assistantTools: () => import('./assistant'),
 } satisfies FeatureManifest;

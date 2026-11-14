@@ -13,8 +13,9 @@ export { manifest } from './manifest';
 export { NotificationsBell } from './components/bell-slot';
 export { NotificationBellContent, NotificationBellLive, type BellSnapshot } from './components/bell';
 export { notifyUsers, type NotifyUsersInput, type NotifyUsersResult } from './server/deliver';
-export { bellSnapshot, visibleUnreadCount, type InboxItem } from './server/inbox';
+export { bellSnapshot, markReadByKey, visibleUnreadCount, type InboxItem } from './server/inbox';
 export {
+  actionLabelOf,
   NOTIFICATION_TYPES,
   notificationTypeInfo,
   type NotificationCategory,

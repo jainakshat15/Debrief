@@ -15,4 +15,19 @@ export const manifest = {
       },
     ],
   },
+  /**
+   * Built-in blocks of the student home. Each block re-checks its owning feature per teacher (student side + portal)
+   * and returns null when no teacher has it on. See docs/features/student_portal.md for the widget contract.
+   */
+  studentHomeWidgets: [
+    { id: 'student_portal.overview', order: 0, load: () => import('./components/overview.contribution') },
+    { id: 'student_portal.due-next', order: 10, load: () => import('./components/due-next.contribution') },
+    { id: 'student_portal.your-classes', order: 11, load: () => import('./components/your-classes.contribution') },
+    {
+      id: 'student_portal.latest-summaries',
+      order: 30,
+      load: () => import('./components/latest-summaries.contribution'),
+    },
+    { id: 'student_portal.your-batches', order: 90, load: () => import('./components/your-batches.contribution') },
+  ],
 } satisfies FeatureManifest;

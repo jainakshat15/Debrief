@@ -6,8 +6,7 @@ import { getEnv } from '@/lib/env';
 import { studentFeaturesFor } from '@/lib/features/engine';
 import type { FeatureKey } from '@/lib/features/keys';
 import { enqueue, sendEmailJob } from '@/lib/jobs';
-import { notifyUsers } from '@/features/notifications/server/deliver';
-import { actionLabelOf } from '@/features/notifications/catalog';
+import { actionLabelOf, notifyUsers } from '@/features/notifications';
 
 export interface DeliverToStudentsInput {
   feature: FeatureKey;

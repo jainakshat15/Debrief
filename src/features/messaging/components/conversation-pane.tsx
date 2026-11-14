@@ -343,8 +343,10 @@ function Composer({ detail, as, onSent }: { detail: ConversationDetail; as: Mess
   const boxRef = useRef<HTMLTextAreaElement>(null);
   const send = useAction(sendMessageAction);
 
+  // Restore the draft after hydration (sessionStorage isn't available on the server).
   useEffect(() => {
     try {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- reading browser-only storage once per chat
       setText(window.sessionStorage.getItem(draftKey) ?? '');
     } catch {
       setText('');
