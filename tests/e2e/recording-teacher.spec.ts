@@ -4,12 +4,22 @@ import { expect, test, type Page } from '@playwright/test';
  * Recording family, teacher side. Priya teaches in BrightPath Academy (an institute); her active workspace is chosen
  * through the workspace switcher, so these specs pick it from the class link the student sees.
  */
+/** Signs in through the auth API (production rate-limits sign-ins: wait and retry on 429). */
 async function signIn(page: Page, email: string) {
-  const res = await page.request.post('/api/auth/sign-in/email', { data: { email, password: 'Debrief!2026' } });
-  expect(res.status()).toBe(200);
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const res = await page.request.post('/api/auth/sign-in/email', { data: { email, password: 'Debrief!2026' } });
+    if (res.status() !== 429) {
+      expect(res.status()).toBe(200);
+      return;
+    }
+    const wait = Number(res.headers()['x-retry-after'] ?? res.headers()['retry-after'] ?? 10);
+    await page.waitForTimeout(Math.min(60, Math.max(2, wait)) * 1000);
+  }
+  throw new Error('sign-in kept being rate limited');
 }
 
 test.describe('teacher: questions inbox and webhooks', () => {
+  test.describe.configure({ timeout: 180_000 });
   test('an independent teacher with no questions sees the empty inbox', async ({ page }) => {
     await signIn(page, 'elena.brooks@example.com');
     await page.goto('/teach/questions');
