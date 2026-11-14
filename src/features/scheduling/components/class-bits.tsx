@@ -55,10 +55,10 @@ export function DateBlock({ startsAt, timeZone }: { startsAt: Date; timeZone: st
   const day = new Intl.DateTimeFormat('en-IN', { day: 'numeric', timeZone }).format(startsAt);
   const weekday = new Intl.DateTimeFormat('en-IN', { weekday: 'short', timeZone }).format(startsAt);
   return (
-    <div className="grid w-[4.75rem] shrink-0 justify-items-center gap-0.5 rounded-sm bg-surface-2 px-2 py-2 text-center">
+    <div className="grid w-[5.75rem] shrink-0 justify-items-center gap-0.5 rounded-sm bg-surface-2 px-2 py-2 text-center">
       <span className="eyebrow">{month}</span>
       <span className="font-display text-h2 leading-none text-ink tabular">{day}</span>
-      <span className="text-caption text-ink-3">
+      <span className="whitespace-nowrap text-[0.7rem] text-ink-3">
         {weekday} {formatTime(startsAt, { timeZone })}
       </span>
     </div>

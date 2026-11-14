@@ -51,7 +51,7 @@ export function ClassRow({ c, href, timeZone }: { c: ClassRowData; href: string;
           </span>
           <div className="hidden flex-wrap items-center gap-2 max-sm:flex">
             {c.studentNames && c.studentNames.length > 0 && (
-              <AvatarGroup people={c.studentNames.map((name) => ({ name }))} size="xs" max={4} />
+              <AvatarGroup people={c.studentNames.map((name) => ({ name }))} size="sm" max={4} />
             )}
             <span className="text-caption text-ink-3">
               {c.studentCount} student{c.studentCount === 1 ? '' : 's'}
@@ -62,13 +62,13 @@ export function ClassRow({ c, href, timeZone }: { c: ClassRowData; href: string;
         <div className="flex items-center gap-6 max-sm:hidden">
           <div className="grid justify-items-start gap-1">
             {c.studentNames && c.studentNames.length > 0 && (
-              <AvatarGroup people={c.studentNames.map((name) => ({ name }))} size="xs" max={4} />
+              <AvatarGroup people={c.studentNames.map((name) => ({ name }))} size="sm" max={4} />
             )}
             <span className="text-small text-ink-3">
               {c.studentCount} student{c.studentCount === 1 ? '' : 's'}
             </span>
           </div>
-          <div className="flex w-28 items-center justify-end gap-2">
+          <div className="flex w-40 items-center justify-end gap-2">
             <ClassStatusBadge status={c.status} upcoming={c.phase !== 'past'} />
             <ChevronRight aria-hidden className="size-4 text-ink-3" />
           </div>

@@ -174,7 +174,7 @@ function RescheduleDialog({ open, onOpenChange, data }: { open: boolean; onOpenC
         <DialogBody className="grid gap-4">
           {formError && <Alert tone={clash ? 'warning' : 'danger'}>{formError}</Alert>}
           <Field label="Date" required error={errors.date}>
-            <DatePicker value={dateFromKey(date)} onValueChange={(d) => d && setDate(keyFromDate(d))} />
+            <DatePicker locale="en-IN" value={dateFromKey(date)} onValueChange={(d) => d && setDate(keyFromDate(d))} />
           </Field>
           <div className="grid grid-cols-2 gap-3">
             <Field label="Start time" required error={errors.time}>

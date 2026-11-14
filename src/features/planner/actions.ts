@@ -8,6 +8,7 @@ import {
   addHoliday,
   archivePlan,
   checkPlanRows,
+  getPlan,
   proposePlan,
   removeHoliday,
   savePlan,
@@ -50,7 +51,7 @@ export const schedulePlanAction = defineAction({
   handler: async (input, ctx) => {
     const r = await schedulePlan(ctx, input);
     refresh();
-    return r;
+    return { ...r, plan: await getPlan(ctx, input.planId) };
   },
 });
 

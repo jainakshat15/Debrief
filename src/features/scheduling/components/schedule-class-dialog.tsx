@@ -274,7 +274,7 @@ export function ScheduleClassDialog({
             </Field>
             <div className="grid grid-cols-3 gap-3 max-sm:grid-cols-1">
               <Field label="Date" required error={errors.date}>
-                <DatePicker value={dateFromKey(date)} onValueChange={(d) => d && setDate(keyFromDate(d))} />
+                <DatePicker locale="en-IN" value={dateFromKey(date)} onValueChange={(d) => d && setDate(keyFromDate(d))} />
               </Field>
               <Field label="Start time" required error={errors.time}>
                 <TimePicker value={time} onValueChange={setTime} />
@@ -330,7 +330,7 @@ export function ScheduleClassDialog({
                     {errors['recurrence.weekdays'] && <p role="alert" className="text-caption text-danger">{errors['recurrence.weekdays']}</p>}
                   </fieldset>
                   <Field label="Until" required error={errors['recurrence.until']}>
-                    <DatePicker value={until ? dateFromKey(until) : null} onValueChange={(d) => setUntil(d ? keyFromDate(d) : '')} min={dateFromKey(date)} />
+                    <DatePicker locale="en-IN" value={until ? dateFromKey(until) : null} onValueChange={(d) => setUntil(d ? keyFromDate(d) : '')} min={dateFromKey(date)} />
                   </Field>
                 </div>
               )}

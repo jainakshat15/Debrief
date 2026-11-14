@@ -285,13 +285,21 @@ export async function savePlan(ctx: TeacherContext, raw: SavePlanInput, settings
   const input = savePlanSchema.parse(raw);
   const planId = await withTransaction(async (tx) => {
     let id = input.planId;
+    let existingIds = new Set<string>();
     if (id) {
       await loadPlan(ctx, id);
       await tx
         .update(plans)
         .set({ name: input.name, meetingUrl: input.meetingUrl || null, ...(settings ? { settings } : {}) })
         .where(and(eq(plans.id, id), eq(plans.orgId, ctx.orgId)));
-      await tx.delete(planItems).where(and(eq(planItems.planId, id), isNull(planItems.classId)));
+      const current = await tx
+        .select({ id: planItems.id, classId: planItems.classId })
+        .from(planItems)
+        .where(eq(planItems.planId, id));
+      existingIds = new Set(current.filter((r) => !r.classId).map((r) => r.id));
+      const keep = new Set(input.rows.flatMap((r) => (r.id ? [r.id] : [])));
+      const drop = [...existingIds].filter((x) => !keep.has(x));
+      if (drop.length) await tx.delete(planItems).where(and(eq(planItems.planId, id), inArray(planItems.id, drop)));
     } else {
       const [row] = await tx
         .insert(plans)
@@ -307,35 +315,29 @@ export async function savePlan(ctx: TeacherContext, raw: SavePlanInput, settings
       id = row?.id;
     }
     if (!id) throw new Error('plan insert failed');
-    const fresh = input.rows.filter((r) => !r.classId);
-    if (fresh.length)
-      await tx.insert(planItems).values(
-        input.rows.flatMap((r, position) =>
-          r.classId
-            ? []
-            : [
-                {
-                  planId: id,
-                  orgId: ctx.orgId,
-                  position,
-                  title: r.title,
-                  subjectId: r.subjectId,
-                  chapterId: r.chapterId,
-                  topicId: r.topicId,
-                  date: r.date,
-                  time: r.time,
-                  durationMin: r.durationMin,
-                  batchIds: r.batchIds,
-                  studentIds: r.studentIds,
-                  note: r.note,
-                },
-              ],
-        ),
-      );
-    // Keep scheduled rows' positions in step with the table order.
-    for (const [position, r] of input.rows.entries())
-      if (r.classId && r.id)
-        await tx.update(planItems).set({ position }).where(and(eq(planItems.id, r.id), eq(planItems.planId, id)));
+    for (const [position, r] of input.rows.entries()) {
+      if (r.classId) {
+        // Scheduled rows only keep their place in the table.
+        if (r.id) await tx.update(planItems).set({ position }).where(and(eq(planItems.id, r.id), eq(planItems.planId, id)));
+        continue;
+      }
+      const values = {
+        position,
+        title: r.title,
+        subjectId: r.subjectId,
+        chapterId: r.chapterId,
+        topicId: r.topicId,
+        date: r.date,
+        time: r.time,
+        durationMin: r.durationMin,
+        batchIds: r.batchIds,
+        studentIds: r.studentIds,
+        note: r.note,
+      };
+      if (r.id && existingIds.has(r.id))
+        await tx.update(planItems).set(values).where(and(eq(planItems.id, r.id), eq(planItems.planId, id)));
+      else await tx.insert(planItems).values({ ...values, planId: id, orgId: ctx.orgId });
+    }
     return id;
   });
   await track(ctx, 'planner.plan_saved', { rows: input.rows.length });

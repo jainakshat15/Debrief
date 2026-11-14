@@ -81,15 +81,15 @@ export function CalendarView({
   const pathname = usePathname();
   const isPhone = useIsPhone();
   const [view, setView] = useState<View>('month');
-  const [touched, setTouched] = useState(false);
   const [cursor, setCursor] = useState(() => dateFromKey(anchor));
   const [batch, setBatch] = useState(ALL);
   const [subject, setSubject] = useState(ALL);
   const [prefill, setPrefill] = useState<SchedulePrefill | null>(null);
 
+  // Agenda is the default on phones (decided once, on mount).
   useEffect(() => {
-    if (isPhone && !touched) setView('agenda');
-  }, [isPhone, touched]);
+    if (typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 640px)').matches) setView('agenda');
+  }, []);
   useEffect(() => setCursor(dateFromKey(anchor)), [anchor]);
 
   // Ask the server for another window when the cursor leaves the loaded one.
@@ -143,10 +143,7 @@ export function CalendarView({
         <SegmentedControl<View>
           aria-label="View"
           value={view}
-          onValueChange={(v) => {
-            setTouched(true);
-            setView(v);
-          }}
+          onValueChange={setView}
           options={[
             { value: 'month', label: 'Month' },
             { value: 'week', label: 'Week' },
@@ -180,6 +177,7 @@ export function CalendarView({
       </div>
       {view === 'month' && (
         <CalendarMonth
+          locale="en-IN"
           month={cursor}
           events={events}
           today={todayDate}
@@ -194,6 +192,7 @@ export function CalendarView({
       )}
       {view === 'week' && (
         <CalendarWeek
+          locale="en-IN"
           weekStart={startOfWeek(cursor, 1)}
           events={events}
           now={new Date()}
@@ -214,6 +213,7 @@ export function CalendarView({
       )}
       {view === 'agenda' && (
         <CalendarAgenda
+          locale="en-IN"
           events={events}
           from={cursor < todayDate ? cursor : todayDate}
           days={42}
