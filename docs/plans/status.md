@@ -10,7 +10,8 @@ Updated 2026-11-14.
   - P (auth, onboarding, shells, settings, batches, institute console): MERGED; bell slot wired to the notifications feature.
   - K (content_library, ai_content, quizzes, difficulty): MERGED.
   - C (scheduling, syllabus, planner): MERGED. `@/features/<key>/client` entries now allowed (syllabus pickers moved).
-  - R: in progress (resumed after a network outage; commit WIP regularly).
+  - R (recording, attendance, summaries, class_qa): MERGED. Class status machine unified (scheduling owns CLASS_TRANSITIONS); scheduling queues `recording.schedule-bot` on create/reschedule/cancel.
+- Phase 3 running: assistant agent; platform to-dos agent (items below not owned by others). (resumed after a network outage; commit WIP regularly).
 - Next: merge each branch, drop per-branch `drizzle/0001_*` migrations and regenerate one, run check/build/seed;
   then phase 3 (assistant, e2e + parity audit), phase 4 (review, Docker verification).
 
@@ -49,3 +50,10 @@ Updated 2026-11-14.
 31. lib/ai: multimodal messages (scanned syllabus import from images/PDF scans).
 32. CalendarEventChip: dashed "planned" variant; date components should take the viewer's locale by default (hydration mismatch otherwise).
 33. Better Auth sign-in rate limit trips e2e runs on prod builds — raise limit / disable in test env.
+34. Seed meeting links must be valid Meet codes (letters, e.g. abc-defg-hij) so seeded classes get a bot.
+35. Allow `@/features/<key>/ui` or fold R's `recording/ui.ts`, `class_qa/ui.ts` into `client.ts` (lint allows `/client` now).
+36. lib/ai speech-to-text for uploaded recordings (Recall can't transcribe uploads); R's Transcriber is fake in dev, fails clearly in prod.
+37. ids: add `smv` prefix for summary versions.
+38. Class page must make the class's workspace active (R's actions run in the active workspace).
+39. Quick review "content to create now" enqueues `ai_content.generate-from-class` — verify K's job name matches.
+40. Copy Recall media to our S3 for retention (now streamed from Recall's presigned URL).
