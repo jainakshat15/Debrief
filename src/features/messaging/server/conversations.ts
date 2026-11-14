@@ -1,4 +1,5 @@
 import 'server-only';
+import { after } from 'next/server';
 import { and, asc, desc, eq, gt, gte, ilike, inArray, isNull, lt, ne, or, sql } from 'drizzle-orm';
 import {
   batches,
@@ -753,8 +754,11 @@ export async function sendMessage(ctx: MessagingContext, input: SendInput, db: D
     return row?.id as string;
   }, db);
 
-  await notifyRecipients(ctx, conv, participants, body || 'Sent a file', db).catch((error: unknown) =>
-    logger.warn({ err: error, conversationId: conv.id }, 'messaging: notify failed'),
+  // Notify after the response so sending stays fast (notifications and emails don't block the sender).
+  after(() =>
+    notifyRecipients(ctx, conv, participants, body || 'Sent a file', db).catch((error: unknown) =>
+      logger.warn({ err: error, conversationId: conv.id }, 'messaging: notify failed'),
+    ),
   );
   await track(
     ctx.kind === 'teacher' ? ctx : { kind: 'student', userId: ctx.userId },

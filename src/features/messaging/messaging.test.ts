@@ -1,5 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { flushAfter } from '../../../tests/support/setup';
 import { classBatches, classes, jobs, messages, notifications } from '@/db/schema';
 import { getStudentContext, getTeacherContext } from '@/lib/context';
 import { getDb } from '@/lib/db';
@@ -105,6 +106,7 @@ describe('conversations', () => {
 
     const sctx = await w.asStudent(w.sneha);
     await sendMessage(sctx, { conversationId, body: 'Is my visited check in the wrong place?' });
+    await flushAfter();
     await sendMessage(sctx, { conversationId, body: 'Should I submit DFS today?' });
 
     const tctx2 = await w.asTeacher();
@@ -114,7 +116,8 @@ describe('conversations', () => {
     expect(await totalUnread(tctx2)).toBe(2);
     expect(await waitingForReply({ userId: w.teacher.userId, orgId: w.teacher.orgId })).toMatchObject({ count: 1 });
 
-    // The teacher got one (deduped) notification for the conversation.
+    // The teacher got one (deduped) notification for the conversation (sent after the response).
+    await flushAfter();
     const ntf = await getDb().select().from(notifications).where(eq(notifications.userId, w.teacher.userId));
     expect(ntf).toHaveLength(1);
     expect(ntf[0]).toMatchObject({ type: 'messaging.new_message', href: `/teach/messages?c=${conversationId}` });
@@ -241,6 +244,7 @@ describe('conversations', () => {
     const tctx = await w.asTeacher();
     const { conversationId } = await openBatchChat(tctx, w.sneha.batchId);
     await sendMessage(tctx, { conversationId, body: 'Class moved to 7 PM.' });
+    await flushAfter();
     const studentNtf = await getDb().select().from(notifications).where(eq(notifications.userId, w.sneha.userId));
     expect(studentNtf).toHaveLength(0);
     const emails = await getDb().select().from(jobs).where(eq(jobs.name, 'platform.send_email'));

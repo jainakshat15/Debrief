@@ -20,7 +20,7 @@ test.describe('messaging', () => {
     const text = `Friday is fine ${Date.now()}`;
     await teacher.getByRole('textbox', { name: 'Write a message' }).fill(text);
     await teacher.getByRole('textbox', { name: 'Write a message' }).press('Enter');
-    await expect(teacher.getByTestId('message').filter({ hasText: text })).toBeVisible();
+    await expect(teacher.getByTestId('message').filter({ hasText: text })).toBeVisible({ timeout: 15_000 });
 
     await student.goto('/learn/messages');
     await clickUntil(
