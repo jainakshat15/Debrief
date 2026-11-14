@@ -75,17 +75,30 @@ export const manifest = {
       load: () => import('./profile-settings.contribution'),
     },
     {
-      id: '_platform.features-billing',
+      id: '_platform.features',
       label: 'Features and billing',
       order: 20,
       load: () => import('./features-billing-settings.contribution'),
     },
     {
-      id: '_platform.ai-tier',
-      label: 'AI model tier',
+      id: '_platform.ai',
+      label: 'AI quality',
       order: 30,
       load: () => import('./ai-tier-settings.contribution'),
     },
+    {
+      id: '_platform.workspaces',
+      label: 'Workspaces',
+      order: 50,
+      load: () => import('./workspaces-settings.contribution'),
+    },
+    {
+      id: '_platform.account',
+      label: 'Account',
+      order: 900,
+      load: () => import('./account-settings.contribution'),
+    },
   ],
+  fileAccess: () => import('./file-access'),
   assistantTools: () => import('./assistant'),
 } satisfies CoreModuleManifest;
