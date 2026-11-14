@@ -104,7 +104,13 @@ describe('feature registry', () => {
     ]);
 
     const settings = getContributions(NONE, 'settingsSections').map((s) => s.id);
-    expect(settings).toEqual(['_platform.profile', '_platform.features-billing', '_platform.ai-tier']);
+    expect(settings).toEqual([
+      '_platform.profile',
+      '_platform.features',
+      '_platform.ai',
+      '_platform.workspaces',
+      '_platform.account',
+    ]);
   });
 
   it('resolves every lazy contribution to a default-exported component', async () => {
