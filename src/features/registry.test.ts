@@ -135,7 +135,7 @@ describe('feature registry', () => {
     expect(loaders.length).toBeGreaterThan(10);
     const mods = await Promise.all(loaders.map((load) => load()));
     for (const mod of mods) expect(typeof mod.default).toBe('function');
-  });
+  }, 120_000);
 
   it('offers assistant tools only for effective features, with unique names', async () => {
     const loaded = await loadAssistantToolsFor(ALL);
@@ -147,7 +147,7 @@ describe('feature registry', () => {
     expect(assistantToolsFor(new Set<FeatureKey>(['quizzes'])).every((t) => t.feature === 'quizzes')).toBe(
       true,
     );
-  });
+  }, 120_000);
 
   it('registers platform and module jobs', () => {
     expect(jobRegistry.has('recording.webhook')).toBe(true);

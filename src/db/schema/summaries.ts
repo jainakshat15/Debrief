@@ -1,10 +1,11 @@
 import { sql } from 'drizzle-orm';
-import { boolean, index, integer, pgEnum, pgTable, real, text, uniqueIndex } from 'drizzle-orm/pg-core';
+import { boolean, index, integer, jsonb, pgEnum, pgTable, real, text, uniqueIndex } from 'drizzle-orm/pg-core';
 import { users } from './auth';
 import { students } from './batches';
 import { classes } from './classes';
 import { organizations } from './orgs';
 import { topics } from './syllabus';
+import { newId } from '../../lib/ids';
 import { authorSourceEnum, idPk, timestamps, tstz } from './_shared';
 
 /** Feature `summaries`: class summary, detected topics (timeline), key moments, concepts and action items. */
@@ -41,9 +42,59 @@ export const classSummaries = pgTable(
     generatedAt: tstz(),
     editedAt: tstz(),
     error: text(),
+    /** Shared with students (null = draft, only the teacher sees it). */
+    publishedAt: tstz(),
+    /** Batches that can see the published summary (empty = every batch of the class). */
+    audienceBatchIds: text()
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    /** What is being (re)generated right now: 'all', 'tldr' or a class topic id. */
+    generatingSection: text(),
     ...timestamps(),
   },
   (t) => [uniqueIndex('class_summaries_class_uq').on(t.classId)],
+);
+
+/** A snapshot of the summary before it was regenerated or edited ("Version history"). */
+export interface SummarySnapshot {
+  tldr: string | null;
+  nextPrep: string[];
+  topics: {
+    title: string;
+    startSec: number;
+    endSec: number;
+    summary: string | null;
+    points: string[];
+    examples: string[];
+    signal: TopicSignal | null;
+    teacherNote: string | null;
+    topicId: string | null;
+  }[];
+  moments: { atSeconds: number; title: string | null; text: string }[];
+}
+
+export const classSummaryVersions = pgTable(
+  'class_summary_versions',
+  {
+    // `smv_…` ids (the platform id registry has no prefix for versions yet; see docs/features/summaries.md).
+    id: text()
+      .primaryKey()
+      .$defaultFn(() => `smv_${newId('sum').slice(4)}`),
+    orgId: text()
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    classId: text()
+      .notNull()
+      .references(() => classes.id, { onDelete: 'cascade' }),
+    version: integer().notNull(),
+    /** Why this snapshot was taken: 'generated', 'edited', 'regenerated', 'restored'. */
+    reason: text().notNull(),
+    snapshot: jsonb().$type<SummarySnapshot>().notNull(),
+    createdById: text().references(() => users.id, { onDelete: 'set null' }),
+    ...timestamps(),
+  },
+  (t) => [uniqueIndex('class_summary_versions_class_version_uq').on(t.classId, t.version)],
 );
 
 /** How well the class understood a topic (teacher-only). */

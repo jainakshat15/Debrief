@@ -1,0 +1,86 @@
+'use server';
+
+import { defineAction } from '@/lib/actions';
+import {
+  classRefSchema,
+  publishSchema,
+  regenerateSchema,
+  reviewSchema,
+  updateSummarySchema,
+  updateTopicSchema,
+  versionRefSchema,
+} from './schemas';
+import {
+  getVersion,
+  publishSummary,
+  regenerate,
+  restoreVersion,
+  submitReview,
+  unpublishSummary,
+  updateSummaryText,
+  updateTopic,
+} from './server/service';
+
+export const submitReviewAction = defineAction({
+  name: 'summaries.submitReview',
+  auth: 'teacher',
+  feature: 'summaries',
+  input: reviewSchema,
+  handler: async (input, ctx) => submitReview(ctx, input),
+});
+
+export const regenerateAction = defineAction({
+  name: 'summaries.regenerate',
+  auth: 'teacher',
+  feature: 'summaries',
+  input: regenerateSchema,
+  handler: async (input, ctx) => regenerate(ctx, input),
+});
+
+export const updateSummaryAction = defineAction({
+  name: 'summaries.updateSummary',
+  auth: 'teacher',
+  feature: 'summaries',
+  input: updateSummarySchema,
+  handler: async (input, ctx) => updateSummaryText(ctx, input),
+});
+
+export const updateTopicAction = defineAction({
+  name: 'summaries.updateTopic',
+  auth: 'teacher',
+  feature: 'summaries',
+  input: updateTopicSchema,
+  handler: async (input, ctx) => updateTopic(ctx, input),
+});
+
+export const publishSummaryAction = defineAction({
+  name: 'summaries.publish',
+  auth: 'teacher',
+  feature: 'summaries',
+  input: publishSchema,
+  handler: async (input, ctx) => publishSummary(ctx, input),
+});
+
+export const unpublishSummaryAction = defineAction({
+  name: 'summaries.unpublish',
+  auth: 'teacher',
+  feature: 'summaries',
+  input: classRefSchema,
+  handler: async ({ classId }, ctx) => unpublishSummary(ctx, classId),
+});
+
+export const getVersionAction = defineAction({
+  name: 'summaries.getVersion',
+  auth: 'teacher',
+  feature: 'summaries',
+  input: versionRefSchema,
+  handler: async (input, ctx) => getVersion(ctx, input),
+});
+
+export const restoreVersionAction = defineAction({
+  name: 'summaries.restoreVersion',
+  auth: 'teacher',
+  feature: 'summaries',
+  input: versionRefSchema,
+  handler: async (input, ctx) => restoreVersion(ctx, input),
+});

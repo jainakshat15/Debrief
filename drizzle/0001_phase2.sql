@@ -50,6 +50,18 @@ CREATE TABLE "notification_settings" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
+CREATE TABLE "class_summary_versions" (
+	"id" text PRIMARY KEY NOT NULL,
+	"org_id" text NOT NULL,
+	"class_id" text NOT NULL,
+	"version" integer NOT NULL,
+	"reason" text NOT NULL,
+	"snapshot" jsonb NOT NULL,
+	"created_by_id" text,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
 ALTER TABLE "assignments" ADD COLUMN "max_files" integer DEFAULT 5 NOT NULL;--> statement-breakpoint
 ALTER TABLE "assignments" ADD COLUMN "max_file_mb" integer DEFAULT 20 NOT NULL;--> statement-breakpoint
 ALTER TABLE "assignments" ADD COLUMN "file_kinds" text[] DEFAULT '{}'::text[] NOT NULL;--> statement-breakpoint
@@ -96,12 +108,28 @@ ALTER TABLE "pricing_settings" ADD COLUMN "ai_budget_warn_pct" integer DEFAULT 8
 ALTER TABLE "pricing_settings" ADD COLUMN "ai_budget_overrides" jsonb DEFAULT '{}'::jsonb NOT NULL;--> statement-breakpoint
 ALTER TABLE "student_flags" ADD COLUMN "snoozed_until" timestamp with time zone;--> statement-breakpoint
 ALTER TABLE "student_flags" ADD COLUMN "resolved_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "class_questions" ADD COLUMN "class_topic_id" text;--> statement-breakpoint
+ALTER TABLE "class_questions" ADD COLUMN "ai_suggestion" text;--> statement-breakpoint
+ALTER TABLE "class_questions" ADD COLUMN "answered_at" timestamp with time zone;--> statement-breakpoint
 ALTER TABLE "conversations" ADD COLUMN "teacher_id" text;--> statement-breakpoint
 ALTER TABLE "conversations" ADD COLUMN "announcement_only" boolean DEFAULT false NOT NULL;--> statement-breakpoint
 ALTER TABLE "messages" ADD COLUMN "file_ids" text[] DEFAULT '{}'::text[] NOT NULL;--> statement-breakpoint
 ALTER TABLE "messages" ADD COLUMN "ref_type" text;--> statement-breakpoint
 ALTER TABLE "messages" ADD COLUMN "ref_id" text;--> statement-breakpoint
 ALTER TABLE "messages" ADD COLUMN "deleted_by_id" text;--> statement-breakpoint
+ALTER TABLE "attendance" ADD COLUMN "left_early" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+ALTER TABLE "attendance" ADD COLUMN "ai_status" "attendance_status" DEFAULT 'absent' NOT NULL;--> statement-breakpoint
+ALTER TABLE "attendance" ADD COLUMN "participant_id" text;--> statement-breakpoint
+ALTER TABLE "participants" ADD COLUMN "match_method" text;--> statement-breakpoint
+ALTER TABLE "participants" ADD COLUMN "match_confidence" real;--> statement-breakpoint
+ALTER TABLE "participants" ADD COLUMN "suggested_student_id" text;--> statement-breakpoint
+ALTER TABLE "recordings" ADD COLUMN "meeting_url" text;--> statement-breakpoint
+ALTER TABLE "recordings" ADD COLUMN "source_filename" text;--> statement-breakpoint
+ALTER TABLE "recordings" ADD COLUMN "last_synced_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "recordings" ADD COLUMN "imported_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "class_summaries" ADD COLUMN "published_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "class_summaries" ADD COLUMN "audience_batch_ids" text[] DEFAULT '{}'::text[] NOT NULL;--> statement-breakpoint
+ALTER TABLE "class_summaries" ADD COLUMN "generating_section" text;--> statement-breakpoint
 ALTER TABLE "chapters" ADD COLUMN "archived_at" timestamp with time zone;--> statement-breakpoint
 ALTER TABLE "topics" ADD COLUMN "archived_at" timestamp with time zone;--> statement-breakpoint
 ALTER TABLE "teacher_holidays" ADD CONSTRAINT "teacher_holidays_org_id_organizations_id_fk" FOREIGN KEY ("org_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -111,9 +139,15 @@ ALTER TABLE "notification_dismissals" ADD CONSTRAINT "notification_dismissals_us
 ALTER TABLE "notification_dismissals" ADD CONSTRAINT "notification_dismissals_notification_id_notifications_id_fk" FOREIGN KEY ("notification_id") REFERENCES "public"."notifications"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "notification_preferences" ADD CONSTRAINT "notification_preferences_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "notification_settings" ADD CONSTRAINT "notification_settings_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "class_summary_versions" ADD CONSTRAINT "class_summary_versions_org_id_organizations_id_fk" FOREIGN KEY ("org_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "class_summary_versions" ADD CONSTRAINT "class_summary_versions_class_id_classes_id_fk" FOREIGN KEY ("class_id") REFERENCES "public"."classes"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "class_summary_versions" ADD CONSTRAINT "class_summary_versions_created_by_id_users_id_fk" FOREIGN KEY ("created_by_id") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+CREATE UNIQUE INDEX "class_summary_versions_class_version_uq" ON "class_summary_versions" USING btree ("class_id","version");--> statement-breakpoint
 ALTER TABLE "quiz_attempts" ADD CONSTRAINT "quiz_attempts_graded_by_id_users_id_fk" FOREIGN KEY ("graded_by_id") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "conversations" ADD CONSTRAINT "conversations_teacher_id_users_id_fk" FOREIGN KEY ("teacher_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "messages" ADD CONSTRAINT "messages_deleted_by_id_users_id_fk" FOREIGN KEY ("deleted_by_id") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "attendance" ADD CONSTRAINT "attendance_participant_id_participants_id_fk" FOREIGN KEY ("participant_id") REFERENCES "public"."participants"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "participants" ADD CONSTRAINT "participants_suggested_student_id_students_id_fk" FOREIGN KEY ("suggested_student_id") REFERENCES "public"."students"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "quiz_attempts_org_grading_idx" ON "quiz_attempts" USING btree ("org_id","needs_grading");--> statement-breakpoint
 CREATE INDEX "classes_series_idx" ON "classes" USING btree ("series_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "student_flags_live_uq" ON "student_flags" USING btree ("org_id","teacher_id","student_id","kind") WHERE "student_flags"."status" <> 'resolved';--> statement-breakpoint

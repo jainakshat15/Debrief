@@ -3,6 +3,26 @@ import type { FeatureManifest } from '@/lib/features/types';
 
 export const manifest = {
   ...FEATURE_CATALOG.class_qa,
+  nav: {
+    teacher: [
+      {
+        id: 'class_qa.questions',
+        label: 'Questions',
+        href: '/teach/questions',
+        icon: 'questions',
+        order: 55,
+      },
+    ],
+    student: [
+      {
+        id: 'class_qa.my-questions',
+        label: 'Questions',
+        href: '/learn/questions',
+        icon: 'questions',
+        order: 50,
+      },
+    ],
+  },
   classTabs: [
     {
       id: 'class_qa.questions',
