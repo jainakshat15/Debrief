@@ -22,7 +22,7 @@ export async function register(): Promise<void> {
   const { installPlatformHooks } = await import('@/features/platform-hooks');
   installPlatformHooks();
 
-  const { jobRegistry } = await import('@/features/jobs');
+  const { jobRegistry, jobScheduler } = await import('@/features/jobs');
   const { drainJobs, setJobRegistry } = await import('@/lib/jobs');
 
   if (!env.jobs.inline) {
@@ -35,7 +35,7 @@ export async function register(): Promise<void> {
     if (running) return;
     running = true;
     try {
-      await drainJobs(jobRegistry, { max: 25, timeMs: 20_000 });
+      await drainJobs(jobRegistry, { max: 25, timeMs: 20_000, scheduler: jobScheduler });
     } finally {
       running = false;
     }

@@ -8,7 +8,7 @@ import {
   users,
 } from '@/db/schema';
 import { getDb, type Db } from '@/lib/db';
-import { addDays, fromZonedDateTime, toDateKey } from '@/lib/dates';
+import { addDays, toDateKey } from '@/lib/dates';
 import { getEnv } from '@/lib/env';
 import { enqueue, sendEmailJob } from '@/lib/jobs';
 import { logger } from '@/lib/logger';
@@ -16,9 +16,21 @@ import { categoryOf, type NotificationCategory } from '../catalog';
 import { createVisibilityCheck } from './inbox';
 import { resolveDelivery } from './preferences';
 
-/** When the digest goes out (wall-clock, Asia/Kolkata — most Debrief users). */
-export const DIGEST_TIME = '18:00';
+/** When the digest goes out: 18:00 wall-clock, Asia/Kolkata (most Debrief users). Cron for `defineSchedule`. */
+export const DIGEST_CRON = '0 18 * * *';
 export const DIGEST_TIME_ZONE = 'Asia/Kolkata';
+
+/** Items listed per category in the email; the rest are counted ("and 3 more"). */
+const ITEMS_PER_SECTION = 5;
+
+const CATEGORY_HEADING: Record<NotificationCategory, string> = {
+  class: 'Classes',
+  grading: 'Grading',
+  students: 'Students',
+  messages: 'Messages',
+  content: 'Study material',
+  other: 'Other updates',
+};
 
 const CATEGORY_NOUN: Record<NotificationCategory, [string, string]> = {
   class: ['class update', 'class updates'],
@@ -29,10 +41,17 @@ const CATEGORY_NOUN: Record<NotificationCategory, [string, string]> = {
   other: ['other update', 'other updates'],
 };
 
+export interface DigestItem {
+  title: string;
+  href: string | null;
+}
+
 export interface DigestSection {
   category: NotificationCategory;
+  heading: string;
   count: number;
-  titles: string[];
+  /** The first `ITEMS_PER_SECTION` items, newest first as given. */
+  items: DigestItem[];
 }
 
 export interface Digest {
@@ -43,13 +62,15 @@ export interface Digest {
 }
 
 /** Groups a person's notifications for the digest (pure). Categories ordered by how many items they have. */
-export function groupForDigest(rows: readonly { type: string; feature: string; title: string }[]): Digest {
+export function groupForDigest(
+  rows: readonly { type: string; feature: string; title: string; href?: string | null }[],
+): Digest {
   const map = new Map<NotificationCategory, DigestSection>();
   for (const r of rows) {
     const category = categoryOf(r.type, r.feature);
-    const s = map.get(category) ?? { category, count: 0, titles: [] };
+    const s = map.get(category) ?? { category, heading: CATEGORY_HEADING[category], count: 0, items: [] };
     s.count += 1;
-    if (s.titles.length < 3) s.titles.push(r.title);
+    if (s.items.length < ITEMS_PER_SECTION) s.items.push({ title: r.title, href: r.href ?? null });
     map.set(category, s);
   }
   const sections = [...map.values()].sort((a, b) => b.count - a.count || a.category.localeCompare(b.category));
@@ -59,20 +80,26 @@ export function groupForDigest(rows: readonly { type: string; feature: string; t
   return { total: rows.length, sections, summary };
 }
 
-/** The body of the digest email (the platform `notification` template renders it as one paragraph). */
-export function digestBody(d: Digest): string {
-  const highlights = d.sections
-    .flatMap((s) => s.titles)
-    .slice(0, 4)
-    .map((t) => `“${t}”`)
-    .join(', ');
-  return `${d.summary}. Latest: ${highlights}.`;
-}
-
-/** Next digest instant after `now`. */
-export function nextDigestAt(now: Date = new Date()): Date {
-  const today = fromZonedDateTime(toDateKey(now, DIGEST_TIME_ZONE), DIGEST_TIME, DIGEST_TIME_ZONE);
-  return today > now ? today : fromZonedDateTime(toDateKey(addDays(now, 1), DIGEST_TIME_ZONE), DIGEST_TIME, DIGEST_TIME_ZONE);
+/** Data for the platform `digest` email template: one titled list per category, items linked into the app. */
+export function digestEmail(d: Digest, opts: { appUrl: string; inboxPath: string }) {
+  const absolute = (href: string | null) =>
+    href && href.startsWith('/') ? `${opts.appUrl}${href}` : undefined;
+  return {
+    subject: `Your Debrief day: ${d.total} ${d.total === 1 ? 'update' : 'updates'}`,
+    heading: 'Here is what happened today',
+    intro: `${d.summary}.`,
+    sections: d.sections.map((s) => ({
+      heading: s.heading,
+      items: s.items.map((i) => {
+        const url = absolute(i.href);
+        return url ? { text: i.title, url } : { text: i.title };
+      }),
+      ...(s.count > s.items.length ? { more: `and ${s.count - s.items.length} more` } : {}),
+    })),
+    actionLabel: 'See all notifications',
+    url: `${opts.appUrl}${opts.inboxPath}`,
+    footer: 'You get this once a day when you have unread updates. Turn it off in Settings → Notifications.',
+  };
 }
 
 /**
@@ -90,6 +117,7 @@ export async function runDailyDigest(now: Date = new Date(), db: Db = getDb()): 
       feature: notifications.feature,
       type: notifications.type,
       title: notifications.title,
+      href: notifications.href,
       data: notifications.data,
     })
     .from(notifications)
@@ -143,13 +171,11 @@ export async function runDailyDigest(now: Date = new Date(), db: Db = getDb()): 
       sendEmailJob,
       {
         to: [person.email],
-        template: 'notification',
-        data: {
-          title: `Your Debrief day: ${digest.total} ${digest.total === 1 ? 'update' : 'updates'}`,
-          body: digestBody(digest),
-          url: `${appUrl}${isTeacher ? '/teach/notifications' : '/learn/notifications'}`,
-          actionLabel: 'See all notifications',
-        },
+        template: 'digest',
+        data: digestEmail(digest, {
+          appUrl,
+          inboxPath: isTeacher ? '/teach/notifications' : '/learn/notifications',
+        }),
         idempotencyKey: `digest:${person.id}:${dayKey}`,
       },
       { dedupeKey: `notifications-digest:${person.id}:${dayKey}`, db },

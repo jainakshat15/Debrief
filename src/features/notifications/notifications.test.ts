@@ -8,8 +8,10 @@ import { notify } from '@/lib/notifications';
 import { actAs, makeStudent, makeTeacher, platformOn } from '@/lib/testing';
 import { setTeacherFeatures } from '@/lib/tenancy';
 import { dismissNotificationAction, markNotificationsReadAction, savePreferenceAction } from './actions';
-import { dailyDigestJob } from './jobs';
-import { digestBody, groupForDigest, nextDigestAt, runDailyDigest } from './server/digest';
+import { nextCronOccurrence } from '@/lib/jobs';
+import { renderEmail } from '@/lib/email';
+import { dailyDigestJob, digestSchedule } from './jobs';
+import { digestEmail, groupForDigest, runDailyDigest } from './server/digest';
 import { notifyUsers } from './server/deliver';
 import { bellSnapshot, listInbox, restoreDismissed } from './server/inbox';
 import { resolveDelivery, savePreference } from './server/preferences';
@@ -64,12 +66,31 @@ describe('digest grouping (pure)', () => {
     expect(d.total).toBe(4);
     expect(d.sections.map((s) => s.category)).toEqual(['messages', 'class', 'grading']);
     expect(d.summary).toBe('2 messages · 1 class update · 1 grading update');
-    expect(digestBody(d)).toContain('“New message from Sneha”');
+    const email = digestEmail(d, { appUrl: 'https://debrief.test', inboxPath: '/teach/notifications' });
+    expect(email.sections[0]).toMatchObject({ heading: 'Messages' });
+    expect(email.intro).toBe('2 messages · 1 class update · 1 grading update.');
+    const rendered = renderEmail('digest', email);
+    expect(rendered.text).toContain('- New message from Sneha');
+    expect(rendered.html).toContain('<h2');
+  });
+  it('lists at most five items per category, links them, and counts the rest', () => {
+    const rows = Array.from({ length: 7 }, (_, i) => ({
+      type: 'messaging.new_message',
+      feature: 'messaging',
+      title: `Message ${i + 1}`,
+      href: `/teach/messages/c${i}`,
+    }));
+    const email = digestEmail(groupForDigest(rows), { appUrl: 'https://debrief.test', inboxPath: '/teach/notifications' });
+    expect(email.sections[0]?.items).toHaveLength(5);
+    expect(email.sections[0]?.items[0]).toEqual({ text: 'Message 1', url: 'https://debrief.test/teach/messages/c0' });
+    expect(email.sections[0]?.more).toBe('and 2 more');
   });
   it('schedules the digest for 18:00 in Asia/Kolkata', () => {
-    const at = nextDigestAt(new Date('2026-11-14T05:00:00Z'));
-    expect(at.toISOString()).toBe('2026-11-14T12:30:00.000Z');
-    expect(nextDigestAt(new Date('2026-11-14T13:00:00Z')).toISOString()).toBe('2026-11-15T12:30:00.000Z');
+    const at = nextCronOccurrence(digestSchedule.cron, new Date('2026-11-14T05:00:00Z'), digestSchedule.timeZone);
+    expect(at?.toISOString()).toBe('2026-11-14T12:30:00.000Z');
+    const later = nextCronOccurrence(digestSchedule.cron, new Date('2026-11-14T13:00:00Z'), digestSchedule.timeZone);
+    expect(later?.toISOString()).toBe('2026-11-15T12:30:00.000Z');
+    expect(digestSchedule.payload(at!)).toEqual({ day: '2026-11-14' });
   });
 });
 

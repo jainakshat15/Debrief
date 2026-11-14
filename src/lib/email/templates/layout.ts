@@ -23,20 +23,46 @@ export function safeUrl(url: string): string {
   return /^https?:\/\//i.test(url) ? url : '#';
 }
 
+/** A titled list block (digests): "Messages" → three lines, each optionally linked. */
+export interface EmailSection {
+  heading: string;
+  items: { text: string; url?: string }[];
+  /** Shown under the list, e.g. "and 4 more". */
+  more?: string;
+}
+
+function sectionHtml(s: EmailSection): string {
+  const items = s.items
+    .map((i) => {
+      const text = esc(i.text);
+      const inner = i.url
+        ? `<a href="${esc(safeUrl(i.url))}" style="color:#0f766e;text-decoration:none">${text}</a>`
+        : text;
+      return `<li style="margin:0 0 6px;line-height:1.5">${inner}</li>`;
+    })
+    .join('');
+  const more = s.more ? `<p style="margin:0 0 8px;font-size:13px;color:#5b6472">${esc(s.more)}</p>` : '';
+  return `<h2 style="margin:24px 0 8px;font-size:16px">${esc(s.heading)}</h2><ul style="margin:0 0 8px;padding-left:20px">${items}</ul>${more}`;
+}
+
 export function layout({
   preheader,
   heading,
   paragraphs,
+  sections = [],
   action,
   footer,
 }: {
   preheader: string;
   heading: string;
   paragraphs: string[];
+  sections?: EmailSection[];
   action?: { label: string; url: string };
   footer?: string;
 }): string {
-  const body = paragraphs.map((p) => `<p style="margin:0 0 16px;line-height:1.55">${esc(p)}</p>`).join('');
+  const body =
+    paragraphs.map((p) => `<p style="margin:0 0 16px;line-height:1.55">${esc(p)}</p>`).join('') +
+    sections.map(sectionHtml).join('');
   const button = action
     ? `<p style="margin:24px 0"><a href="${esc(safeUrl(action.url))}" style="background:#0f766e;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:8px;display:inline-block;font-weight:600">${esc(action.label)}</a></p>
        <p style="margin:0 0 16px;font-size:13px;color:#5b6472">If the button doesn't work, copy this link: <br><span style="word-break:break-all">${esc(safeUrl(action.url))}</span></p>`
@@ -58,11 +84,18 @@ export function textVersion(
   heading: string,
   paragraphs: string[],
   action?: { label: string; url: string },
+  sections: EmailSection[] = [],
 ): string {
   return [
     heading,
     '',
     ...paragraphs,
+    ...sections.flatMap((s) => [
+      '',
+      s.heading,
+      ...s.items.map((i) => `- ${i.text}${i.url ? ` (${safeUrl(i.url)})` : ''}`),
+      ...(s.more ? [s.more] : []),
+    ]),
     ...(action ? ['', `${action.label}: ${safeUrl(action.url)}`] : []),
   ].join('\n');
 }

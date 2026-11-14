@@ -14,6 +14,7 @@ import {
 export {
   EMAIL_TEMPLATE_NAMES,
   EMAIL_TEMPLATE_SCHEMAS,
+  renderEmail,
   type EmailTemplateName,
   type EmailTemplates,
 } from './templates';

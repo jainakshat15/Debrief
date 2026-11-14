@@ -1,5 +1,11 @@
 import 'server-only';
-import { createJobRegistry, platformJobs, type JobDefinition } from '@/lib/jobs';
+import {
+  createJobRegistry,
+  createScheduler,
+  platformJobs,
+  type JobDefinition,
+  type ScheduleDefinition,
+} from '@/lib/jobs';
 import type { ModuleKey } from '@/lib/features/keys';
 import { jobs as platformModuleJobs } from './_platform/jobs';
 import { jobs as adminModuleJobs } from './_admin/jobs';
@@ -16,9 +22,9 @@ import { jobs as quizzesJobs } from './quizzes/jobs';
 import { jobs as difficultyJobs } from './difficulty/jobs';
 import { jobs as assignmentsJobs } from './assignments/jobs';
 import { jobs as messagingJobs } from './messaging/jobs';
-import { jobs as notificationsJobs } from './notifications/jobs';
+import { jobs as notificationsJobs, schedules as notificationsSchedules } from './notifications/jobs';
 import { jobs as dashboardJobs } from './dashboard/jobs';
-import { jobs as studentInsightsJobs } from './student_insights/jobs';
+import { jobs as studentInsightsJobs, schedules as studentInsightsSchedules } from './student_insights/jobs';
 import { jobs as assistantJobs } from './assistant/jobs';
 import { jobs as studentPortalJobs } from './student_portal/jobs';
 
@@ -50,3 +56,16 @@ export const featureJobs: Readonly<Record<ModuleKey, readonly JobDefinition[]>> 
 export const allJobs: readonly JobDefinition[] = [...platformJobs, ...Object.values(featureJobs).flat()];
 
 export const jobRegistry = createJobRegistry(allJobs);
+
+/**
+ * Recurring jobs (`defineSchedule` in a module's `jobs.ts`, exported as `schedules`). Every schedule's job must also
+ * be in `jobs`. The worker, the inline poller and /api/cron/jobs tick `jobScheduler` so the next run is always queued.
+ */
+export const featureSchedules: Readonly<Partial<Record<ModuleKey, readonly ScheduleDefinition[]>>> = {
+  notifications: notificationsSchedules,
+  student_insights: studentInsightsSchedules,
+};
+
+export const allSchedules: readonly ScheduleDefinition[] = Object.values(featureSchedules).flat();
+
+export const jobScheduler = createScheduler(allSchedules, jobRegistry);

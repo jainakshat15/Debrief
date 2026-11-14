@@ -1,13 +1,11 @@
 import 'server-only';
-import { and, eq, inArray } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { notificationPreferences, notificationSettings } from '@/db/schema';
 import { getDb, type Db } from '@/lib/db';
+import { resolveDeliveryPreference, type Delivery } from '@/lib/notifications/preferences';
 import { notificationTypeInfo } from '../catalog';
 
-export interface Delivery {
-  inApp: boolean;
-  email: boolean;
-}
+export type { Delivery };
 
 export interface PreferenceRow {
   userId: string;
@@ -23,49 +21,14 @@ export function defaultDelivery(type: string): Delivery {
 
 /**
  * Resolves one person's delivery for a type. Most specific wins: a row for the exact type, then a row for the
- * whole feature (`type` = feature key), then the type's defaults. Pure.
+ * whole feature (`type` = feature key), then the type's defaults. Pure; the same rule `notify()` applies.
  */
 export function resolveDelivery(
   rows: readonly Pick<PreferenceRow, 'type' | 'inApp' | 'email'>[],
   type: string,
   feature: string,
 ): Delivery {
-  const exact = rows.find((r) => r.type === type);
-  if (exact) return { inApp: exact.inApp, email: exact.email };
-  const byFeature = rows.find((r) => r.type === feature);
-  if (byFeature) return { inApp: byFeature.inApp, email: byFeature.email };
-  return defaultDelivery(type);
-}
-
-/** Delivery per recipient for one type. */
-export async function deliveryFor(
-  userIds: readonly string[],
-  type: string,
-  feature: string,
-  db: Db = getDb(),
-): Promise<Map<string, Delivery>> {
-  const out = new Map<string, Delivery>();
-  if (userIds.length === 0) return out;
-  const rows = await db
-    .select()
-    .from(notificationPreferences)
-    .where(
-      and(
-        inArray(notificationPreferences.userId, [...userIds]),
-        inArray(notificationPreferences.type, [type, feature]),
-      ),
-    );
-  for (const id of userIds) {
-    out.set(
-      id,
-      resolveDelivery(
-        rows.filter((r) => r.userId === id),
-        type,
-        feature,
-      ),
-    );
-  }
-  return out;
+  return resolveDeliveryPreference(rows, type, feature, defaultDelivery(type));
 }
 
 export async function loadPreferences(userId: string, db: Db = getDb()) {
