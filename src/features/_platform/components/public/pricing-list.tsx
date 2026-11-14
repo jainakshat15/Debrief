@@ -15,7 +15,12 @@ export async function PricingList() {
   const [platform, settings] = await Promise.all([loadPlatformFeatures(), loadPricingSettings()]);
   const keys = FEATURE_KEYS.filter((k) => platform[k]?.status === 'on');
   if (!keys.length) {
-    return <EmptyState title="Prices are coming soon" description="We’re getting features ready. Check back shortly." />;
+    return (
+      <EmptyState
+        title="Prices are coming soon"
+        description="We’re getting features ready. Check back shortly."
+      />
+    );
   }
   return (
     <div className="grid gap-8">
@@ -54,7 +59,9 @@ export async function PricingList() {
                     <CardHeader
                       title={def.name}
                       description={def.description}
-                      actions={<span className="font-semibold tabular">{price ? formatMonthly(price) : 'Free'}</span>}
+                      actions={
+                        <span className="font-semibold tabular">{price ? formatMonthly(price) : 'Free'}</span>
+                      }
                     />
                     <CardBody className="grid gap-1.5 pt-0 text-small text-ink-2">
                       {def.studentBenefit && (
@@ -67,7 +74,8 @@ export async function PricingList() {
                       )}
                       {def.dependsOn.length > 0 && (
                         <p className="text-caption text-ink-3">
-                          Includes {def.dependsOn.map((d) => FEATURE_CATALOG[d].name).join(' and ')}, which it needs.
+                          Includes {def.dependsOn.map((d) => FEATURE_CATALOG[d].name).join(' and ')}, which it
+                          needs.
                         </p>
                       )}
                     </CardBody>

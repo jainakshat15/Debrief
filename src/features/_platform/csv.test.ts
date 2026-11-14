@@ -17,7 +17,9 @@ describe('roster CSV', () => {
   });
 
   it('works without a header and with one email per line', () => {
-    expect(parseRosterCsv('Rohan Gupta,rohan@x.com').rows).toEqual([{ line: 1, name: 'Rohan Gupta', email: 'rohan@x.com' }]);
+    expect(parseRosterCsv('Rohan Gupta,rohan@x.com').rows).toEqual([
+      { line: 1, name: 'Rohan Gupta', email: 'rohan@x.com' },
+    ]);
     expect(parseRosterCsv('diya.menon@x.com').rows[0]).toMatchObject({ name: 'Diya Menon' });
     expect(splitCsvLine('a;"b ""c""";d')).toEqual(['a', 'b "c"', 'd']);
     expect(nameFromEmail('kabir_singh@x.com')).toBe('Kabir Singh');

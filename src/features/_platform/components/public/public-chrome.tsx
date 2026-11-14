@@ -34,7 +34,10 @@ function SignedOutButtons() {
 export function PublicChrome({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-dvh flex-col bg-bg">
-      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-(--z-toast) focus:rounded-sm focus:bg-surface focus:p-2">
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-(--z-toast) focus:rounded-sm focus:bg-surface focus:p-2"
+      >
         Skip to content
       </a>
       <header className="sticky top-0 z-(--z-sticky) border-b border-line bg-surface/90 backdrop-blur">

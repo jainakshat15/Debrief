@@ -37,7 +37,13 @@ export function AcceptInviteButton({ token, label }: { token: string; label: str
 }
 
 /** Signs out and comes back to the same invite (to accept it with another account). */
-export function SwitchAccountButton({ returnTo, label = 'Use another account' }: { returnTo: string; label?: string }) {
+export function SwitchAccountButton({
+  returnTo,
+  label = 'Use another account',
+}: {
+  returnTo: string;
+  label?: string;
+}) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
   return (

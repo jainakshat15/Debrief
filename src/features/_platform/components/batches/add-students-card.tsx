@@ -26,7 +26,8 @@ import { emailInvitesAction, importCsvAction } from '../../actions/batches';
 import { ImportReport, type ReportData } from './import-report';
 
 const email = z.email();
-export const validateEmailTag = (tag: string) => (email.safeParse(tag.trim()).success ? null : `“${tag}” isn’t a valid email`);
+export const validateEmailTag = (tag: string) =>
+  email.safeParse(tag.trim()).success ? null : `“${tag}” isn’t a valid email`;
 
 export async function readCsvFile(file: File): Promise<string> {
   if (file.size > 500_000) throw new Error('The file is too large (max 500 KB).');
@@ -49,7 +50,9 @@ export function AddStudentsCard({ batchId, batchName }: { batchId: string; batch
       setEmails([]);
       setMessage('');
       toast.success(
-        data.invited.length ? `Invites sent to ${data.invited.length} student${data.invited.length === 1 ? '' : 's'}` : 'Students added',
+        data.invited.length
+          ? `Invites sent to ${data.invited.length} student${data.invited.length === 1 ? '' : 's'}`
+          : 'Students added',
       );
       router.refresh();
     },

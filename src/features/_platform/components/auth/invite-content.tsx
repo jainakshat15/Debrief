@@ -9,7 +9,10 @@ import { alreadyAccepted, lookupInvite, type InviteStatus } from '../../server/i
 import { normaliseInviteInput } from '../../server/tokens';
 import { AcceptInviteButton, SwitchAccountButton } from './accept-invite';
 
-const BAD_STATES: Record<Exclude<InviteStatus, 'valid'>, { title: string; description: string; icon: React.ReactNode }> = {
+const BAD_STATES: Record<
+  Exclude<InviteStatus, 'valid'>,
+  { title: string; description: string; icon: React.ReactNode }
+> = {
   not_found: {
     title: 'This invite link isn’t valid',
     description: 'Check that you copied the whole link, or ask your teacher for a new one.',
@@ -17,7 +20,8 @@ const BAD_STATES: Record<Exclude<InviteStatus, 'valid'>, { title: string; descri
   },
   expired: {
     title: 'This invite has expired',
-    description: 'Invite links stop working after a while. Ask for a new link and you’ll be in straight away.',
+    description:
+      'Invite links stop working after a while. Ask for a new link and you’ll be in straight away.',
     icon: <CalendarClock />,
   },
   revoked: {
@@ -46,7 +50,11 @@ export async function InviteContent({ params }: { params: Promise<{ token: strin
   if (!details || !token || status !== 'valid') {
     const bad = BAD_STATES[status === 'valid' ? 'not_found' : status];
     return (
-      <AuthLayout title="Your invite" orgName={details?.orgName ?? undefined} brandColor={details?.brandColor}>
+      <AuthLayout
+        title="Your invite"
+        orgName={details?.orgName ?? undefined}
+        brandColor={details?.brandColor}
+      >
         <EmptyState
           icon={bad.icon}
           title={bad.title}
@@ -65,7 +73,8 @@ export async function InviteContent({ params }: { params: Promise<{ token: strin
 
   const isBatch = details.kind === 'batch';
   const target = isBatch ? (details.batchName ?? 'the batch') : (details.orgName ?? 'the institute');
-  const roleWord = details.role === 'admin' ? 'an admin' : details.role === 'teacher' ? 'a teacher' : 'a student';
+  const roleWord =
+    details.role === 'admin' ? 'an admin' : details.role === 'teacher' ? 'a teacher' : 'a student';
   const title = isBatch ? `Join ${target}` : `Join ${details.orgName ?? 'the institute'}`;
   const description = (
     <span className="inline-flex flex-wrap items-center justify-center gap-1.5">
@@ -79,7 +88,9 @@ export async function InviteContent({ params }: { params: Promise<{ token: strin
 
   const facts = [
     { term: isBatch ? 'Batch' : 'Institute', description: target },
-    ...(isBatch ? [{ term: 'Workspace', description: details.orgName ?? '' }] : [{ term: 'Role', description: roleWord.replace(/^an? /, '') }]),
+    ...(isBatch
+      ? [{ term: 'Workspace', description: details.orgName ?? '' }]
+      : [{ term: 'Role', description: roleWord.replace(/^an? /, '') }]),
     ...(details.email ? [{ term: 'Sent to', description: details.email }] : []),
     ...(details.expiresAt ? [{ term: 'Link works until', description: formatDate(details.expiresAt) }] : []),
   ];
@@ -105,8 +116,8 @@ export async function InviteContent({ params }: { params: Promise<{ token: strin
     body = (
       <div className="grid gap-3">
         <Alert tone="warning" title="This invite is for another email">
-          It was sent to <strong>{details.email}</strong>, but you’re signed in as <strong>{viewer.email}</strong>. Sign in
-          with {details.email} to accept it.
+          It was sent to <strong>{details.email}</strong>, but you’re signed in as{' '}
+          <strong>{viewer.email}</strong>. Sign in with {details.email} to accept it.
         </Alert>
         <SwitchAccountButton returnTo={here} label={`Sign in as ${details.email}`} />
       </div>
@@ -118,7 +129,10 @@ export async function InviteContent({ params }: { params: Promise<{ token: strin
           Nothing more to do here.
         </Alert>
         <Button asChild variant="primary" fullWidth>
-          <Link href={isBatch ? '/learn' : details.role === 'admin' ? `/institute/${details.orgSlug}` : '/teach'} variant="plain">
+          <Link
+            href={isBatch ? '/learn' : details.role === 'admin' ? `/institute/${details.orgSlug}` : '/teach'}
+            variant="plain"
+          >
             {isBatch ? 'Open my classes' : 'Open Debrief'}
           </Link>
         </Button>
@@ -130,14 +144,23 @@ export async function InviteContent({ params }: { params: Promise<{ token: strin
         <p className="text-center text-small text-ink-2">
           Signed in as <strong className="text-ink">{viewer.email}</strong>
         </p>
-        <AcceptInviteButton token={token} label={isBatch ? `Join ${target}` : `Join as ${roleWord.replace(/^an? /, '')}`} />
+        <AcceptInviteButton
+          token={token}
+          label={isBatch ? `Join ${target}` : `Join as ${roleWord.replace(/^an? /, '')}`}
+        />
         <SwitchAccountButton returnTo={here} />
       </div>
     );
   }
 
   return (
-    <AuthLayout title={title} description={description} orgName={details.orgName ?? undefined} brandColor={details.brandColor} size="md">
+    <AuthLayout
+      title={title}
+      description={description}
+      orgName={details.orgName ?? undefined}
+      brandColor={details.brandColor}
+      size="md"
+    >
       <div className="grid gap-5">
         {details.message && (
           <blockquote className="rounded-sm border-l-4 border-accent bg-accent-soft px-4 py-3 text-ink">

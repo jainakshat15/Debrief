@@ -24,7 +24,9 @@ export function AccountAndDanger({ email, featureCount }: { email: string; featu
         <CardHeader title="Sign-in" description={`You sign in as ${email}.`} />
         <CardBody className="flex flex-wrap gap-2">
           <Button asChild variant="secondary">
-            <Link href="/forgot-password" variant="plain">Change password</Link>
+            <Link href="/forgot-password" variant="plain">
+              Change password
+            </Link>
           </Button>
           <ConfirmDialog
             trigger={
@@ -48,8 +50,8 @@ export function AccountAndDanger({ email, featureCount }: { email: string; featu
         <CardBody className="grid gap-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="max-w-prose text-small text-ink-2">
-              Turn off every feature ({featureCount} on now). Your classes, content and marks are kept, and your price
-              drops to the base fee.
+              Turn off every feature ({featureCount} on now). Your classes, content and marks are kept, and
+              your price drops to the base fee.
             </p>
             <ConfirmDialog
               trigger={
@@ -70,7 +72,8 @@ export function AccountAndDanger({ email, featureCount }: { email: string; featu
             />
           </div>
           <p className="text-small text-ink-3">
-            To delete your account and all its data, email support from {email}. We confirm before anything is removed.
+            To delete your account and all its data, email support from {email}. We confirm before anything is
+            removed.
           </p>
         </CardBody>
       </Card>

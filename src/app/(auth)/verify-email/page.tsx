@@ -38,8 +38,8 @@ async function VerifyContent({ searchParams }: Pick<PageProps<'/verify-email'>, 
         <p className="text-ink-2">
           {email.success ? (
             <>
-              Check the inbox for <strong className="text-ink">{email.data}</strong>. The email can take a minute; look
-              in spam too.
+              Check the inbox for <strong className="text-ink">{email.data}</strong>. The email can take a
+              minute; look in spam too.
             </>
           ) : (
             'Check your inbox for the confirmation email. It can take a minute; look in spam too.'

@@ -12,8 +12,8 @@ export default function PricingPage() {
         <p className="eyebrow">Pricing</p>
         <h1 className="text-h1">Pay only for the features you use</h1>
         <p className="mx-auto max-w-[60ch] text-ink-2">
-          One small base fee, then a monthly price per feature. Turn features on or off any time; your students get the
-          student side of what you choose.
+          One small base fee, then a monthly price per feature. Turn features on or off any time; your
+          students get the student side of what you choose.
         </p>
       </div>
       <Suspense

@@ -19,7 +19,9 @@ function BatchCard({ b }: { b: BatchSummary }) {
               {b.expectedSize ? ` of ${b.expectedSize} expected` : ''}
             </p>
           </div>
-          <Badge tone={b.kind === 'cohort' ? 'accent' : 'neutral'}>{b.kind === 'cohort' ? 'Whole class' : 'Group'}</Badge>
+          <Badge tone={b.kind === 'cohort' ? 'accent' : 'neutral'}>
+            {b.kind === 'cohort' ? 'Whole class' : 'Group'}
+          </Badge>
         </div>
         {b.description && <p className="line-clamp-2 text-small text-ink-2">{b.description}</p>}
         <ProgressBar
@@ -32,7 +34,11 @@ function BatchCard({ b }: { b: BatchSummary }) {
         />
         <div className="flex flex-wrap items-center gap-2 text-caption text-ink-3">
           {lead && !b.isMine && <span>Teacher: {lead.name}</span>}
-          {b.archived && <Badge tone="neutral" icon={<Archive />}>Archived</Badge>}
+          {b.archived && (
+            <Badge tone="neutral" icon={<Archive />}>
+              Archived
+            </Badge>
+          )}
         </div>
       </NextLink>
     </Card>
@@ -73,7 +79,8 @@ export async function BatchesPage({ showArchived }: { showArchived: boolean }) {
         meta={
           showArchived ? undefined : (
             <span className="text-small text-ink-3">
-              {active.length} batch{active.length === 1 ? '' : 'es'} · {totalStudents} student{totalStudents === 1 ? '' : 's'} in {ctx.org.name}
+              {active.length} batch{active.length === 1 ? '' : 'es'} · {totalStudents} student
+              {totalStudents === 1 ? '' : 's'} in {ctx.org.name}
             </span>
           )
         }

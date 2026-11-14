@@ -4,7 +4,13 @@
  * Last-resort boundary when the root layout itself fails. It replaces <html>, so it can't rely on the design
  * system's providers or fonts: plain markup with inline styles that read well in light and dark.
  */
-export default function GlobalError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
+export default function GlobalError({
+  error,
+  reset,
+}: {
+  error: Error & { digest?: string };
+  reset: () => void;
+}) {
   return (
     <html lang="en">
       <body
@@ -28,7 +34,14 @@ export default function GlobalError({ error, reset }: { error: Error & { digest?
             <button
               type="button"
               onClick={reset}
-              style={{ padding: '10px 16px', borderRadius: 8, border: '1px solid currentColor', background: 'transparent', color: 'inherit', cursor: 'pointer' }}
+              style={{
+                padding: '10px 16px',
+                borderRadius: 8,
+                border: '1px solid currentColor',
+                background: 'transparent',
+                color: 'inherit',
+                cursor: 'pointer',
+              }}
             >
               Try again
             </button>

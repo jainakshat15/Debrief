@@ -13,7 +13,6 @@ import {
   applyServerErrors,
   useZodForm,
 } from '@/components/ui';
-import { toast } from '@/components/ui/toast';
 import { signIn } from '@/lib/auth/client';
 import { safeNext } from './safe-next';
 
@@ -46,14 +45,21 @@ export function SignInForm({ next }: { next: string | null }) {
           applyServerErrors(form, undefined, message);
           return;
         }
-        toast.success('Signed in');
         router.replace(target);
         router.refresh();
       }}
     >
       <FormError />
       <FormField control={form.control} name="email" label="Email">
-        {(field) => <Input {...field} type="email" autoComplete="email" inputMode="email" placeholder="you@school.edu" />}
+        {(field) => (
+          <Input
+            {...field}
+            type="email"
+            autoComplete="email"
+            inputMode="email"
+            placeholder="you@school.edu"
+          />
+        )}
       </FormField>
       <FormField
         control={form.control}

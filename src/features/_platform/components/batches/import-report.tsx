@@ -20,8 +20,12 @@ export function ImportReport({ report }: { report: ReportData }) {
         <Alert tone="success" title={`${ok} student${ok === 1 ? '' : 's'} added to the batch`}>
           <ul className="grid gap-0.5">
             {report.invited.length > 0 && <li>{report.invited.length} invited by email</li>}
-            {report.added.length > 0 && <li>{report.added.length} added without an email (share the invite link with them)</li>}
-            {report.alreadyJoined.length > 0 && <li>{report.alreadyJoined.length} already had an account and are in</li>}
+            {report.added.length > 0 && (
+              <li>{report.added.length} added without an email (share the invite link with them)</li>
+            )}
+            {report.alreadyJoined.length > 0 && (
+              <li>{report.alreadyJoined.length} already had an account and are in</li>
+            )}
           </ul>
         </Alert>
       )}

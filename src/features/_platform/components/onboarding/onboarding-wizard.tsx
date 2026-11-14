@@ -127,7 +127,15 @@ export function OnboardingWizard(props: OnboardingWizardProps) {
       </Alert>
     );
   } else if (step === 2) {
-    body = <AiStep tiers={props.tiers} initial={props.aiTier} cap={props.cap} onBack={() => go(1)} onDone={() => go(3)} />;
+    body = (
+      <AiStep
+        tiers={props.tiers}
+        initial={props.aiTier}
+        cap={props.cap}
+        onBack={() => go(1)}
+        onDone={() => go(3)}
+      />
+    );
   } else if (step === 3) {
     body = <BatchStep existing={props.batch} onBack={() => go(2)} onDone={() => go(4)} />;
   } else {
@@ -144,7 +152,13 @@ export function OnboardingWizard(props: OnboardingWizardProps) {
       homeHref="/teach/onboarding"
       actions={
         step === 0 ? (
-          <Button type="submit" form="onboarding-profile" variant="primary" iconRight={<ArrowRight />} loading={profilePending}>
+          <Button
+            type="submit"
+            form="onboarding-profile"
+            variant="primary"
+            iconRight={<ArrowRight />}
+            loading={profilePending}
+          >
             Continue
           </Button>
         ) : undefined
@@ -157,12 +171,19 @@ export function OnboardingWizard(props: OnboardingWizardProps) {
 
 // ---------------------------------------------------------------- step 2: features
 
-function FeaturesStep({ picker, onDone, onBack }: { picker: FeaturePickerData; onDone: () => void; onBack: () => void }) {
+function FeaturesStep({
+  picker,
+  onDone,
+  onBack,
+}: {
+  picker: FeaturePickerData;
+  onDone: () => void;
+  onBack: () => void;
+}) {
   const router = useRouter();
   const { state, toggle } = usePickerState(picker);
   const save = useAction(saveFeaturesAction, {
     onSuccess: (data) => {
-      toast.success(`${data.selection.length} feature${data.selection.length === 1 ? '' : 's'} turned on`);
       router.refresh();
       onDone();
     },
@@ -172,7 +193,8 @@ function FeaturesStep({ picker, onDone, onBack }: { picker: FeaturePickerData; o
       <div className="grid gap-6">
         {state.selection.length === 0 && (
           <Callout tone="tip" title="Not sure where to start?">
-            Most teachers begin with Classes and calendar, Recording bot, AI class summaries and Student portal.
+            Most teachers begin with Classes and calendar, Recording bot, AI class summaries and Student
+            portal.
           </Callout>
         )}
         <FeaturePicker data={picker} state={state} onToggle={toggle} disabled={save.isPending} />
@@ -181,24 +203,29 @@ function FeaturesStep({ picker, onDone, onBack }: { picker: FeaturePickerData; o
         <PriceSummary data={picker} selection={state.selection} />
       </aside>
       <div className="lg:col-span-2">
-      <StepActions
-        onBack={onBack}
-        skip={
-          <span className="text-small text-ink-2 tabular lg:hidden" data-testid="mobile-total">
-            <strong className="text-ink">{formatINR(priceFor(state.selection, pricingOf(picker)).totalPaise)}</strong>/month
-          </span>
-        }
-        primary={
-          <Button
-            variant="primary"
-            iconRight={<ArrowRight />}
-            loading={save.isPending}
-            onClick={() => save.execute({ features: state.selection, onboarding: true })}
-          >
-            {state.selection.length ? `Continue with ${state.selection.length} feature${state.selection.length === 1 ? '' : 's'}` : 'Continue without features'}
-          </Button>
-        }
-      />
+        <StepActions
+          onBack={onBack}
+          skip={
+            <span className="text-small text-ink-2 tabular lg:hidden" data-testid="mobile-total">
+              <strong className="text-ink">
+                {formatINR(priceFor(state.selection, pricingOf(picker)).totalPaise)}
+              </strong>
+              /month
+            </span>
+          }
+          primary={
+            <Button
+              variant="primary"
+              iconRight={<ArrowRight />}
+              loading={save.isPending}
+              onClick={() => save.execute({ features: state.selection, onboarding: true })}
+            >
+              {state.selection.length
+                ? `Continue with ${state.selection.length} feature${state.selection.length === 1 ? '' : 's'}`
+                : 'Continue without features'}
+            </Button>
+          }
+        />
       </div>
     </div>
   );
@@ -222,7 +249,6 @@ function AiStep({
   const [tier, setTier] = useState(initial);
   const save = useAction(saveAiTierAction, {
     onSuccess: (data) => {
-      toast.success(`AI quality set to ${data.label}`);
       onDone();
     },
   });
@@ -236,7 +262,12 @@ function AiStep({
       <StepActions
         onBack={onBack}
         primary={
-          <Button variant="primary" iconRight={<ArrowRight />} loading={save.isPending} onClick={() => save.execute({ tier, onboarding: true })}>
+          <Button
+            variant="primary"
+            iconRight={<ArrowRight />}
+            loading={save.isPending}
+            onClick={() => save.execute({ tier, onboarding: true })}
+          >
             Continue
           </Button>
         }
@@ -279,7 +310,6 @@ function BatchStep({
         errors: data.errors,
         duplicates: data.duplicates,
       });
-      toast.success(data.invited ? `Batch created and ${data.invited} invite${data.invited === 1 ? '' : 's'} sent` : 'Batch created');
       router.refresh();
     },
   });
@@ -290,10 +320,19 @@ function BatchStep({
     return (
       <div className="grid gap-5">
         <Alert tone="success" title={`${shown.name || 'Your batch'} is ready`}>
+          {shown.invited > 0 ? `We emailed ${shown.invited} invite${shown.invited === 1 ? '' : 's'}. ` : ''}
           Share the link below with your students. They sign in (or create an account) and join straight away.
         </Alert>
         {(shown.errors.length > 0 || shown.duplicates.length > 0) && (
-          <ImportReport report={{ invited: [], added: [], alreadyJoined: [], errors: shown.errors, duplicates: shown.duplicates }} />
+          <ImportReport
+            report={{
+              invited: [],
+              added: [],
+              alreadyJoined: [],
+              errors: shown.errors,
+              duplicates: shown.duplicates,
+            }}
+          />
         )}
         <InviteLinkCard batchId={shown.batchId} batchName={shown.name || 'this batch'} initial={shown.link} />
         <StepActions
@@ -313,11 +352,26 @@ function BatchStep({
     <div className="grid gap-5">
       <Card>
         <CardBody className="grid gap-5">
-          <Field label="Batch name" required error={nameError} hint="e.g. DSA Batch 8, Grade 10-A, JEE 2027 · Batch A">
+          <Field
+            label="Batch name"
+            required
+            error={nameError}
+            hint="e.g. DSA Batch 8, Grade 10-A, JEE 2027 · Batch A"
+          >
             <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. DSA Batch 8" />
           </Field>
-          <Field label="Invite students by email" optional hint="Type or paste emails, separated by commas or new lines.">
-            <TagInput value={emails} onValueChange={setEmails} validate={validateEmailTag} maxTags={200} placeholder="aarav@example.com" />
+          <Field
+            label="Invite students by email"
+            optional
+            hint="Type or paste emails, separated by commas or new lines."
+          >
+            <TagInput
+              value={emails}
+              onValueChange={setEmails}
+              validate={validateEmailTag}
+              maxTags={200}
+              placeholder="aarav@example.com"
+            />
           </Field>
           <div className="grid gap-2">
             <p className="text-small font-semibold text-ink">Or import a CSV</p>
@@ -370,7 +424,9 @@ function BatchStep({
               await create.execute({ name, emails, csv });
             }}
           >
-            {emails.length || files.length || pasted.trim() ? 'Create batch and send invites' : 'Create batch'}
+            {emails.length || files.length || pasted.trim()
+              ? 'Create batch and send invites'
+              : 'Create batch'}
           </Button>
         }
       />
@@ -407,15 +463,25 @@ function FinishStep({
           <SummaryRow done label="Profile saved" />
           <SummaryRow
             done={effective.length > 0}
-            label={effective.length ? `${effective.length} features on: ${effective.map((k) => FEATURE_CATALOG[k].name).slice(0, 4).join(', ')}${effective.length > 4 ? '…' : ''}` : 'No features yet (turn them on in Settings)'}
+            label={
+              effective.length
+                ? `${effective.length} features on: ${effective
+                    .map((k) => FEATURE_CATALOG[k].name)
+                    .slice(0, 4)
+                    .join(', ')}${effective.length > 4 ? '…' : ''}`
+                : 'No features yet (turn them on in Settings)'
+            }
           />
-          <SummaryRow done={Boolean(batch)} label={batch ? `First batch: ${batch.name}` : 'No batch yet (create one from Batches)'} />
+          <SummaryRow
+            done={Boolean(batch)}
+            label={batch ? `First batch: ${batch.name}` : 'No batch yet (create one from Batches)'}
+          />
         </CardBody>
       </Card>
       {syllabusOn ? (
         <Callout tone="tip" icon={<BookOpen />} title="Next: map out your syllabus">
-          Debrief links every class to a chapter and every summary topic to your syllabus. Add subjects, chapters and
-          topics (or let AI draft them) on the Syllabus page.
+          Debrief links every class to a chapter and every summary topic to your syllabus. Add subjects,
+          chapters and topics (or let AI draft them) on the Syllabus page.
         </Callout>
       ) : null}
       <StepActions
@@ -457,7 +523,11 @@ function SummaryRow({ done, label }: { done: boolean; label: string }) {
     <p className="flex items-start gap-2 text-small">
       <span
         aria-hidden
-        className={done ? 'mt-0.5 grid size-5 place-items-center rounded-full bg-success-soft text-success' : 'mt-0.5 size-5 rounded-full border border-line-strong'}
+        className={
+          done
+            ? 'mt-0.5 grid size-5 place-items-center rounded-full bg-success-soft text-success'
+            : 'mt-0.5 size-5 rounded-full border border-line-strong'
+        }
       >
         {done && <Check className="size-3.5" />}
       </span>
@@ -469,7 +539,15 @@ function SummaryRow({ done, label }: { done: boolean; label: string }) {
   );
 }
 
-function StepActions({ onBack, primary, skip }: { onBack: () => void; primary: React.ReactNode; skip?: React.ReactNode }) {
+function StepActions({
+  onBack,
+  primary,
+  skip,
+}: {
+  onBack: () => void;
+  primary: React.ReactNode;
+  skip?: React.ReactNode;
+}) {
   return (
     <div className="flex flex-wrap items-center gap-2 border-t border-line pt-4 max-sm:sticky max-sm:bottom-0 max-sm:z-(--z-sticky) max-sm:-mx-(--gutter) max-sm:bg-surface max-sm:px-(--gutter) max-sm:pb-[calc(12px+env(safe-area-inset-bottom,0px))] max-sm:pt-3">
       <Button variant="secondary" iconLeft={<ArrowLeft />} onClick={onBack}>

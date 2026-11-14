@@ -1,7 +1,18 @@
 import 'server-only';
 import { and, eq, inArray, isNull } from 'drizzle-orm';
 import { Building2, KeyRound } from 'lucide-react';
-import { Button, Card, CardBody, CardHeader, Chip, EmptyState, Link, List, ListItem, ThemeSwitch } from '@/components/ui';
+import {
+  Button,
+  Card,
+  CardBody,
+  CardHeader,
+  Chip,
+  EmptyState,
+  Link,
+  List,
+  ListItem,
+  ThemeSwitch,
+} from '@/components/ui';
 import { batches, enrollments, organizations, students } from '@/db/schema';
 import { getViewer } from '@/lib/context';
 import { getDb } from '@/lib/db';
@@ -22,7 +33,13 @@ export async function StudentSettings() {
         .select({ studentId: enrollments.studentId, batch: batches.name })
         .from(enrollments)
         .innerJoin(batches, eq(batches.id, enrollments.batchId))
-        .where(and(inArray(enrollments.studentId, ids), eq(enrollments.status, 'active'), isNull(batches.archivedAt)))
+        .where(
+          and(
+            inArray(enrollments.studentId, ids),
+            eq(enrollments.status, 'active'),
+            isNull(batches.archivedAt),
+          ),
+        )
     : [];
   return (
     <div className="grid gap-5 lg:grid-cols-2">
@@ -53,7 +70,11 @@ export async function StudentSettings() {
           />
           <CardBody>
             {rosters.length === 0 ? (
-              <EmptyState size="compact" title="Not in a batch yet" description="Join with the code or link from your teacher." />
+              <EmptyState
+                size="compact"
+                title="Not in a batch yet"
+                description="Join with the code or link from your teacher."
+              />
             ) : (
               <List>
                 {rosters.map((r) => (

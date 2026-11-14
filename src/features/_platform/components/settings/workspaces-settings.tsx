@@ -35,9 +35,20 @@ export interface OpenInvite {
   url: string;
 }
 
-const ROLE_LABEL: Record<string, string> = { owner: 'Owner', admin: 'Admin', teacher: 'Teacher', student: 'Student' };
+const ROLE_LABEL: Record<string, string> = {
+  owner: 'Owner',
+  admin: 'Admin',
+  teacher: 'Teacher',
+  student: 'Student',
+};
 
-export function WorkspacesSettings({ workspaces, invites }: { workspaces: WorkspaceRow[]; invites: OpenInvite[] }) {
+export function WorkspacesSettings({
+  workspaces,
+  invites,
+}: {
+  workspaces: WorkspaceRow[];
+  invites: OpenInvite[];
+}) {
   const router = useRouter();
   const [leaving, setLeaving] = useState<WorkspaceRow | null>(null);
   const leave = useAction(leaveInstituteAction, { silent: true });
@@ -90,7 +101,13 @@ export function WorkspacesSettings({ workspaces, invites }: { workspaces: Worksp
             {workspaces.map((w) => (
               <ListItem
                 key={w.orgId}
-                leading={w.type === 'personal' ? <User aria-hidden className="size-5 text-ink-3" /> : <Building2 aria-hidden className="size-5 text-ink-3" />}
+                leading={
+                  w.type === 'personal' ? (
+                    <User aria-hidden className="size-5 text-ink-3" />
+                  ) : (
+                    <Building2 aria-hidden className="size-5 text-ink-3" />
+                  )
+                }
                 title={
                   <span className="flex flex-wrap items-center gap-2">
                     {w.type === 'personal' ? 'Personal workspace' : w.name}
@@ -101,7 +118,11 @@ export function WorkspacesSettings({ workspaces, invites }: { workspaces: Worksp
                 trailing={
                   <span className="flex flex-wrap gap-1.5">
                     {!w.active && w.roles.includes('teacher') && (
-                      <Button size="sm" loading={switchTo.isPending} onClick={() => switchTo.execute(w.orgId)}>
+                      <Button
+                        size="sm"
+                        loading={switchTo.isPending}
+                        onClick={() => switchTo.execute(w.orgId)}
+                      >
                         Switch to it
                       </Button>
                     )}
@@ -113,7 +134,12 @@ export function WorkspacesSettings({ workspaces, invites }: { workspaces: Worksp
                       </Button>
                     )}
                     {w.type === 'institute' && !w.roles.includes('owner') && (
-                      <Button size="sm" variant="danger-ghost" iconLeft={<LogOut />} onClick={() => setLeaving(w)}>
+                      <Button
+                        size="sm"
+                        variant="danger-ghost"
+                        iconLeft={<LogOut />}
+                        onClick={() => setLeaving(w)}
+                      >
                         Leave
                       </Button>
                     )}

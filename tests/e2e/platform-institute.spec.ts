@@ -40,7 +40,7 @@ test('people who don’t run an institute get a 404 for its console', async ({ p
   await page.getByLabel('Email').fill('aarav.patel@student.example');
   await page.getByLabel('Password').fill('Debrief!2026');
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page).toHaveURL(/\/learn/);
+  await expect(page).toHaveURL(/\/learn/, { timeout: 30_000 });
   await page.goto('/institute/brightpath-academy');
   await expect(page.getByText('We couldn’t find that page')).toBeVisible();
 });

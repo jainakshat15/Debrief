@@ -6,7 +6,11 @@ import { loadTeacherAccount } from './server/account';
 
 /** Settings → AI quality: economy / standard / premium, capped by the institute. */
 export default async function AiTierSettingsSection({ userId }: SettingsSectionProps) {
-  const [ctx, tiers, account] = await Promise.all([getTeacherContext(), loadAiTiers(), loadTeacherAccount(userId)]);
+  const [ctx, tiers, account] = await Promise.all([
+    getTeacherContext(),
+    loadAiTiers(),
+    loadTeacherAccount(userId),
+  ]);
   const cap = ctx.org.aiMaxTier ? tiers.find((t) => t.key === ctx.org.aiMaxTier) : undefined;
   return (
     <AiTierSettings

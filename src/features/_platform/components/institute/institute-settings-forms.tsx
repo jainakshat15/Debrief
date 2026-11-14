@@ -22,7 +22,16 @@ import { useAction } from '@/lib/actions/use-action';
 import { saveBrandingAction, saveInstituteSettingsAction } from '../../actions/institute';
 import { INSTITUTION_KINDS } from '../../schemas';
 
-const PRESET_COLOURS = ['#0f766e', '#4f46e5', '#c2410c', '#be123c', '#334155', '#7c3aed', '#0369a1', '#15803d'];
+const PRESET_COLOURS = [
+  '#0f766e',
+  '#4f46e5',
+  '#c2410c',
+  '#be123c',
+  '#334155',
+  '#7c3aed',
+  '#0369a1',
+  '#15803d',
+];
 
 export interface SettingsValues {
   orgId: string;
@@ -33,7 +42,13 @@ export interface SettingsValues {
   botName: string;
 }
 
-export function InstituteSettingsForm({ initial, tiers }: { initial: SettingsValues; tiers: { key: string; label: string }[] }) {
+export function InstituteSettingsForm({
+  initial,
+  tiers,
+}: {
+  initial: SettingsValues;
+  tiers: { key: string; label: string }[];
+}) {
   const router = useRouter();
   const [v, setV] = useState(initial);
   const zones = useMemo(() => {
@@ -76,8 +91,17 @@ export function InstituteSettingsForm({ initial, tiers }: { initial: SettingsVal
               placeholder="Choose a type"
             />
           </Field>
-          <Field label="Time zone" info="Used for class times when a teacher hasn’t set their own." error={err('timeZone')}>
-            <Combobox options={zones} value={v.timeZone} onValueChange={(z) => z && setV((p) => ({ ...p, timeZone: z }))} clearable={false} />
+          <Field
+            label="Time zone"
+            info="Used for class times when a teacher hasn’t set their own."
+            error={err('timeZone')}
+          >
+            <Combobox
+              options={zones}
+              value={v.timeZone}
+              onValueChange={(z) => z && setV((p) => ({ ...p, timeZone: z }))}
+              clearable={false}
+            />
           </Field>
           <Field
             label="Highest AI quality"
@@ -87,11 +111,22 @@ export function InstituteSettingsForm({ initial, tiers }: { initial: SettingsVal
             <Select
               value={v.aiMaxTier ?? 'none'}
               onValueChange={(t) => setV((p) => ({ ...p, aiMaxTier: t === 'none' ? null : t }))}
-              options={[{ value: 'none', label: 'No limit' }, ...tiers.map((t) => ({ value: t.key, label: t.label }))]}
+              options={[
+                { value: 'none', label: 'No limit' },
+                ...tiers.map((t) => ({ value: t.key, label: t.label })),
+              ]}
             />
           </Field>
-          <Field label="Recorder name" optional hint="What the notetaker bot is called in meetings, e.g. “BrightPath Notetaker”.">
-            <Input value={v.botName} maxLength={60} onChange={(e) => setV((p) => ({ ...p, botName: e.target.value }))} />
+          <Field
+            label="Recorder name"
+            optional
+            hint="What the notetaker bot is called in meetings, e.g. “BrightPath Notetaker”."
+          >
+            <Input
+              value={v.botName}
+              maxLength={60}
+              onChange={(e) => setV((p) => ({ ...p, botName: e.target.value }))}
+            />
           </Field>
           <div className="flex justify-end">
             <Button type="submit" variant="primary" iconLeft={<Save />} loading={save.isPending}>
@@ -114,11 +149,21 @@ async function uploadLogo(orgId: string, file: File): Promise<string> {
   const res = await fetch('/api/files/upload-url', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ orgId, filename: file.name, mimeType: file.type || 'image/png', sizeBytes: file.size, purpose: 'logo' }),
+    body: JSON.stringify({
+      orgId,
+      filename: file.name,
+      mimeType: file.type || 'image/png',
+      sizeBytes: file.size,
+      purpose: 'logo',
+    }),
   });
   const json = (await res.json()) as UploadUrlResponse;
   if (!json.ok || !json.data) throw new Error(json.error?.message ?? 'Couldn’t start the upload');
-  const put = await fetch(json.data.uploadUrl, { method: json.data.method || 'PUT', headers: json.data.headers, body: file });
+  const put = await fetch(json.data.uploadUrl, {
+    method: json.data.method || 'PUT',
+    headers: json.data.headers,
+    body: file,
+  });
   if (!put.ok) throw new Error('The upload failed. Try again.');
   const confirm = await fetch(`/api/files/${json.data.fileId}`, { method: 'PATCH' });
   if (!confirm.ok) throw new Error('Couldn’t finish the upload. Try again.');
@@ -171,7 +216,10 @@ export function BrandingForm({
 
   return (
     <Card>
-      <CardHeader title="Branding" description="Your logo and colour appear for every teacher and student in this institute." />
+      <CardHeader
+        title="Branding"
+        description="Your logo and colour appear for every teacher and student in this institute."
+      />
       <CardBody className="grid gap-5">
         <div className="grid gap-2">
           <p className="text-small font-semibold text-ink">Accent colour</p>
@@ -198,19 +246,39 @@ export function BrandingForm({
               className="size-9 cursor-pointer rounded-full border border-line-strong bg-surface p-0.5"
             />
           </div>
-          <Field label="Hex value" error={valid ? undefined : 'Use a colour like #0f766e'} className="max-w-48">
-            <Input value={color} onChange={(e) => setColor(e.target.value.trim())} className="font-mono" maxLength={7} />
+          <Field
+            label="Hex value"
+            error={valid ? undefined : 'Use a colour like #0f766e'}
+            className="max-w-48"
+          >
+            <Input
+              value={color}
+              onChange={(e) => setColor(e.target.value.trim())}
+              className="font-mono"
+              maxLength={7}
+            />
           </Field>
-          <p className="text-caption text-ink-3">We adjust the shade if needed so text stays readable in light and dark mode.</p>
+          <p className="text-caption text-ink-3">
+            We adjust the shade if needed so text stays readable in light and dark mode.
+          </p>
         </div>
         <div className="grid gap-2 sm:grid-cols-2" aria-label="Preview">
           {(['light', 'dark'] as const).map((t) => (
-            <div key={t} id={`brand-preview-${t}`} data-theme={t} className="grid gap-2 rounded-md border border-line bg-surface p-4 text-ink">
+            <div
+              key={t}
+              id={`brand-preview-${t}`}
+              data-theme={t}
+              className="grid gap-2 rounded-md border border-line bg-surface p-4 text-ink"
+            >
               <BrandStyle color={preview} scope={`#brand-preview-${t}`} />
               <p className="eyebrow">{t === 'light' ? 'Light' : 'Dark'} preview</p>
               <p className="font-semibold">{orgName}</p>
-              <span className="w-fit rounded-sm bg-accent px-3 py-1.5 text-small font-semibold text-accent-contrast">Schedule class</span>
-              <span className="w-fit rounded-sm bg-accent-soft px-2 py-1 text-caption font-semibold text-accent-ink">Selected</span>
+              <span className="w-fit rounded-sm bg-accent px-3 py-1.5 text-small font-semibold text-accent-contrast">
+                Schedule class
+              </span>
+              <span className="w-fit rounded-sm bg-accent-soft px-2 py-1 text-caption font-semibold text-accent-ink">
+                Selected
+              </span>
             </div>
           ))}
         </div>
@@ -219,7 +287,11 @@ export function BrandingForm({
           {logoUrl && (
             <div className="flex items-center gap-3">
               {/* eslint-disable-next-line @next/next/no-img-element -- signed, short-lived URL from /api/files */}
-              <img src={logoUrl} alt={`${orgName} logo`} className="size-14 rounded-md border border-line bg-surface object-contain" />
+              <img
+                src={logoUrl}
+                alt={`${orgName} logo`}
+                className="size-14 rounded-md border border-line bg-surface object-contain"
+              />
               <Button size="sm" variant="danger-ghost" iconLeft={<Trash2 />} onClick={() => submit(true)}>
                 Remove logo
               </Button>
@@ -236,7 +308,12 @@ export function BrandingForm({
           />
         </div>
         <div className="flex justify-end">
-          <Button variant="primary" iconLeft={files.length ? <ImageUp /> : <Save />} loading={uploading || save.isPending} onClick={() => submit()}>
+          <Button
+            variant="primary"
+            iconLeft={files.length ? <ImageUp /> : <Save />}
+            loading={uploading || save.isPending}
+            onClick={() => submit()}
+          >
             Save branding
           </Button>
         </div>

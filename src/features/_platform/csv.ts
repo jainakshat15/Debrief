@@ -88,7 +88,7 @@ export function parseRosterCsv(text: string): RosterParseResult {
     }
     const fields = splitCsvLine(raw);
     // A bare email per line works too.
-    const single = fields.length === 1 ? fields[0] ?? '' : null;
+    const single = fields.length === 1 ? (fields[0] ?? '') : null;
     const email = (single ?? fields[emailIdx] ?? '').toLowerCase();
     const nameField = single !== null ? '' : nameIdx >= 0 ? (fields[nameIdx] ?? '') : '';
     if (!email) {

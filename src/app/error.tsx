@@ -9,7 +9,13 @@ import { Button, ErrorState, FeatureOffState } from '@/components/ui';
  * Error boundary for every route. In production server error messages are hidden, so the copy stays generic and
  * shows the digest as a reference for support.
  */
-export default function RouteError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
+export default function RouteError({
+  error,
+  reset,
+}: {
+  error: Error & { digest?: string };
+  reset: () => void;
+}) {
   const router = useRouter();
   const [retrying, startRetry] = useTransition();
 

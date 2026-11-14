@@ -42,7 +42,9 @@ export const seed: FeatureSeed = async ({ db, world, log }) => {
       .select({ id: students.id, email: students.email })
       .from(students)
       .where(and(eq(students.orgId, dsa.orgId), isNull(students.userId)));
-    const emails = pending.filter((s) => ['rohan.gupta@student.example', 'diya.menon@student.example'].includes(s.email));
+    const emails = pending.filter((s) =>
+      ['rohan.gupta@student.example', 'diya.menon@student.example'].includes(s.email),
+    );
     for (const s of emails) {
       const id = newId('inv');
       rows.push({
@@ -64,7 +66,12 @@ export const seed: FeatureSeed = async ({ db, world, log }) => {
       await db
         .update(students)
         .set({ invitedAt: new Date(world.now.getTime() - 4 * DAY) })
-        .where(inArray(students.id, emails.map((s) => s.id)));
+        .where(
+          inArray(
+            students.id,
+            emails.map((s) => s.id),
+          ),
+        );
     }
   }
 
@@ -84,5 +91,7 @@ export const seed: FeatureSeed = async ({ db, world, log }) => {
   });
 
   await db.insert(invites).values(rows);
-  log(`${rows.length} invites (a share link per batch, email invites on DSA Batch 7, a teacher invite to BrightPath)`);
+  log(
+    `${rows.length} invites (a share link per batch, email invites on DSA Batch 7, a teacher invite to BrightPath)`,
+  );
 };

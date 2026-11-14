@@ -47,9 +47,15 @@ export function crossRoleLinks(viewer: Viewer, current: 'teacher' | 'student'): 
     items.push({ id: 'role-teacher', label: 'Switch to teacher view', href: '/teach', icon: 'teachers' });
   for (const m of viewer.memberships) {
     if (m.orgType === 'institute' && (m.roles.includes('owner') || m.roles.includes('admin')))
-      items.push({ id: `inst-${m.orgId}`, label: `${m.orgName} console`, href: `/institute/${m.orgSlug}`, icon: 'institutes' });
+      items.push({
+        id: `inst-${m.orgId}`,
+        label: `${m.orgName} console`,
+        href: `/institute/${m.orgSlug}`,
+        icon: 'institutes',
+      });
   }
-  if (viewer.isPlatformAdmin) items.push({ id: 'admin', label: 'Admin console', href: '/admin', icon: 'flags' });
+  if (viewer.isPlatformAdmin)
+    items.push({ id: 'admin', label: 'Admin console', href: '/admin', icon: 'flags' });
   return items;
 }
 
@@ -98,11 +104,21 @@ export async function TeacherShell({ children }: { children: ReactNode }) {
       onWorkspaceSwitch={switchWorkspaceAction}
       workspaceLinks={[
         { id: 'new-institute', label: 'Create an institute', href: '/institute/new', icon: 'institutes' },
-        { id: 'workspaces', label: 'Manage workspaces', href: '/teach/settings?section=workspaces', icon: 'settings' },
+        {
+          id: 'workspaces',
+          label: 'Manage workspaces',
+          href: '/teach/settings?section=workspaces',
+          icon: 'settings',
+        },
       ]}
       accountItems={[
         { id: 'profile', label: 'Profile', href: '/teach/settings?section=profile', icon: 'profile' },
-        { id: 'features', label: 'Features and billing', href: '/teach/settings?section=features', icon: 'features' },
+        {
+          id: 'features',
+          label: 'Features and billing',
+          href: '/teach/settings?section=features',
+          icon: 'features',
+        },
         ...crossRoleLinks(viewer, 'teacher'),
       ]}
       signOutHref="/sign-out"

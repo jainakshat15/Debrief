@@ -19,10 +19,14 @@ export interface PolicyItem {
 /** Which platform features teachers may use in this institute. Blocking a feature also blocks what depends on it. */
 export function PolicyManager({ orgId, items }: { orgId: string; items: PolicyItem[] }) {
   const router = useRouter();
-  const [allowed, setAllowed] = useState<Record<string, boolean>>(Object.fromEntries(items.map((i) => [i.key, i.allowed])));
+  const [allowed, setAllowed] = useState<Record<string, boolean>>(
+    Object.fromEntries(items.map((i) => [i.key, i.allowed])),
+  );
   const save = useAction(setPolicyAction, {
     onSuccess: (d) => {
-      toast.success(`${FEATURE_CATALOG[d.feature].name} ${d.allowed ? 'allowed' : 'blocked'} for teachers here`);
+      toast.success(
+        `${FEATURE_CATALOG[d.feature].name} ${d.allowed ? 'allowed' : 'blocked'} for teachers here`,
+      );
       router.refresh();
     },
     onError: (e, input) => {
@@ -51,7 +55,11 @@ export function PolicyManager({ orgId, items }: { orgId: string; items: PolicyIt
                   const on = allowed[i.key] ?? true;
                   const dependants = dependantsOf(i.key).filter((d) => allowed[d] !== false);
                   return (
-                    <div key={i.key} className="flex items-start justify-between gap-4 px-5 py-4 max-sm:px-4" data-feature={i.key}>
+                    <div
+                      key={i.key}
+                      className="flex items-start justify-between gap-4 px-5 py-4 max-sm:px-4"
+                      data-feature={i.key}
+                    >
                       <div className="grid min-w-0 gap-1">
                         <p className="flex flex-wrap items-center gap-2 font-semibold text-ink">
                           {def.name}
@@ -65,7 +73,8 @@ export function PolicyManager({ orgId, items }: { orgId: string; items: PolicyIt
                         <p className="text-small text-ink-2">{def.description}</p>
                         {parents.length > 0 && on && (
                           <p className="text-caption text-warning">
-                            Off anyway because {parents.map((p) => FEATURE_CATALOG[p].name).join(' and ')} is blocked.
+                            Off anyway because {parents.map((p) => FEATURE_CATALOG[p].name).join(' and ')} is
+                            blocked.
                           </p>
                         )}
                         {!on && dependants.length > 0 && (

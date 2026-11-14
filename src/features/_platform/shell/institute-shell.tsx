@@ -49,7 +49,9 @@ export async function InstituteShell({ slug, children }: { slug: string; childre
     brandColor: ctx.org.brandColor,
     logoUrl: org?.logoFileId ? `/api/files/${org.logoFileId}` : null,
   };
-  const workspaces = runs.some((m) => m.orgId === ctx.orgId) ? runs.map(workspaceOf).map((w) => (w.id === active.id ? active : w)) : [active];
+  const workspaces = runs.some((m) => m.orgId === ctx.orgId)
+    ? runs.map(workspaceOf).map((w) => (w.id === active.id ? active : w))
+    : [active];
 
   return (
     <ActionToasts>
@@ -60,9 +62,20 @@ export async function InstituteShell({ slug, children }: { slug: string; childre
         user={{ name: viewer.name, email: viewer.email, avatarUrl: viewer.image }}
         workspace={active}
         workspaces={workspaces}
-        workspaceLinks={workspaces.length > 1 ? runs.map((m) => ({ id: m.orgId, label: `Open ${m.orgName}`, href: `/institute/${m.orgSlug}`, icon: 'institutes' })) : undefined}
+        workspaceLinks={
+          workspaces.length > 1
+            ? runs.map((m) => ({
+                id: m.orgId,
+                label: `Open ${m.orgName}`,
+                href: `/institute/${m.orgSlug}`,
+                icon: 'institutes',
+              }))
+            : undefined
+        }
         accountItems={[
-          ...(teachingWorkspaces(viewer).length ? [{ id: 'teach', label: 'Back to teaching', href: '/teach', icon: 'teachers' }] : []),
+          ...(teachingWorkspaces(viewer).length
+            ? [{ id: 'teach', label: 'Back to teaching', href: '/teach', icon: 'teachers' }]
+            : []),
           ...crossRoleLinks(viewer, 'teacher').filter((i) => i.id !== `inst-${ctx.orgId}`),
         ]}
         signOutHref="/sign-out"

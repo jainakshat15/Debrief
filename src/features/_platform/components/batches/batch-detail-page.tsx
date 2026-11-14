@@ -13,7 +13,10 @@ import { PendingInvites, RosterTable } from './roster-table';
 export async function BatchDetailPage({ batchId }: { batchId: string }) {
   const ctx = await getTeacherContext();
   const batch = await getBatchSummary(ctx, batchId);
-  const [roster, pending] = await Promise.all([listRoster(ctx, batchId), listPendingBatchInvites(ctx, batchId)]);
+  const [roster, pending] = await Promise.all([
+    listRoster(ctx, batchId),
+    listPendingBatchInvites(ctx, batchId),
+  ]);
   const link = batch.archived ? null : await getOrCreateLinkInvite(ctx, batchId);
   const tz = ctx.timeZone;
   return (
@@ -25,7 +28,9 @@ export async function BatchDetailPage({ batchId }: { batchId: string }) {
         description={batch.description ?? undefined}
         meta={
           <span className="flex flex-wrap items-center gap-2">
-            <Badge tone={batch.kind === 'cohort' ? 'accent' : 'neutral'}>{batch.kind === 'cohort' ? 'Whole class' : 'Group'}</Badge>
+            <Badge tone={batch.kind === 'cohort' ? 'accent' : 'neutral'}>
+              {batch.kind === 'cohort' ? 'Whole class' : 'Group'}
+            </Badge>
             <span className="text-small text-ink-3">
               {batch.studentCount} student{batch.studentCount === 1 ? '' : 's'}
               {batch.expectedSize ? ` of ${batch.expectedSize} expected` : ''} · {batch.joinedCount} joined
@@ -36,7 +41,12 @@ export async function BatchDetailPage({ batchId }: { batchId: string }) {
           <BatchActions
             batchId={batch.id}
             archived={batch.archived}
-            values={{ name: batch.name, kind: batch.kind, expectedSize: batch.expectedSize, description: batch.description ?? '' }}
+            values={{
+              name: batch.name,
+              kind: batch.kind,
+              expectedSize: batch.expectedSize,
+              description: batch.description ?? '',
+            }}
           />
         }
       />
@@ -72,7 +82,12 @@ export async function BatchDetailPage({ batchId }: { batchId: string }) {
             <InviteLinkCard
               batchId={batch.id}
               batchName={batch.name}
-              initial={{ url: link.url, code: link.code, expiresAt: link.expiresAt.toISOString(), useCount: link.useCount }}
+              initial={{
+                url: link.url,
+                code: link.code,
+                expiresAt: link.expiresAt.toISOString(),
+                useCount: link.useCount,
+              }}
             />
             <AddStudentsCard batchId={batch.id} batchName={batch.name} />
           </Stack>

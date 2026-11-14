@@ -108,7 +108,9 @@ export const onboardingBatchAction = defineAction({
           input.emails.map((email) => ({ email, name: email.split('@')[0] ?? email })),
         )
       : null;
-    const csvReport = input.csv?.trim() ? await importRosterCsv(ctx, batchId, input.csv, { sendEmails: true }) : null;
+    const csvReport = input.csv?.trim()
+      ? await importRosterCsv(ctx, batchId, input.csv, { sendEmails: true })
+      : null;
     const link = await getOrCreateLinkInvite(ctx, batchId);
     await advanceOnboarding(ctx.userId, 4, { batchCreated: batchId });
     return {
@@ -125,7 +127,13 @@ export const onboardingBatchAction = defineAction({
 export const skipOnboardingStepAction = defineAction({
   name: '_platform.skipOnboardingStep',
   auth: 'user',
-  input: z.object({ step: z.number().int().min(0).max(ONBOARDING_STEPS.length - 1) }),
+  input: z.object({
+    step: z
+      .number()
+      .int()
+      .min(0)
+      .max(ONBOARDING_STEPS.length - 1),
+  }),
   handler: async ({ step }, ctx) => {
     const account = await loadTeacherAccount(ctx.userId);
     if (!account.isTeacher) throw conflict('Finish your profile first.');
@@ -176,7 +184,10 @@ export const saveAccountAction = defineAction({
   auth: 'user',
   input: accountSchema,
   handler: async (input, ctx) => {
-    await getDb().update(users).set({ name: input.name, timeZone: input.timeZone }).where(eq(users.id, ctx.userId));
+    await getDb()
+      .update(users)
+      .set({ name: input.name, timeZone: input.timeZone })
+      .where(eq(users.id, ctx.userId));
     return { ok: true };
   },
 });
@@ -190,7 +201,8 @@ export const resolveJoinCodeAction = defineAction({
     const token = normaliseInviteInput(code);
     if (!token) throw validation({ code: ["That doesn't look like a Debrief code or invite link"] });
     const details = await lookupInvite(token);
-    if (details.status === 'not_found') throw validation({ code: ["We couldn't find that code. Check it and try again."] });
+    if (details.status === 'not_found')
+      throw validation({ code: ["We couldn't find that code. Check it and try again."] });
     return { href: `/invite/${token}` };
   },
 });

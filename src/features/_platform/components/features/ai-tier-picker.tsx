@@ -31,7 +31,13 @@ export function AiTierPicker({ tiers, value, onChange, capLabel, capRank, disabl
   const maxRank = Math.max(...tiers.map((t) => t.rank), 1);
   return (
     <div className="grid gap-3">
-      <RadioGroup variant="card" value={value} onValueChange={onChange} aria-label="AI quality" disabled={disabled}>
+      <RadioGroup
+        variant="card"
+        value={value}
+        onValueChange={onChange}
+        aria-label="AI quality"
+        disabled={disabled}
+      >
         {tiers.map((t) => (
           <RadioGroupItem
             key={t.key}
@@ -53,8 +59,8 @@ export function AiTierPicker({ tiers, value, onChange, capLabel, capRank, disabl
       </RadioGroup>
       {capLabel && capRank !== null && capRank !== undefined && (
         <Alert tone="info" title={`Your institute uses up to ${capLabel}`}>
-          In institute classes, AI uses {capLabel} even if you pick a higher tier. Your choice applies in your personal
-          workspace.
+          In institute classes, AI uses {capLabel} even if you pick a higher tier. Your choice applies in your
+          personal workspace.
         </Alert>
       )}
     </div>

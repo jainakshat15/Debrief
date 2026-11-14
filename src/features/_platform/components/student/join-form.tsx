@@ -25,7 +25,11 @@ export function JoinForm() {
         void execute({ code });
       }}
     >
-      <Field label="Join code or invite link" hint="For example ABCD-EFGH-JKMN, or the whole link your teacher sent." error={message}>
+      <Field
+        label="Join code or invite link"
+        hint="For example ABCD-EFGH-JKMN, or the whole link your teacher sent."
+        error={message}
+      >
         <Input
           value={code}
           onChange={(e) => setCode(e.target.value)}
@@ -37,7 +41,13 @@ export function JoinForm() {
         />
       </Field>
       <div className="flex justify-end">
-        <Button type="submit" variant="primary" iconRight={<ArrowRight />} loading={isPending} disabled={!code.trim()}>
+        <Button
+          type="submit"
+          variant="primary"
+          iconRight={<ArrowRight />}
+          loading={isPending}
+          disabled={!code.trim()}
+        >
           Find my batch
         </Button>
       </div>

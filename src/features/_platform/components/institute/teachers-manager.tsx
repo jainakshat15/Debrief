@@ -74,8 +74,12 @@ export function TeachersManager({
     onSuccess: (d) => {
       setEmails([]);
       setMessage('');
-      if (d.invited.length) toast.success(`Invites sent to ${d.invited.length} ${d.invited.length === 1 ? 'person' : 'people'}`);
-      if (d.alreadyMembers.length) toast.info(`${d.alreadyMembers.join(', ')} already ${d.alreadyMembers.length === 1 ? 'has' : 'have'} that role`);
+      if (d.invited.length)
+        toast.success(`Invites sent to ${d.invited.length} ${d.invited.length === 1 ? 'person' : 'people'}`);
+      if (d.alreadyMembers.length)
+        toast.info(
+          `${d.alreadyMembers.join(', ')} already ${d.alreadyMembers.length === 1 ? 'has' : 'have'} that role`,
+        );
       router.refresh();
     },
   });
@@ -94,11 +98,24 @@ export function TeachersManager({
     if (canManageAdmins)
       out.push(
         m.roles.includes('admin')
-          ? { label: 'Remove admin role', icon: <ShieldOff />, onSelect: () => setAdmin.execute({ orgId, userId: m.userId, admin: false }) }
-          : { label: 'Make admin', icon: <ShieldCheck />, onSelect: () => setAdmin.execute({ orgId, userId: m.userId, admin: true }) },
+          ? {
+              label: 'Remove admin role',
+              icon: <ShieldOff />,
+              onSelect: () => setAdmin.execute({ orgId, userId: m.userId, admin: false }),
+            }
+          : {
+              label: 'Make admin',
+              icon: <ShieldCheck />,
+              onSelect: () => setAdmin.execute({ orgId, userId: m.userId, admin: true }),
+            },
       );
     if (canManageAdmins || !m.roles.includes('admin'))
-      out.push({ label: `Remove from ${orgName}`, icon: <UserMinus />, tone: 'danger', onSelect: () => setRemoving(m) });
+      out.push({
+        label: `Remove from ${orgName}`,
+        icon: <UserMinus />,
+        tone: 'danger',
+        onSelect: () => setRemoving(m),
+      });
     return out;
   };
 
@@ -106,7 +123,11 @@ export function TeachersManager({
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
       <div className="grid content-start gap-5">
         <Card>
-          <CardHeader title="Teachers and admins" description={`${members.length} ${members.length === 1 ? 'person' : 'people'} at ${orgName}`} info="Admins can invite people, set the feature policy and change branding. Only the owner can make or remove admins." />
+          <CardHeader
+            title="Teachers and admins"
+            description={`${members.length} ${members.length === 1 ? 'person' : 'people'} at ${orgName}`}
+            info="Admins can invite people, set the feature policy and change branding. Only the owner can make or remove admins."
+          />
           <CardBody className="pt-0">
             <DataTable
               data={members}
@@ -147,11 +168,24 @@ export function TeachersManager({
                     </span>
                   ),
                 },
-                { id: 'batches', header: 'Batches', align: 'right', sortValue: (m) => m.batchCount, cell: (m) => m.batchCount },
+                {
+                  id: 'batches',
+                  header: 'Batches',
+                  align: 'right',
+                  sortValue: (m) => m.batchCount,
+                  cell: (m) => m.batchCount,
+                },
                 { id: 'joined', header: 'Joined', cell: (m) => m.joinedOn, hideOnMobile: true },
               ]}
               rowActions={actionsFor}
-              emptyState={<EmptyState size="compact" icon={<Users />} title="No teachers yet" description="Invite your first teacher with the form." />}
+              emptyState={
+                <EmptyState
+                  size="compact"
+                  icon={<Users />}
+                  title="No teachers yet"
+                  description="Invite your first teacher with the form."
+                />
+              }
             />
           </CardBody>
         </Card>
@@ -195,15 +229,46 @@ export function TeachersManager({
       <Card className="h-fit">
         <CardHeader title="Invite people" description={`They get an email with a link to join ${orgName}.`} />
         <CardBody className="grid gap-4">
-          <Field label="Emails" hint="Separate with commas or new lines." error={invite.fieldErrors?.emails?.[0]}>
-            <TagInput value={emails} onValueChange={setEmails} validate={validateEmailTag} maxTags={200} placeholder="teacher@school.edu" />
+          <Field
+            label="Emails"
+            hint="Separate with commas or new lines."
+            error={invite.fieldErrors?.emails?.[0]}
+          >
+            <TagInput
+              value={emails}
+              onValueChange={setEmails}
+              validate={validateEmailTag}
+              maxTags={200}
+              placeholder="teacher@school.edu"
+            />
           </Field>
-          <RadioGroup value={role} onValueChange={(v) => setRole(v === 'admin' ? 'admin' : 'teacher')} aria-label="Role" variant="card">
-            <RadioGroupItem variant="card" value="teacher" label="Teacher" description="Teaches classes in this institute" />
-            <RadioGroupItem variant="card" value="admin" label="Admin" description="Manages teachers, features and branding" disabled={!canManageAdmins} />
+          <RadioGroup
+            value={role}
+            onValueChange={(v) => setRole(v === 'admin' ? 'admin' : 'teacher')}
+            aria-label="Role"
+            variant="card"
+          >
+            <RadioGroupItem
+              variant="card"
+              value="teacher"
+              label="Teacher"
+              description="Teaches classes in this institute"
+            />
+            <RadioGroupItem
+              variant="card"
+              value="admin"
+              label="Admin"
+              description="Manages teachers, features and branding"
+              disabled={!canManageAdmins}
+            />
           </RadioGroup>
           <Field label="Message" optional>
-            <Textarea value={message} onChange={(e) => setMessage(e.target.value)} minRows={2} maxLength={500} />
+            <Textarea
+              value={message}
+              onChange={(e) => setMessage(e.target.value)}
+              minRows={2}
+              maxLength={500}
+            />
           </Field>
           <Button
             variant="primary"

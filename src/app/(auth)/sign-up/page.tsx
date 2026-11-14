@@ -45,7 +45,11 @@ async function SignUpContent({ searchParams }: Pick<PageProps<'/sign-up'>, 'sear
       : sp.role === 'student'
         ? 'student'
         : 'teacher';
-  const callbackURL = validInvite ? `/invite/${validInvite}` : role === 'teacher' ? '/teach/onboarding' : '/learn/join';
+  const callbackURL = validInvite
+    ? `/invite/${validInvite}`
+    : role === 'teacher'
+      ? '/teach/onboarding'
+      : '/learn/join';
   return (
     <div className="grid gap-4">
       <GoogleSignIn callbackURL={callbackURL} />

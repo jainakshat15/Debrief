@@ -13,7 +13,15 @@ import type { FeaturePickerData } from '../../server/account';
 import { FeaturePicker, PriceSummary, usePickerState } from '../features/feature-picker';
 
 /** Settings → Features: same picker as onboarding, with a confirm when switching off features students use. */
-export function FeatureSettings({ data, workspaceName, blocked }: { data: FeaturePickerData; workspaceName: string; blocked: FeatureKey[] }) {
+export function FeatureSettings({
+  data,
+  workspaceName,
+  blocked,
+}: {
+  data: FeaturePickerData;
+  workspaceName: string;
+  blocked: FeatureKey[];
+}) {
   const router = useRouter();
   const { state, toggle, reset, initial } = usePickerState(data);
   const [confirming, setConfirming] = useState(false);
@@ -39,8 +47,8 @@ export function FeatureSettings({ data, workspaceName, blocked }: { data: Featur
       <div className="grid content-start gap-5">
         {blocked.length > 0 && (
           <Alert tone="info" title={`${workspaceName} limits some features`}>
-            Your institute doesn’t allow {blocked.map((k) => FEATURE_CATALOG[k].name).join(', ')} in its classes. You can
-            still use them in your personal workspace.
+            Your institute doesn’t allow {blocked.map((k) => FEATURE_CATALOG[k].name).join(', ')} in its
+            classes. You can still use them in your personal workspace.
           </Alert>
         )}
         <FeaturePicker data={data} state={state} onToggle={toggle} disabled={save.isPending} twoColumn />
@@ -78,12 +86,15 @@ export function FeatureSettings({ data, workspaceName, blocked }: { data: Featur
         description={
           <span className="grid gap-2">
             <span>
-              {removed.map((k) => FEATURE_CATALOG[k].name).join(', ')} will stop working right away. Your data is kept,
-              and everything comes back if you turn them on again.
+              {removed.map((k) => FEATURE_CATALOG[k].name).join(', ')} will stop working right away. Your data
+              is kept, and everything comes back if you turn them on again.
             </span>
             {studentLoses.length > 0 && (
               <span>
-                Your students lose: {studentLoses.map((k) => FEATURE_CATALOG[k].studentBenefit ?? FEATURE_CATALOG[k].name).join(' ')}
+                Your students lose:{' '}
+                {studentLoses
+                  .map((k) => FEATURE_CATALOG[k].studentBenefit ?? FEATURE_CATALOG[k].name)
+                  .join(' ')}
               </span>
             )}
           </span>

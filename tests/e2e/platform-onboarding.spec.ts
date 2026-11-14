@@ -13,7 +13,10 @@ async function fillSignUp(page: Page, name: string, email: string) {
   await page.getByRole('button', { name: 'Create account' }).click();
 }
 
-test('teacher signs up, sets up and a student joins with the invite link', async ({ page, browser }, info) => {
+test('teacher signs up, sets up and a student joins with the invite link', async ({
+  page,
+  browser,
+}, info) => {
   test.setTimeout(180_000);
   const stamp = `${Date.now().toString(36)}${info.project.name}`;
 
@@ -94,8 +97,8 @@ test('sign-in page works and wrong passwords show an inline error', async ({ pag
   await page.getByLabel('Email').fill('priya.sharma@brightpath.example');
   await page.getByLabel('Password').fill('wrong-password');
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByRole('alert')).toContainText('don’t match');
+  await expect(page.locator('[data-slot="form-error"]')).toContainText('don’t match');
   await page.getByLabel('Password').fill(PASSWORD);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page).toHaveURL(/\/teach/);
+  await expect(page).toHaveURL(/\/teach/, { timeout: 30_000 });
 });

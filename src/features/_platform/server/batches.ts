@@ -42,7 +42,12 @@ export async function listBatches(
   const ids = rows.map((r) => r.id);
   const [teacherRows, countRows] = await Promise.all([
     db
-      .select({ batchId: batchTeachers.batchId, userId: batchTeachers.userId, role: batchTeachers.role, name: users.name })
+      .select({
+        batchId: batchTeachers.batchId,
+        userId: batchTeachers.userId,
+        role: batchTeachers.role,
+        name: users.name,
+      })
       .from(batchTeachers)
       .innerJoin(users, eq(users.id, batchTeachers.userId))
       .where(and(eq(batchTeachers.orgId, scope.orgId), inArray(batchTeachers.batchId, ids))),
@@ -89,7 +94,11 @@ export async function listBatches(
 /** Loads a batch the caller may manage, or throws NOT_FOUND. */
 export async function requireBatch(scope: BatchScope, batchId: string) {
   const db = getDb();
-  const [batch] = await db.select().from(batches).where(inOrg(batches, scope.orgId, eq(batches.id, batchId))).limit(1);
+  const [batch] = await db
+    .select()
+    .from(batches)
+    .where(inOrg(batches, scope.orgId, eq(batches.id, batchId)))
+    .limit(1);
   if (!batch) throw notFound('Batch');
   if (!scope.isOrgAdmin) {
     const [mine] = await db
@@ -129,11 +138,9 @@ export async function createTeacherBatch(
     type: 'batch',
     id: batchId,
   });
-  await track(
-    { kind: 'teacher', userId: scope.userId, orgId: scope.orgId },
-    '_platform.batch_created',
-    { kind: input.kind },
-  );
+  await track({ kind: 'teacher', userId: scope.userId, orgId: scope.orgId }, '_platform.batch_created', {
+    kind: input.kind,
+  });
   return { batchId };
 }
 
@@ -243,8 +250,14 @@ export async function removeFromBatch(scope: BatchScope, batchId: string, studen
       )
       .returning({ studentId: enrollments.studentId });
     if (!rows.length) throw notFound('Student');
-    await audit({ userId: scope.userId, orgId: scope.orgId }, 'batch.student_removed', { type: 'batch', id: batchId }, {
-      studentId,
-    }, { db: tx });
+    await audit(
+      { userId: scope.userId, orgId: scope.orgId },
+      'batch.student_removed',
+      { type: 'batch', id: batchId },
+      {
+        studentId,
+      },
+      { db: tx },
+    );
   });
 }

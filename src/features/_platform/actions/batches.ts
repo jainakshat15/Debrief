@@ -4,12 +4,7 @@ import { z } from 'zod';
 import { defineAction } from '@/lib/actions';
 import { zId } from '@/lib/validation';
 import { batchSchema, emailInviteSchema, INVITE_EXPIRY_DAYS } from '../schemas';
-import {
-  createTeacherBatch,
-  removeFromBatch,
-  setBatchArchived,
-  updateBatch,
-} from '../server/batches';
+import { createTeacherBatch, removeFromBatch, setBatchArchived, updateBatch } from '../server/batches';
 import {
   importRosterCsv,
   inviteToBatch,
@@ -72,7 +67,8 @@ export const regenerateLinkAction = defineAction({
       .int()
       .refine((n) => (INVITE_EXPIRY_DAYS as readonly number[]).includes(n), 'Pick one of the options'),
   }),
-  handler: async ({ batchId: id, expiryDays }, ctx) => serialiseLink(await regenerateLinkInvite(ctx, id, expiryDays)),
+  handler: async ({ batchId: id, expiryDays }, ctx) =>
+    serialiseLink(await regenerateLinkInvite(ctx, id, expiryDays)),
 });
 
 export const emailInvitesAction = defineAction({

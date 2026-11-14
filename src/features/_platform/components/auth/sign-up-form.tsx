@@ -18,7 +18,6 @@ import {
   applyServerErrors,
   useZodForm,
 } from '@/components/ui';
-import { toast } from '@/components/ui/toast';
 import { signUp } from '@/lib/auth/client';
 
 const schema = z.object({
@@ -55,7 +54,8 @@ export function SignUpForm({ invite, defaultRole, defaultEmail = '', lockRole = 
   if (sentTo) {
     return (
       <Callout tone="note" icon={<MailCheck />} title="Check your email">
-        We sent a link to <strong>{sentTo}</strong>. Open it to confirm your email and continue. It expires in an hour.
+        We sent a link to <strong>{sentTo}</strong>. Open it to confirm your email and continue. It expires in
+        an hour.
       </Callout>
     );
   }
@@ -78,7 +78,11 @@ export function SignUpForm({ invite, defaultRole, defaultEmail = '', lockRole = 
           callbackURL: destination,
         });
         if (error) {
-          if (error.status === 422 || error.code === 'USER_ALREADY_EXISTS' || error.code?.includes('EXISTS')) {
+          if (
+            error.status === 422 ||
+            error.code === 'USER_ALREADY_EXISTS' ||
+            error.code?.includes('EXISTS')
+          ) {
             applyServerErrors(form, { email: 'An account with this email already exists. Sign in instead.' });
             return;
           }
@@ -89,7 +93,9 @@ export function SignUpForm({ invite, defaultRole, defaultEmail = '', lockRole = 
           applyServerErrors(
             form,
             undefined,
-            error.status === 429 ? 'Too many attempts. Wait a minute and try again.' : (error.message ?? 'Couldn’t create your account. Try again.'),
+            error.status === 429
+              ? 'Too many attempts. Wait a minute and try again.'
+              : (error.message ?? 'Couldn’t create your account. Try again.'),
           );
           return;
         }
@@ -97,7 +103,6 @@ export function SignUpForm({ invite, defaultRole, defaultEmail = '', lockRole = 
           setSentTo(values.email);
           return;
         }
-        toast.success('Account created');
         router.replace(destination);
         router.refresh();
       }}
@@ -105,33 +110,33 @@ export function SignUpForm({ invite, defaultRole, defaultEmail = '', lockRole = 
       <FormError />
       {!lockRole && (
         <Fieldset legend="How will you use Debrief?">
-              <RadioGroup
-                variant="card"
-                orientation="horizontal"
-                value={form.watch('role')}
-                onValueChange={(v) => form.setValue('role', v === 'student' ? 'student' : 'teacher')}
-              >
-                <RadioGroupItem
-                  value="teacher"
-                  variant="card"
-                  label={
-                    <span className="inline-flex items-center gap-2">
-                      <Presentation aria-hidden className="size-4" /> I teach
-                    </span>
-                  }
-                  description="Set up your classes and invite students"
-                />
-                <RadioGroupItem
-                  value="student"
-                  variant="card"
-                  label={
-                    <span className="inline-flex items-center gap-2">
-                      <GraduationCap aria-hidden className="size-4" /> I’m a student
-                    </span>
-                  }
-                  description="Join with your teacher’s link or code"
-                />
-              </RadioGroup>
+          <RadioGroup
+            variant="card"
+            orientation="horizontal"
+            value={form.watch('role')}
+            onValueChange={(v) => form.setValue('role', v === 'student' ? 'student' : 'teacher')}
+          >
+            <RadioGroupItem
+              value="teacher"
+              variant="card"
+              label={
+                <span className="inline-flex items-center gap-2">
+                  <Presentation aria-hidden className="size-4" /> I teach
+                </span>
+              }
+              description="Set up your classes and invite students"
+            />
+            <RadioGroupItem
+              value="student"
+              variant="card"
+              label={
+                <span className="inline-flex items-center gap-2">
+                  <GraduationCap aria-hidden className="size-4" /> I’m a student
+                </span>
+              }
+              description="Join with your teacher’s link or code"
+            />
+          </RadioGroup>
         </Fieldset>
       )}
       <FormField control={form.control} name="name" label="Your name">

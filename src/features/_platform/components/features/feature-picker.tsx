@@ -45,18 +45,27 @@ export function usePickerState(data: FeaturePickerData) {
     setState((prev) => {
       const current = new Set(prev.selection);
       if (on) {
-        const withDeps = withDependencies([...current, key]).filter((k) => data.resolution.states[k].available);
+        const withDeps = withDependencies([...current, key]).filter(
+          (k) => data.resolution.states[k].available,
+        );
         const added = withDeps.filter((k) => !current.has(k) && k !== key);
         return {
           selection: withDeps,
-          note: added.length ? { key, text: `Also turned on ${names(added)}, which ${FEATURE_CATALOG[key].name} needs.` } : null,
+          note: added.length
+            ? { key, text: `Also turned on ${names(added)}, which ${FEATURE_CATALOG[key].name} needs.` }
+            : null,
         };
       }
       const dependants = dependantsToDeselect(key, current);
       const next = [...current].filter((k) => k !== key && !dependants.includes(k));
       return {
         selection: next,
-        note: dependants.length ? { key, text: `Also turned off ${names(dependants)}, which need${dependants.length === 1 ? 's' : ''} it.` } : null,
+        note: dependants.length
+          ? {
+              key,
+              text: `Also turned off ${names(dependants)}, which need${dependants.length === 1 ? 's' : ''} it.`,
+            }
+          : null,
       };
     });
   };
@@ -65,7 +74,12 @@ export function usePickerState(data: FeaturePickerData) {
 }
 
 export function pricingOf(data: FeaturePickerData): PricingSettings {
-  return { currency: 'INR', baseFeePaise: data.baseFeePaise, taxRateBps: data.taxRateBps, prices: data.prices };
+  return {
+    currency: 'INR',
+    baseFeePaise: data.baseFeePaise,
+    taxRateBps: data.taxRateBps,
+    prices: data.prices,
+  };
 }
 
 export interface FeaturePickerProps {
@@ -120,10 +134,15 @@ export function FeaturePicker({ data, state, onToggle, disabled, twoColumn = fal
                           aria-describedby={`${id}-desc`}
                         />
                       </span>
-                      <label htmlFor={id} className={cn('grid min-w-0 flex-1 gap-0.5', !locked && 'cursor-pointer')}>
+                      <label
+                        htmlFor={id}
+                        className={cn('grid min-w-0 flex-1 gap-0.5', !locked && 'cursor-pointer')}
+                      >
                         <span className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
                           <span className="font-semibold text-ink">{def.name}</span>
-                          <span className="text-small text-ink-2 tabular">{price === 0 ? 'Free' : formatMonthly(price)}</span>
+                          <span className="text-small text-ink-2 tabular">
+                            {price === 0 ? 'Free' : formatMonthly(price)}
+                          </span>
                         </span>
                         <span id={`${id}-desc`} className="text-small text-ink-2">
                           {def.description}
@@ -135,7 +154,8 @@ export function FeaturePicker({ data, state, onToggle, disabled, twoColumn = fal
                         <span className="flex items-start gap-1.5">
                           <GraduationCap aria-hidden className="mt-px size-3.5 shrink-0" />
                           <span>
-                            <span className="font-semibold text-ink-2">Students get:</span> {def.studentBenefit}
+                            <span className="font-semibold text-ink-2">Students get:</span>{' '}
+                            {def.studentBenefit}
                           </span>
                         </span>
                       )}
@@ -226,7 +246,9 @@ export function PriceSummary({
         )}
         <p className="flex items-center gap-1.5 text-caption text-ink-3">
           {breakdown.taxRateBps === 0 ? 'Prices include tax.' : 'Tax is added to the total.'}
-          <InfoTip label="About billing">Debrief doesn’t charge you yet. This shows what your plan will cost.</InfoTip>
+          <InfoTip label="About billing">
+            Debrief doesn’t charge you yet. This shows what your plan will cost.
+          </InfoTip>
         </p>
         {studentCount(selection) > 0 && (
           <Badge tone="info" icon={<GraduationCap />}>

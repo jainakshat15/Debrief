@@ -43,7 +43,12 @@ export function CreateInstituteForm() {
       }}
     >
       <Field label="Institute name" required error={create.fieldErrors?.name?.[0]}>
-        <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Lumen Coaching" autoFocus />
+        <Input
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="e.g. Lumen Coaching"
+          autoFocus
+        />
       </Field>
       <Field
         label="Address"
@@ -60,7 +65,12 @@ export function CreateInstituteForm() {
         />
       </Field>
       <Field label="Type of institute" optional>
-        <Select value={kind || undefined} onValueChange={setKind} options={INSTITUTION_KINDS.map((k) => ({ value: k, label: k }))} placeholder="Choose a type" />
+        <Select
+          value={kind || undefined}
+          onValueChange={setKind}
+          options={INSTITUTION_KINDS.map((k) => ({ value: k, label: k }))}
+          placeholder="Choose a type"
+        />
       </Field>
       <Checkbox
         label="I also teach here"
@@ -69,7 +79,13 @@ export function CreateInstituteForm() {
         onCheckedChange={(v) => setAlsoTeach(v === true)}
       />
       <div className="flex justify-end">
-        <Button type="submit" variant="primary" iconLeft={<Building2 />} loading={create.isPending} disabled={!name.trim()}>
+        <Button
+          type="submit"
+          variant="primary"
+          iconLeft={<Building2 />}
+          loading={create.isPending}
+          disabled={!name.trim()}
+        >
           Create institute
         </Button>
       </div>

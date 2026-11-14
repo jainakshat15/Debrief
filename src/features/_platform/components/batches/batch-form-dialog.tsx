@@ -95,7 +95,9 @@ export function BatchFormDialog({
         >
           <DialogHeader>
             <DialogTitle>{batchId ? `Edit ${initial?.name ?? 'batch'}` : 'New batch'}</DialogTitle>
-            <DialogDescription>A batch is any group of students you teach, schedule and share with together.</DialogDescription>
+            <DialogDescription>
+              A batch is any group of students you teach, schedule and share with together.
+            </DialogDescription>
           </DialogHeader>
           <DialogBody className="grid gap-4">
             <Field label="Batch name" required error={errors?.name?.[0]}>
@@ -111,7 +113,8 @@ export function BatchFormDialog({
                 <span className="inline-flex items-center gap-1.5">
                   Type
                   <InfoTip label="About batch type">
-                    Only a label to help you sort batches. Whole classes are listed first on your dashboard and in pickers.
+                    Only a label to help you sort batches. Whole classes are listed first on your dashboard
+                    and in pickers.
                   </InfoTip>
                 </span>
               }
@@ -122,11 +125,26 @@ export function BatchFormDialog({
                 onValueChange={(k) => setValues((v) => ({ ...v, kind: k === 'group' ? 'group' : 'cohort' }))}
                 aria-label="Batch type"
               >
-                <RadioGroupItem variant="card" value="cohort" label="Whole class" description="Students who study together, e.g. DSA Batch 7" />
-                <RadioGroupItem variant="card" value="group" label="Group" description="A smaller set inside a class, e.g. Needs support" />
+                <RadioGroupItem
+                  variant="card"
+                  value="cohort"
+                  label="Whole class"
+                  description="Students who study together, e.g. DSA Batch 7"
+                />
+                <RadioGroupItem
+                  variant="card"
+                  value="group"
+                  label="Group"
+                  description="A smaller set inside a class, e.g. Needs support"
+                />
               </RadioGroup>
             </Fieldset>
-            <Field label="Expected size" optional hint="How many students you expect. Used for joining progress." error={errors?.expectedSize?.[0]}>
+            <Field
+              label="Expected size"
+              optional
+              hint="How many students you expect. Used for joining progress."
+              error={errors?.expectedSize?.[0]}
+            >
               <NumberInput
                 value={values.expectedSize}
                 onValueChange={(n) => setValues((v) => ({ ...v, expectedSize: n }))}

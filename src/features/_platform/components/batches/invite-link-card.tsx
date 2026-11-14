@@ -2,7 +2,17 @@
 
 import { useState } from 'react';
 import { RefreshCw } from 'lucide-react';
-import { Button, Card, CardBody, CardHeader, ConfirmDialog, CopyButton, Field, Input, Select } from '@/components/ui';
+import {
+  Button,
+  Card,
+  CardBody,
+  CardHeader,
+  ConfirmDialog,
+  CopyButton,
+  Field,
+  Input,
+  Select,
+} from '@/components/ui';
 import { toast } from '@/components/ui/toast';
 import { useAction } from '@/lib/actions/use-action';
 import { regenerateLinkAction } from '../../actions/batches';
@@ -23,7 +33,15 @@ function formatExpiry(iso: string): string {
 }
 
 /** The batch's share link and join code: copy, see expiry, make a new link (old one stops working). */
-export function InviteLinkCard({ batchId, batchName, initial }: { batchId: string; batchName: string; initial: LinkInfo }) {
+export function InviteLinkCard({
+  batchId,
+  batchName,
+  initial,
+}: {
+  batchId: string;
+  batchName: string;
+  initial: LinkInfo;
+}) {
   const [link, setLink] = useState(initial);
   const [days, setDays] = useState('14');
   const regenerate = useAction(regenerateLinkAction, { silent: true });
@@ -36,23 +54,36 @@ export function InviteLinkCard({ batchId, batchName, initial }: { batchId: strin
       />
       <CardBody className="grid gap-4">
         <Field label="Link">
-          <Input readOnly value={link.url} onFocus={(e) => e.currentTarget.select()} data-testid="invite-url" />
+          <Input
+            readOnly
+            value={link.url}
+            onFocus={(e) => e.currentTarget.select()}
+            data-testid="invite-url"
+          />
         </Field>
         <div className="flex flex-wrap items-center gap-2">
           <CopyButton value={link.url} label="Copy invite link" variant="primary" />
           <CopyButton value={link.code} label={`Copy code ${link.code}`} />
         </div>
         <p className="text-small text-ink-2">
-          Join code <span className="font-mono font-semibold text-ink tabular" data-testid="join-code">{link.code}</span> ·{' '}
-          {formatExpiry(link.expiresAt)}
-          {link.useCount !== undefined && link.useCount > 0 ? ` · used ${link.useCount} time${link.useCount === 1 ? '' : 's'}` : ''}
+          Join code{' '}
+          <span className="font-mono font-semibold text-ink tabular" data-testid="join-code">
+            {link.code}
+          </span>{' '}
+          · {formatExpiry(link.expiresAt)}
+          {link.useCount !== undefined && link.useCount > 0
+            ? ` · used ${link.useCount} time${link.useCount === 1 ? '' : 's'}`
+            : ''}
         </p>
         <div className="flex flex-wrap items-end gap-2 border-t border-line pt-4">
           <Field label="New link works for" className="min-w-40">
             <Select
               value={days}
               onValueChange={setDays}
-              options={INVITE_EXPIRY_DAYS.map((d) => ({ value: String(d), label: d === 1 ? '1 day' : `${d} days` }))}
+              options={INVITE_EXPIRY_DAYS.map((d) => ({
+                value: String(d),
+                label: d === 1 ? '1 day' : `${d} days`,
+              }))}
             />
           </Field>
           <ConfirmDialog

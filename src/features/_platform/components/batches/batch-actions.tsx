@@ -8,7 +8,15 @@ import { useAction } from '@/lib/actions/use-action';
 import { archiveBatchAction } from '../../actions/batches';
 import { BatchFormDialog, type BatchFormValues } from './batch-form-dialog';
 
-export function BatchActions({ batchId, values, archived }: { batchId: string; values: BatchFormValues; archived: boolean }) {
+export function BatchActions({
+  batchId,
+  values,
+  archived,
+}: {
+  batchId: string;
+  values: BatchFormValues;
+  archived: boolean;
+}) {
   const router = useRouter();
   const archive = useAction(archiveBatchAction, { silent: true });
   return (
@@ -24,7 +32,10 @@ export function BatchActions({ batchId, values, archived }: { batchId: string; v
       />
       <ConfirmDialog
         trigger={
-          <Button variant={archived ? 'secondary' : 'danger-ghost'} iconLeft={archived ? <ArchiveRestore /> : <Archive />}>
+          <Button
+            variant={archived ? 'secondary' : 'danger-ghost'}
+            iconLeft={archived ? <ArchiveRestore /> : <Archive />}
+          >
             {archived ? 'Restore batch' : 'Archive batch'}
           </Button>
         }

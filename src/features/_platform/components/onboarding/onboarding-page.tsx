@@ -8,7 +8,11 @@ import { getOrCreateLinkInvite } from '../../server/invites';
 import { OnboardingWizard, STEPS } from './onboarding-wizard';
 
 /** Server part of /teach/onboarding: loads the saved answers and resumes at the furthest step. */
-export async function OnboardingPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+export async function OnboardingPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const sp = await searchParams;
   const viewer = await getOptionalViewer();
   if (!viewer) redirect('/sign-in?next=%2Fteach%2Fonboarding');
@@ -22,12 +26,20 @@ export async function OnboardingPage({ searchParams }: { searchParams: Promise<R
     ctx ? loadFeaturePicker(viewer.userId, ctx.orgId) : Promise.resolve(null),
     loadAiTiers(),
   ]);
-  let batch: { batchId: string; name: string; link: { url: string; code: string; expiresAt: string } } | null = null;
+  let batch: {
+    batchId: string;
+    name: string;
+    link: { url: string; code: string; expiresAt: string };
+  } | null = null;
   if (ctx && account.draft.batchCreated) {
     try {
       const summary = await getBatchSummary(ctx, account.draft.batchCreated);
       const link = await getOrCreateLinkInvite(ctx, summary.id);
-      batch = { batchId: summary.id, name: summary.name, link: { url: link.url, code: link.code, expiresAt: link.expiresAt.toISOString() } };
+      batch = {
+        batchId: summary.id,
+        name: summary.name,
+        link: { url: link.url, code: link.code, expiresAt: link.expiresAt.toISOString() },
+      };
     } catch {
       batch = null;
     }
@@ -35,7 +47,8 @@ export async function OnboardingPage({ searchParams }: { searchParams: Promise<R
   const capTier = ctx?.org.aiMaxTier ? tiers.find((t) => t.key === ctx.org.aiMaxTier) : undefined;
   const requested = typeof sp.step === 'string' ? Number.parseInt(sp.step, 10) : Number.NaN;
   const maxStep = redo ? STEPS.length - 1 : account.isTeacher ? account.draft.step : 0;
-  const startStep = Number.isInteger(requested) && requested >= 0 && requested <= maxStep ? requested : redo ? 0 : maxStep;
+  const startStep =
+    Number.isInteger(requested) && requested >= 0 && requested <= maxStep ? requested : redo ? 0 : maxStep;
 
   return (
     <OnboardingWizard

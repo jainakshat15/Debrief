@@ -55,7 +55,10 @@ export async function StudentShell({ children }: { children: ReactNode }) {
         ).map((u) => u.name)
       : [];
 
-  const featureNav = state === 'ok' && ctx ? toShellNav(getNav('student', ctx.features)) : toShellNav(getNav('student', new Set()));
+  const featureNav =
+    state === 'ok' && ctx
+      ? toShellNav(getNav('student', ctx.features))
+      : toShellNav(getNav('student', new Set()));
   const nav = [...featureNav, JOIN_NAV];
   const workspaceNames = ctx ? [...new Set(ctx.rosters.map((r) => r.orgName))] : [];
 
@@ -70,7 +73,10 @@ export async function StudentShell({ children }: { children: ReactNode }) {
             workspaceNames.length
               ? {
                   id: 'student',
-                  name: workspaceNames.length === 1 ? (workspaceNames[0] ?? '') : `${workspaceNames.length} workspaces`,
+                  name:
+                    workspaceNames.length === 1
+                      ? (workspaceNames[0] ?? '')
+                      : `${workspaceNames.length} workspaces`,
                   type: 'institute',
                   role: 'student',
                   subtitle: 'Student portal',

@@ -2,7 +2,17 @@
 
 import { useMemo } from 'react';
 import { useRouter } from 'next/navigation';
-import { Combobox, Form, FormActions, FormError, FormField, FormSubmit, Input, applyServerErrors, useZodForm } from '@/components/ui';
+import {
+  Combobox,
+  Form,
+  FormActions,
+  FormError,
+  FormField,
+  FormSubmit,
+  Input,
+  applyServerErrors,
+  useZodForm,
+} from '@/components/ui';
 import { toast } from '@/components/ui/toast';
 import { accountSchema } from '../../schemas';
 import { saveAccountAction } from '../../actions/account';
@@ -38,9 +48,19 @@ export function AccountForm({ name, timeZone }: { name: string; timeZone: string
       <FormField control={form.control} name="name" label="Your name">
         {(field) => <Input {...field} autoComplete="name" />}
       </FormField>
-      <FormField control={form.control} name="timeZone" label="Time zone" info="Class times and due dates are shown in this time zone.">
+      <FormField
+        control={form.control}
+        name="timeZone"
+        label="Time zone"
+        info="Class times and due dates are shown in this time zone."
+      >
         {(field) => (
-          <Combobox options={options} value={field.value} onValueChange={(v) => v && field.onChange(v)} clearable={false} />
+          <Combobox
+            options={options}
+            value={field.value}
+            onValueChange={(v) => v && field.onChange(v)}
+            clearable={false}
+          />
         )}
       </FormField>
       <FormActions>

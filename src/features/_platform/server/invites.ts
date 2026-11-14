@@ -133,9 +133,15 @@ export async function regenerateLinkInvite(
       },
       tx,
     );
-    await audit({ userId: scope.userId, orgId: scope.orgId }, 'invite.link_regenerated', { type: 'batch', id: batchId }, {
-      expiryDays,
-    }, { db: tx });
+    await audit(
+      { userId: scope.userId, orgId: scope.orgId },
+      'invite.link_regenerated',
+      { type: 'batch', id: batchId },
+      {
+        expiryDays,
+      },
+      { db: tx },
+    );
     return toLinkInvite(created);
   });
 }
@@ -159,7 +165,11 @@ async function inviterAndNames(scope: BatchScope, batchId: string) {
     .where(and(eq(batches.id, batchId), eq(batches.orgId, scope.orgId)))
     .limit(1);
   if (!row) throw notFound('Batch');
-  const [inviter] = await db.select({ name: users.name }).from(users).where(eq(users.id, scope.userId)).limit(1);
+  const [inviter] = await db
+    .select({ name: users.name })
+    .from(users)
+    .where(eq(users.id, scope.userId))
+    .limit(1);
   return { ...row, inviter: inviter?.name ?? 'Your teacher' };
 }
 
@@ -182,7 +192,13 @@ export async function inviteToBatch(
     const email = normalizeEmail(person.email);
     await withTransaction(async (tx) => {
       const { studentId } = await upsertRosterStudent(
-        { orgId: scope.orgId, name: person.name, email, addedVia: options.via ?? 'invite', addedById: scope.userId },
+        {
+          orgId: scope.orgId,
+          name: person.name,
+          email,
+          addedVia: options.via ?? 'invite',
+          addedById: scope.userId,
+        },
         tx,
       );
       await enrollStudent({ batchId, studentId }, tx);
@@ -282,7 +298,12 @@ export interface PendingInvite {
 export async function listPendingBatchInvites(scope: BatchScope, batchId: string): Promise<PendingInvite[]> {
   await requireBatch(scope, batchId);
   const rows = await getDb()
-    .select({ id: invites.id, email: invites.email, lastSentAt: invites.lastSentAt, expiresAt: invites.expiresAt })
+    .select({
+      id: invites.id,
+      email: invites.email,
+      lastSentAt: invites.lastSentAt,
+      expiresAt: invites.expiresAt,
+    })
     .from(invites)
     .where(
       and(
@@ -365,7 +386,11 @@ export async function inviteToInstitute(
     .where(eq(organizations.id, actor.orgId))
     .limit(1);
   if (!org || org.type !== 'institute') throw notFound('Institute');
-  const [inviter] = await db.select({ name: users.name }).from(users).where(eq(users.id, actor.userId)).limit(1);
+  const [inviter] = await db
+    .select({ name: users.name })
+    .from(users)
+    .where(eq(users.id, actor.userId))
+    .limit(1);
   const out = { invited: [] as string[], alreadyMembers: [] as string[] };
   for (const raw of emails) {
     const email = normalizeEmail(raw);
@@ -429,10 +454,16 @@ export async function inviteToInstitute(
         },
         { orgId: actor.orgId, db: tx },
       );
-      await audit({ userId: actor.userId, orgId: actor.orgId }, 'institute.member_invited', { type: 'invite', id: created.id }, {
-        email,
-        role,
-      }, { db: tx });
+      await audit(
+        { userId: actor.userId, orgId: actor.orgId },
+        'institute.member_invited',
+        { type: 'invite', id: created.id },
+        {
+          email,
+          role,
+        },
+        { db: tx },
+      );
     });
     out.invited.push(email);
   }
@@ -717,9 +748,15 @@ export async function acceptInvite(viewer: Viewer, token: string): Promise<Accep
     const existing = viewer.memberships.find((m) => m.orgId === orgId)?.roles ?? [];
     await addMember(orgId, viewer.userId, role, { db: tx });
     if (role === 'teacher') await ensureTeacher(viewer.userId, { db: tx });
-    await audit({ userId: viewer.userId, orgId }, 'institute.member_joined', { type: 'invite', id: inviteId }, {
-      role,
-    }, { db: tx });
+    await audit(
+      { userId: viewer.userId, orgId },
+      'institute.member_joined',
+      { type: 'invite', id: inviteId },
+      {
+        role,
+      },
+      { db: tx },
+    );
     return {
       kind: 'workspace',
       orgId,
@@ -731,7 +768,13 @@ export async function acceptInvite(viewer: Viewer, token: string): Promise<Accep
   });
   logger.info({ inviteId, kind: result.kind, userId: viewer.userId }, 'invite accepted');
   await track(
-    { kind: 'explicit', userId: viewer.userId, role: result.kind === 'batch' ? 'student' : 'teacher', orgId, teacherId: null },
+    {
+      kind: 'explicit',
+      userId: viewer.userId,
+      role: result.kind === 'batch' ? 'student' : 'teacher',
+      orgId,
+      teacherId: null,
+    },
     '_platform.invite_accepted',
     { kind: result.kind },
   );

@@ -29,7 +29,12 @@ export function AiTierSettings({
     <div className="grid max-w-2xl gap-4">
       <AiTierPicker tiers={tiers} value={tier} onChange={setTier} capLabel={cap?.label} capRank={cap?.rank} />
       <div className="flex justify-end">
-        <Button variant="primary" disabled={tier === current} loading={save.isPending} onClick={() => save.execute({ tier })}>
+        <Button
+          variant="primary"
+          disabled={tier === current}
+          loading={save.isPending}
+          onClick={() => save.execute({ tier })}
+        >
           Save AI quality
         </Button>
       </div>

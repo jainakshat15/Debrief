@@ -10,7 +10,12 @@ export function ProfileSettings({ initial }: { initial: ProfileValues }) {
   const [pending, setPending] = useState(false);
   return (
     <div className="grid max-w-3xl gap-5">
-      <ProfileForm id="settings-profile" initial={initial} onPendingChange={setPending} onSaved={() => router.refresh()} />
+      <ProfileForm
+        id="settings-profile"
+        initial={initial}
+        onPendingChange={setPending}
+        onSaved={() => router.refresh()}
+      />
       <div className="flex justify-end border-t border-line pt-4">
         <Button type="submit" form="settings-profile" variant="primary" loading={pending}>
           Save profile

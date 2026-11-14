@@ -1,15 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import {
-  Chip,
-  Combobox,
-  Field,
-  Fieldset,
-  Input,
-  Select,
-  TagInput,
-} from '@/components/ui';
+import { Chip, Combobox, Field, Fieldset, Input, Select, TagInput } from '@/components/ui';
 import { toast } from '@/components/ui/toast';
 import { useAction } from '@/lib/actions/use-action';
 import { saveProfileAction } from '../../actions/account';
@@ -29,7 +21,15 @@ const SUBJECTS_BY_EXAM: Record<string, string[]> = {
   University: ['Computer Science', 'Economics', 'Statistics'],
   'Placement prep': ['Data Structures & Algorithms', 'Aptitude', 'Interview skills'],
 };
-const DEFAULT_SUBJECTS = ['Mathematics', 'Physics', 'Chemistry', 'Biology', 'English', 'Computer Science', 'Economics'];
+const DEFAULT_SUBJECTS = [
+  'Mathematics',
+  'Physics',
+  'Chemistry',
+  'Biology',
+  'English',
+  'Computer Science',
+  'Economics',
+];
 
 export interface ProfileValues {
   name: string;
@@ -70,14 +70,17 @@ export function ProfileForm({ id, initial, onboarding = false, onSaved, onPendin
       onSaved?.();
     },
   });
-  const set = <K extends keyof ProfileValues>(key: K, v: ProfileValues[K]) => setValues((p) => ({ ...p, [key]: v }));
+  const set = <K extends keyof ProfileValues>(key: K, v: ProfileValues[K]) =>
+    setValues((p) => ({ ...p, [key]: v }));
   const toggleIn = (key: 'exams' | 'subjects', item: string) =>
     setValues((p) => ({
       ...p,
       [key]: p[key].includes(item) ? p[key].filter((x) => x !== item) : [...p[key], item],
     }));
   const suggestions = [...new Set(values.exams.flatMap((e) => SUBJECTS_BY_EXAM[e] ?? []))];
-  const subjectIdeas = (suggestions.length ? suggestions : DEFAULT_SUBJECTS).filter((s) => !values.subjects.includes(s));
+  const subjectIdeas = (suggestions.length ? suggestions : DEFAULT_SUBJECTS).filter(
+    (s) => !values.subjects.includes(s),
+  );
   const err = (k: string) => fieldErrors?.[k]?.[0];
 
   return (
@@ -106,13 +109,23 @@ export function ProfileForm({ id, initial, onboarding = false, onSaved, onPendin
     >
       <div className="grid gap-4 md:grid-cols-2">
         <Field label="Your name" required error={err('name')}>
-          <Input value={values.name} onChange={(e) => set('name', e.target.value)} autoComplete="name" placeholder="e.g. Nisha Kapoor" />
+          <Input
+            value={values.name}
+            onChange={(e) => set('name', e.target.value)}
+            autoComplete="name"
+            placeholder="e.g. Nisha Kapoor"
+          />
         </Field>
         <Field label="Your role" optional>
           <Select
             value={values.title || undefined}
             onValueChange={(v) => set('title', v)}
-            options={[...TEACHER_ROLES, ...(values.title && !(TEACHER_ROLES as readonly string[]).includes(values.title) ? [values.title] : [])].map((r) => ({ value: r, label: r }))}
+            options={[
+              ...TEACHER_ROLES,
+              ...(values.title && !(TEACHER_ROLES as readonly string[]).includes(values.title)
+                ? [values.title]
+                : []),
+            ].map((r) => ({ value: r, label: r }))}
             placeholder="Choose your role"
           />
         </Field>

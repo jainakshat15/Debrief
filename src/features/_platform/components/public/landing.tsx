@@ -47,9 +47,21 @@ const HIGHLIGHTS = [
 ];
 
 const STEPS = [
-  { n: 1, title: 'Pick your features', body: 'Turn on only what you need. Your monthly price updates as you choose.' },
-  { n: 2, title: 'Invite your batch', body: 'Share one link or code. Students join in a minute, on any phone.' },
-  { n: 3, title: 'Teach as usual', body: 'Debrief records, summarises and shares. You review in a few clicks.' },
+  {
+    n: 1,
+    title: 'Pick your features',
+    body: 'Turn on only what you need. Your monthly price updates as you choose.',
+  },
+  {
+    n: 2,
+    title: 'Invite your batch',
+    body: 'Share one link or code. Students join in a minute, on any phone.',
+  },
+  {
+    n: 3,
+    title: 'Teach as usual',
+    body: 'Debrief records, summarises and shares. You review in a few clicks.',
+  },
 ];
 
 /** Public landing page. Static (no session read) so it loads instantly. */
@@ -69,8 +81,8 @@ export function Landing() {
             Record every class. Help every student keep up.
           </h1>
           <p className="mx-auto max-w-[60ch] text-[1.1rem] text-ink-2 text-pretty">
-            Debrief records your online classes, writes the summary, makes notes and quizzes, and shows you which
-            students need help. Students get everything in one place.
+            Debrief records your online classes, writes the summary, makes notes and quizzes, and shows you
+            which students need help. Students get everything in one place.
           </p>
           <div className="flex flex-wrap justify-center gap-3">
             <Button asChild variant="primary" size="lg">
@@ -82,7 +94,10 @@ export function Landing() {
           </div>
           <p className="text-small text-ink-3">
             Already using Debrief?{' '}
-            <NextLink href="/sign-in" className="font-semibold text-accent-ink underline-offset-2 hover:underline">
+            <NextLink
+              href="/sign-in"
+              className="font-semibold text-accent-ink underline-offset-2 hover:underline"
+            >
               Sign in
             </NextLink>
           </p>
@@ -101,7 +116,10 @@ export function Landing() {
             {HIGHLIGHTS.map((h) => (
               <Card key={h.title}>
                 <CardBody className="grid gap-2">
-                  <span aria-hidden className="grid size-10 place-items-center rounded-md bg-accent-soft text-accent-ink [&_svg]:size-5">
+                  <span
+                    aria-hidden
+                    className="grid size-10 place-items-center rounded-md bg-accent-soft text-accent-ink [&_svg]:size-5"
+                  >
                     {h.icon}
                   </span>
                   <h3 className="text-h3">{h.title}</h3>
@@ -124,7 +142,10 @@ export function Landing() {
           <ol className="grid gap-4 md:grid-cols-3">
             {STEPS.map((s) => (
               <li key={s.n} className="grid gap-2 rounded-md border border-line bg-bg p-5">
-                <span aria-hidden className="grid size-8 place-items-center rounded-full bg-accent font-bold text-accent-contrast">
+                <span
+                  aria-hidden
+                  className="grid size-8 place-items-center rounded-full bg-accent font-bold text-accent-contrast"
+                >
                   {s.n}
                 </span>
                 <h3 className="text-h3">{s.title}</h3>
@@ -148,8 +169,8 @@ export function Landing() {
               Join your teacher’s batch with a link
             </h2>
             <p className="text-ink-2">
-              Your teacher shares an invite link or a join code. Open it, create an account and you’ll see your classes,
-              recordings, notes, quizzes and work in one place.
+              Your teacher shares an invite link or a join code. Open it, create an account and you’ll see
+              your classes, recordings, notes, quizzes and work in one place.
             </p>
             <div className="flex flex-wrap gap-3">
               <Button asChild variant="primary" iconLeft={<GraduationCap />}>

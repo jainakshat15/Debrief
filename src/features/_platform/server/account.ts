@@ -27,8 +27,11 @@ export interface OnboardingDraft {
 }
 
 function readDraft(raw: Record<string, unknown> | null | undefined): OnboardingDraft {
-  const step = typeof raw?.step === 'number' && raw.step >= 0 ? Math.min(raw.step, ONBOARDING_STEPS.length - 1) : 0;
-  const subjects = Array.isArray(raw?.subjects) ? raw.subjects.filter((s): s is string => typeof s === 'string') : [];
+  const step =
+    typeof raw?.step === 'number' && raw.step >= 0 ? Math.min(raw.step, ONBOARDING_STEPS.length - 1) : 0;
+  const subjects = Array.isArray(raw?.subjects)
+    ? raw.subjects.filter((s): s is string => typeof s === 'string')
+    : [];
   const batchCreated = typeof raw?.batchCreated === 'string' ? raw.batchCreated : null;
   return { step, subjects, batchCreated };
 }
@@ -132,7 +135,8 @@ export async function saveTeacherProfile(
       })
       .where(eq(teacherProfiles.userId, userId));
   });
-  if (options.onboardingStep !== undefined) await bumpStep(userId, options.onboardingStep, { subjects: input.subjects });
+  if (options.onboardingStep !== undefined)
+    await bumpStep(userId, options.onboardingStep, { subjects: input.subjects });
   return { orgId };
 }
 
@@ -219,7 +223,10 @@ export interface FeaturePickerData {
   resolution: {
     available: FeatureKey[];
     effective: FeatureKey[];
-    states: Record<FeatureKey, { available: boolean; reason: string | null; missingDependencies: FeatureKey[] }>;
+    states: Record<
+      FeatureKey,
+      { available: boolean; reason: string | null; missingDependencies: FeatureKey[] }
+    >;
   };
   selection: FeatureKey[];
   prices: Partial<Record<FeatureKey, number>>;
@@ -244,7 +251,10 @@ export async function loadFeaturePicker(userId: string, orgId: string | null): P
 
 function serialiseResolution(r: FeatureResolution): FeaturePickerData['resolution'] {
   const states = {} as FeaturePickerData['resolution']['states'];
-  for (const [key, s] of Object.entries(r.states) as [FeatureKey, FeatureResolution['states'][FeatureKey]][]) {
+  for (const [key, s] of Object.entries(r.states) as [
+    FeatureKey,
+    FeatureResolution['states'][FeatureKey],
+  ][]) {
     states[key] = { available: s.available, reason: s.reason, missingDependencies: s.missingDependencies };
   }
   return { available: [...r.available], effective: [...r.effective], states };

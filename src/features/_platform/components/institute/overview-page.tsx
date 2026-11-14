@@ -28,7 +28,14 @@ export async function InstituteOverviewPage({ slug }: { slug: string }) {
         }
       />
       <StatGrid>
-        <Stat label="Teachers" value={o.teachers} icon={<Users />} href={`${base}/teachers`} hint={`${o.admins} owner or admin${o.admins === 1 ? '' : 's'}`} info="People with the teacher role here." />
+        <Stat
+          label="Teachers"
+          value={o.teachers}
+          icon={<Users />}
+          href={`${base}/teachers`}
+          hint={`${o.admins} owner or admin${o.admins === 1 ? '' : 's'}`}
+          info="People with the teacher role here."
+        />
         <Stat
           label="Students"
           value={o.students}
@@ -37,7 +44,12 @@ export async function InstituteOverviewPage({ slug }: { slug: string }) {
           hint={`${o.joinedStudents} joined the student portal`}
           info="Everyone on a roster in this institute, with or without an account."
         />
-        <Stat label="Batches" value={o.batches} icon={<Layers />} info="Active batches across all teachers here." />
+        <Stat
+          label="Batches"
+          value={o.batches}
+          icon={<Layers />}
+          info="Active batches across all teachers here."
+        />
         <Stat
           label="Features blocked"
           value={o.blockedFeatures}
@@ -76,7 +88,10 @@ export async function InstituteOverviewPage({ slug }: { slug: string }) {
           </CardBody>
         </Card>
         <Card variant="soft">
-          <CardHeader title="Make it yours" description="Add your logo and colour. Teachers and students see it across Debrief." />
+          <CardHeader
+            title="Make it yours"
+            description="Add your logo and colour. Teachers and students see it across Debrief."
+          />
           <CardBody className="pt-0">
             <Button asChild variant="secondary">
               <Link href={`${base}/settings`} variant="plain">

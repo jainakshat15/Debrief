@@ -48,10 +48,16 @@ export async function createInstituteFor(
       await ensureTeacher(viewer.userId, { db: tx });
       await addMember(result.orgId, viewer.userId, 'teacher', { db: tx });
     }
-    await audit({ userId: viewer.userId, orgId: result.orgId }, 'institute.created', {
-      type: 'organization',
-      id: result.orgId,
-    }, undefined, { db: tx });
+    await audit(
+      { userId: viewer.userId, orgId: result.orgId },
+      'institute.created',
+      {
+        type: 'organization',
+        id: result.orgId,
+      },
+      undefined,
+      { db: tx },
+    );
     return result;
   });
   await track(
@@ -128,7 +134,11 @@ export async function listInstituteMembers(ctx: InstituteContext): Promise<Insti
     .from(memberships)
     .innerJoin(users, eq(users.id, memberships.userId))
     .where(
-      and(eq(memberships.orgId, ctx.orgId), eq(memberships.status, 'active'), ne(memberships.role, 'student')),
+      and(
+        eq(memberships.orgId, ctx.orgId),
+        eq(memberships.status, 'active'),
+        ne(memberships.role, 'student'),
+      ),
     )
     .orderBy(asc(users.name));
   const byUser = new Map<string, InstituteMember>();
@@ -172,7 +182,9 @@ async function requireMember(orgId: string, userId: string) {
   const roles = await getDb()
     .select({ role: memberships.role })
     .from(memberships)
-    .where(and(eq(memberships.orgId, orgId), eq(memberships.userId, userId), eq(memberships.status, 'active')));
+    .where(
+      and(eq(memberships.orgId, orgId), eq(memberships.userId, userId), eq(memberships.status, 'active')),
+    );
   if (!roles.length) throw notFound('Member');
   return roles.map((r) => r.role);
 }
@@ -184,10 +196,14 @@ export async function setMemberAdmin(ctx: InstituteContext, userId: string, admi
   if (roles.includes('owner')) throw conflict("The owner's role can't be changed.");
   if (admin) await addMember(ctx.orgId, userId, 'admin');
   else await removeMemberRole(ctx.orgId, userId, 'admin');
-  await audit({ userId: ctx.userId, orgId: ctx.orgId }, admin ? 'institute.admin_granted' : 'institute.admin_revoked', {
-    type: 'user',
-    id: userId,
-  });
+  await audit(
+    { userId: ctx.userId, orgId: ctx.orgId },
+    admin ? 'institute.admin_granted' : 'institute.admin_revoked',
+    {
+      type: 'user',
+      id: userId,
+    },
+  );
 }
 
 /** Removes a teacher/admin from the institute. Their batches and classes stay with the institute. */
@@ -198,9 +214,15 @@ export async function removeInstituteMember(ctx: InstituteContext, userId: strin
   if (userId === ctx.userId) throw conflict('Use Settings → Workspaces to leave an institute.');
   await withTransaction(async (tx) => {
     for (const role of ['teacher', 'admin'] as const) await removeMemberRole(ctx.orgId, userId, role, tx);
-    await audit({ userId: ctx.userId, orgId: ctx.orgId }, 'institute.member_removed', { type: 'user', id: userId }, undefined, {
-      db: tx,
-    });
+    await audit(
+      { userId: ctx.userId, orgId: ctx.orgId },
+      'institute.member_removed',
+      { type: 'user', id: userId },
+      undefined,
+      {
+        db: tx,
+      },
+    );
   });
 }
 
@@ -211,9 +233,15 @@ export async function leaveInstitute(viewer: Viewer, orgId: string): Promise<voi
   if (m.roles.includes('owner')) throw conflict('You own this institute, so you can’t leave it.');
   await withTransaction(async (tx) => {
     for (const role of ['teacher', 'admin'] as const) await removeMemberRole(orgId, viewer.userId, role, tx);
-    await audit({ userId: viewer.userId, orgId }, 'institute.member_left', { type: 'user', id: viewer.userId }, undefined, {
-      db: tx,
-    });
+    await audit(
+      { userId: viewer.userId, orgId },
+      'institute.member_left',
+      { type: 'user', id: viewer.userId },
+      undefined,
+      {
+        db: tx,
+      },
+    );
   });
 }
 
@@ -239,7 +267,9 @@ export async function listInstituteStudents(ctx: InstituteContext): Promise<Inst
     .select({ studentId: enrollments.studentId, batch: batches.name })
     .from(enrollments)
     .innerJoin(batches, eq(batches.id, enrollments.batchId))
-    .where(and(eq(enrollments.orgId, ctx.orgId), eq(enrollments.status, 'active'), isNull(batches.archivedAt)));
+    .where(
+      and(eq(enrollments.orgId, ctx.orgId), eq(enrollments.status, 'active'), isNull(batches.archivedAt)),
+    );
   return rows.map((r) => ({
     studentId: r.id,
     name: r.name,
@@ -273,7 +303,11 @@ export async function loadInstitutePolicy(ctx: InstituteContext): Promise<Policy
       .select({ userId: memberships.userId })
       .from(memberships)
       .where(
-        and(eq(memberships.orgId, ctx.orgId), eq(memberships.role, 'teacher'), eq(memberships.status, 'active')),
+        and(
+          eq(memberships.orgId, ctx.orgId),
+          eq(memberships.role, 'teacher'),
+          eq(memberships.status, 'active'),
+        ),
       ),
   ]);
   const selections = teacherIds.length
@@ -319,10 +353,15 @@ export async function setInstitutePolicy(
       target: [orgFeaturePolicies.orgId, orgFeaturePolicies.featureKey],
       set: { allowed, updatedById: ctx.userId, updatedAt: new Date() },
     });
-  await audit({ userId: ctx.userId, orgId: ctx.orgId }, 'institute.feature_policy_changed', {
-    type: 'feature',
-    id: feature,
-  }, { allowed });
+  await audit(
+    { userId: ctx.userId, orgId: ctx.orgId },
+    'institute.feature_policy_changed',
+    {
+      type: 'feature',
+      id: feature,
+    },
+    { allowed },
+  );
 }
 
 // ---------------------------------------------------------------- settings + branding
@@ -362,7 +401,8 @@ export async function updateInstituteSettings(
 ): Promise<void> {
   if (input.aiMaxTier) {
     const tiers = await loadAiTiers();
-    if (!tiers.some((t) => t.key === input.aiMaxTier)) throw validation({ aiMaxTier: ['Pick one of the tiers'] });
+    if (!tiers.some((t) => t.key === input.aiMaxTier))
+      throw validation({ aiMaxTier: ['Pick one of the tiers'] });
   }
   const db = getDb();
   const [org] = await db.select().from(organizations).where(eq(organizations.id, ctx.orgId)).limit(1);
@@ -393,7 +433,8 @@ export async function updateBranding(
       .from(files)
       .where(eq(files.id, input.logoFileId))
       .limit(1);
-    if (!file || file.orgId !== ctx.orgId || file.purpose !== 'logo') throw validation({ logoFileId: ['Upload the logo again'] });
+    if (!file || file.orgId !== ctx.orgId || file.purpose !== 'logo')
+      throw validation({ logoFileId: ['Upload the logo again'] });
     // Readable by every member of the institute (see manifest.fileAccess).
     await db.update(files).set({ feature: '_platform' }).where(eq(files.id, file.id));
   }
@@ -404,8 +445,13 @@ export async function updateBranding(
       ...(input.logoFileId !== undefined ? { logoFileId: input.logoFileId } : {}),
     })
     .where(eq(organizations.id, ctx.orgId));
-  await audit({ userId: ctx.userId, orgId: ctx.orgId }, 'institute.branding_updated', {
-    type: 'organization',
-    id: ctx.orgId,
-  }, { brandColor: input.brandColor });
+  await audit(
+    { userId: ctx.userId, orgId: ctx.orgId },
+    'institute.branding_updated',
+    {
+      type: 'organization',
+      id: ctx.orgId,
+    },
+    { brandColor: input.brandColor },
+  );
 }

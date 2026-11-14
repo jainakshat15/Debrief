@@ -27,8 +27,8 @@ export function ForgotPasswordForm() {
   if (sentTo) {
     return (
       <Callout tone="note" icon={<MailCheck />} title="Check your email">
-        If an account exists for <strong>{sentTo}</strong>, we sent a link to choose a new password. It expires in an
-        hour.
+        If an account exists for <strong>{sentTo}</strong>, we sent a link to choose a new password. It
+        expires in an hour.
       </Callout>
     );
   }
@@ -112,7 +112,12 @@ export function ResendVerification({ email }: { email: string }) {
         setPending(true);
         const { error } = await sendVerificationEmail({ email, callbackURL: '/continue' });
         setPending(false);
-        if (error) toast.error(error.status === 429 ? 'Too many attempts. Wait a minute.' : 'Couldn’t send the email. Try again.');
+        if (error)
+          toast.error(
+            error.status === 429
+              ? 'Too many attempts. Wait a minute.'
+              : 'Couldn’t send the email. Try again.',
+          );
         else toast.success(`Sent a new link to ${email}`);
       }}
     >

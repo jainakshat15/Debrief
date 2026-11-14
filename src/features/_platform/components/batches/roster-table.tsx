@@ -35,7 +35,15 @@ const STATUS_MAP = {
   added: { label: 'No account yet', tone: 'neutral' as const },
 };
 
-export function RosterTable({ batchId, batchName, rows }: { batchId: string; batchName: string; rows: RosterRow[] }) {
+export function RosterTable({
+  batchId,
+  batchName,
+  rows,
+}: {
+  batchId: string;
+  batchName: string;
+  rows: RosterRow[];
+}) {
   const router = useRouter();
   const [q, setQ] = useState('');
   const [removing, setRemoving] = useState<RosterRow | null>(null);
@@ -47,7 +55,16 @@ export function RosterTable({ batchId, batchName, rows }: { batchId: string; bat
         title="Students"
         description={`${rows.length} in ${batchName}`}
         info="Joined: they signed in and see this batch. Invited: we emailed them a link. No account yet: they get class emails until they join."
-        actions={rows.length > 5 ? <SearchInput value={q} onValueChange={setQ} placeholder="Search students" className="w-56 max-sm:w-full" /> : undefined}
+        actions={
+          rows.length > 5 ? (
+            <SearchInput
+              value={q}
+              onValueChange={setQ}
+              placeholder="Search students"
+              className="w-56 max-sm:w-full"
+            />
+          ) : undefined
+        }
       />
       <CardBody className="pt-0">
         <DataTable
@@ -77,17 +94,32 @@ export function RosterTable({ batchId, batchName, rows }: { batchId: string; bat
               sortValue: (r) => r.status,
               cell: (r) => <StatusBadge status={r.status} map={STATUS_MAP} />,
             },
-            { id: 'added', header: 'Added', sortValue: (r) => r.addedOn, cell: (r) => r.addedOn, hideOnMobile: true },
+            {
+              id: 'added',
+              header: 'Added',
+              sortValue: (r) => r.addedOn,
+              cell: (r) => r.addedOn,
+              hideOnMobile: true,
+            },
           ]}
           rowActions={(r) => [
-            { label: `Remove from ${batchName}`, icon: <UserMinus />, tone: 'danger', onSelect: () => setRemoving(r) },
+            {
+              label: `Remove from ${batchName}`,
+              icon: <UserMinus />,
+              tone: 'danger',
+              onSelect: () => setRemoving(r),
+            },
           ]}
           emptyState={
             <EmptyState
               size="compact"
               icon={<Users />}
               title={q ? 'No students match' : 'No students yet'}
-              description={q ? 'Try another name or email.' : 'Share the invite link, email invites or import a CSV file.'}
+              description={
+                q
+                  ? 'Try another name or email.'
+                  : 'Share the invite link, email invites or import a CSV file.'
+              }
             />
           }
         />
