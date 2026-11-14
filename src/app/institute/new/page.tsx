@@ -1,3 +1,4 @@
+import { connection } from 'next/server';
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { redirect } from 'next/navigation';
@@ -24,6 +25,8 @@ export default function NewInstitutePage() {
 }
 
 async function Gate() {
+  // Request-time only: never prerender a session read.
+  await connection();
   const viewer = await getOptionalViewer();
   if (!viewer) redirect('/sign-in?next=%2Finstitute%2Fnew');
   return <CreateInstituteForm />;

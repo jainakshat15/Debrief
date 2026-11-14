@@ -1,4 +1,5 @@
 import 'server-only';
+import { connection } from 'next/server';
 import { eq } from 'drizzle-orm';
 import { cookies } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
@@ -15,6 +16,8 @@ import { crossRoleLinks } from './teacher-shell';
 
 /** /institute/[orgSlug] frame for owners and admins (platform admins too). Others get a 404. */
 export async function InstituteShell({ slug, children }: { slug: string; children: ReactNode }) {
+  // Request-time only: never prerender a session read.
+  await connection();
   const viewer = await getOptionalViewer();
   if (!viewer) redirect(`/sign-in?next=${encodeURIComponent(`/institute/${slug}`)}`);
   let ctx;

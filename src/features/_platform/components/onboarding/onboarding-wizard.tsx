@@ -183,7 +183,7 @@ function FeaturesStep({
   const router = useRouter();
   const { state, toggle } = usePickerState(picker);
   const save = useAction(saveFeaturesAction, {
-    onSuccess: (data) => {
+    onSuccess: () => {
       router.refresh();
       onDone();
     },
@@ -248,7 +248,7 @@ function AiStep({
 }) {
   const [tier, setTier] = useState(initial);
   const save = useAction(saveAiTierAction, {
-    onSuccess: (data) => {
+    onSuccess: () => {
       onDone();
     },
   });

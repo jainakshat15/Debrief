@@ -1,4 +1,5 @@
 import 'server-only';
+import { connection } from 'next/server';
 import { inArray } from 'drizzle-orm';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
@@ -38,6 +39,8 @@ async function loadStudent(): Promise<StudentContext | null> {
  * empty pages (settings and join always work).
  */
 export async function StudentShell({ children }: { children: ReactNode }) {
+  // Request-time only: never prerender a session read.
+  await connection();
   const viewer = await getOptionalViewer();
   if (!viewer) redirect('/sign-in?next=%2Flearn');
   const ctx = await loadStudent();

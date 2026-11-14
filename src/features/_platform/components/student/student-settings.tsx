@@ -1,4 +1,5 @@
 import 'server-only';
+import { connection } from 'next/server';
 import { and, eq, inArray, isNull } from 'drizzle-orm';
 import { Building2, KeyRound } from 'lucide-react';
 import {
@@ -20,6 +21,8 @@ import { AccountForm } from './account-form';
 
 /** /learn/settings: account, appearance, the batches you're in, password. */
 export async function StudentSettings() {
+  // Request-time only: never prerender a session read.
+  await connection();
   const viewer = await getViewer();
   const db = getDb();
   const rosters = await db

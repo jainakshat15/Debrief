@@ -1,4 +1,5 @@
 import 'server-only';
+import { connection } from 'next/server';
 import NextLink from 'next/link';
 import { Suspense, type ReactNode } from 'react';
 import { BrandLogo } from '@/components/shell';
@@ -6,6 +7,8 @@ import { Button, Container, Link, ThemeSwitch } from '@/components/ui';
 import { getOptionalViewer } from '@/lib/context';
 
 async function HeaderAuth() {
+  // Request-time only: never prerender a session read.
+  await connection();
   const viewer = await getOptionalViewer();
   if (viewer) {
     return (

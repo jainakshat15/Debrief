@@ -1,3 +1,4 @@
+import { connection } from 'next/server';
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { redirect } from 'next/navigation';
@@ -19,6 +20,8 @@ export default function InstitutesPage() {
 }
 
 async function InstituteList() {
+  // Request-time only: never prerender a session read.
+  await connection();
   const viewer = await getOptionalViewer();
   if (!viewer) redirect('/sign-in?next=%2Finstitute');
   const runs = viewer.memberships.filter(

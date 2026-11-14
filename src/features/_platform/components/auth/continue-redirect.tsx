@@ -1,10 +1,13 @@
 import 'server-only';
+import { connection } from 'next/server';
 import { redirect } from 'next/navigation';
 import { getOptionalViewer, teachingWorkspaces } from '@/lib/context';
 import { loadTeacherAccount } from '../../server/account';
 
 /** Where a signed-in person lands: teachers → /teach (or onboarding), students → /learn, admins → /admin. */
 export async function homeFor(): Promise<string> {
+  // Request-time only: never prerender a session read.
+  await connection();
   const viewer = await getOptionalViewer();
   if (!viewer) return '/sign-in';
   if (teachingWorkspaces(viewer).length) return '/teach';

@@ -1,4 +1,5 @@
 import 'server-only';
+import { connection } from 'next/server';
 import { eq } from 'drizzle-orm';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
@@ -64,6 +65,8 @@ export function crossRoleLinks(viewer: Viewer, current: 'teacher' | 'student'): 
  * setup is done), then the AppShell with nav from the registry filtered by the teacher's effective features.
  */
 export async function TeacherShell({ children }: { children: ReactNode }) {
+  // Request-time only: never prerender a session read.
+  await connection();
   const viewer = await getOptionalViewer();
   if (!viewer) redirect('/sign-in?next=%2Fteach');
   const account = await loadTeacherAccount(viewer.userId);
