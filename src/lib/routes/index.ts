@@ -18,6 +18,8 @@ import { isPlatformEnabled } from '@/lib/features/engine';
 import type { FeatureKey } from '@/lib/features/keys';
 import { childLogger, errorForLog, newRequestId, type Logger } from '@/lib/logger';
 
+export { getRequestPathname, getRequestUrlPath } from './pathname';
+
 /**
  * Route handler wrapper. JSON envelope `{ ok: true, data } | { ok: false, error }`, correct status codes,
  * `x-request-id` on every response.
