@@ -6,21 +6,28 @@ export const manifest = {
   nav: {
     teacher: [
       {
-        id: 'assignments.work',
-        label: 'Work to grade',
-        href: '/teach/work',
-        icon: 'ClipboardCheck',
+        id: 'assignments.list',
+        label: 'Assignments',
+        href: '/teach/assignments',
+        icon: 'FileText',
         order: 50,
         group: 'Work',
       },
     ],
     student: [
       {
-        id: 'assignments.work',
-        label: 'Work',
-        href: '/learn/work',
-        icon: 'ClipboardCheck',
+        id: 'assignments.list',
+        label: 'Assignments',
+        href: '/learn/assignments',
+        icon: 'FileText',
         order: 50,
+      },
+      {
+        id: 'assignments.marks',
+        label: 'My marks',
+        href: '/learn/marks',
+        icon: 'Award',
+        order: 55,
       },
     ],
   },
@@ -31,6 +38,12 @@ export const manifest = {
       order: 10,
       load: () => import('./work-to-grade.contribution'),
     },
+    {
+      id: 'assignments.grading-queue',
+      kind: 'panel',
+      order: 30,
+      load: () => import('./grading-queue.contribution'),
+    },
   ],
   studentHomeWidgets: [
     {
@@ -40,4 +53,5 @@ export const manifest = {
     },
   ],
   assistantTools: () => import('./assistant'),
+  fileAccess: () => import('./file-access'),
 } satisfies FeatureManifest;

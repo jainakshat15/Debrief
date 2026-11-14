@@ -1,6 +1,8 @@
 import type { DashboardWidgetProps } from '@/lib/features/types';
+import { TodayPanel, contextFor } from './components/panels';
 
-/** Placeholder: replaced by the feature agent in phase 2. */
-export default function TodayPlaceholder(_props: DashboardWidgetProps) {
-  return null;
+/** Dashboard panel (see docs/features/dashboard.md). */
+export default async function Widget(props: DashboardWidgetProps) {
+  const ctx = await contextFor(props);
+  return ctx ? <TodayPanel ctx={ctx} /> : null;
 }

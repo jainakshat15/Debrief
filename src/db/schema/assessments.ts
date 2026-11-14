@@ -21,6 +21,16 @@ import { audienceKindEnum, difficultyEnum, idPk, timestamps, tstz } from './_sha
 
 /** Features `assignments` (assignments, assignment_audiences, submissions), `quizzes` (quiz_attempts), grades. */
 
+/** Kinds of files a student may upload to an assignment (empty list on the assignment = any document or image). */
+export const SUBMISSION_FILE_KINDS = ['pdf', 'image', 'document', 'spreadsheet', 'slides', 'text', 'zip'] as const;
+export type SubmissionFileKind = (typeof SUBMISSION_FILE_KINDS)[number];
+
+export interface RubricCriterion {
+  id: string;
+  label: string;
+  points: number;
+}
+
 export const ASSIGNMENT_STATUSES = ['draft', 'published', 'closed'] as const;
 export type AssignmentStatus = (typeof ASSIGNMENT_STATUSES)[number];
 export const assignmentStatusEnum = pgEnum('assignment_status', ASSIGNMENT_STATUSES);
@@ -49,6 +59,23 @@ export const assignments = pgTable(
     dueAt: tstz(),
     allowText: boolean().notNull().default(true),
     allowFiles: boolean().notNull().default(true),
+    /** File limits for submissions: max files, max size per file (MB), allowed kinds (empty = any document/image). */
+    maxFiles: integer().notNull().default(5),
+    maxFileMb: integer().notNull().default(20),
+    fileKinds: text()
+      .array()
+      .$type<SubmissionFileKind[]>()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    /** Late policy: accept late work (until `lateUntil`, or any time when null) with a penalty in percent. */
+    allowLate: boolean().notNull().default(false),
+    lateUntil: tstz(),
+    latePenaltyPct: integer().notNull().default(0),
+    /** Optional rubric; criterion points add up to (at most) `marks`. */
+    rubric: jsonb().$type<RubricCriterion[]>(),
+    /** When the automatic reminder to students who haven't submitted goes out (null = no reminder). */
+    remindAt: tstz(),
+    lastRemindedAt: tstz(),
     status: assignmentStatusEnum().notNull().default('draft'),
     /** Teacher's attachments (files ids). */
     attachmentFileIds: text()
@@ -67,6 +94,8 @@ export const assignments = pgTable(
     index('assignments_org_teacher_idx').on(t.orgId, t.teacherId),
     index('assignments_class_idx').on(t.classId),
     check('assignments_marks_nonneg', sql`${t.marks} >= 0`),
+    check('assignments_penalty_range', sql`${t.latePenaltyPct} between 0 and 100`),
+    check('assignments_file_limits', sql`${t.maxFiles} between 0 and 20 and ${t.maxFileMb} between 1 and 500`),
   ],
 );
 
@@ -124,10 +153,25 @@ export const submissions = pgTable(
     openedAt: tstz(),
     submittedAt: tstz(),
     late: boolean().notNull().default(false),
+    /** Number of times the student submitted (resubmissions count). */
+    attempts: integer().notNull().default(0),
+    /** Per-student deadline extension (overrides the assignment's dueAt and lateUntil). */
+    extendedDueAt: tstz(),
+    /** Late penalty in percent applied to this submission's grade (fixed at submit time). */
+    penaltyPct: integer().notNull().default(0),
+    /** Marks the teacher gave before the late penalty; `score` is the final mark after it. */
+    rawScore: real(),
     score: real(),
+    rubricScores: jsonb().$type<Record<string, number>>(),
     feedback: text(),
     gradedAt: tstz(),
     gradedById: text().references(() => users.id, { onDelete: 'set null' }),
+    returnedAt: tstz(),
+    /** Student asked the teacher to look at the grade again. */
+    regradeRequestedAt: tstz(),
+    regradeReason: text(),
+    regradeResolvedAt: tstz(),
+    remindedAt: tstz(),
     ...timestamps(),
   },
   (t) => [
