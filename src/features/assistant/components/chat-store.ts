@@ -97,7 +97,14 @@ export class ChatStore {
   async send(input: { message?: string; resumeActionId?: string; page: PageContext | null }): Promise<void> {
     if (this.state.streaming) return;
     const now = new Date().toISOString();
-    const bot: ChatMessage = { id: tempId('bot'), role: 'assistant', text: '', actions: [], tools: [], createdAt: now };
+    const bot: ChatMessage = {
+      id: tempId('bot'),
+      role: 'assistant',
+      text: '',
+      actions: [],
+      tools: [],
+      createdAt: now,
+    };
     const added: ChatMessage[] = input.message
       ? [{ id: tempId('me'), role: 'user', text: input.message, actions: [], tools: [], createdAt: now }, bot]
       : [bot];
@@ -105,7 +112,8 @@ export class ChatStore {
     const controller = new AbortController();
     this.abort = controller;
 
-    const fail = (error: ChatError) => this.patchMessage(bot.id, (m) => ({ ...m, error: friendlyError(error) }));
+    const fail = (error: ChatError) =>
+      this.patchMessage(bot.id, (m) => ({ ...m, error: friendlyError(error) }));
     try {
       const res = await fetch('/api/assistant/stream', {
         method: 'POST',
@@ -141,7 +149,10 @@ export class ChatStore {
       parser.end();
     } catch (error) {
       if (!(error instanceof DOMException && error.name === 'AbortError')) {
-        fail({ code: 'EXTERNAL_SERVICE', message: 'The connection dropped. Check your internet and try again.' });
+        fail({
+          code: 'EXTERNAL_SERVICE',
+          message: 'The connection dropped. Check your internet and try again.',
+        });
       }
     } finally {
       if (this.abort === controller) this.abort = null;
@@ -170,14 +181,20 @@ export class ChatStore {
         this.patchMessage(botId, (m) => {
           const exists = m.tools.some((t) => t.id === event.callId);
           const tool = { id: event.callId, label: event.label, status: event.status };
-          return { ...m, tools: exists ? m.tools.map((t) => (t.id === event.callId ? tool : t)) : [...m.tools, tool] };
+          return {
+            ...m,
+            tools: exists ? m.tools.map((t) => (t.id === event.callId ? tool : t)) : [...m.tools, tool],
+          };
         });
         break;
       case 'action':
         this.patchMessage(botId, (m) => ({ ...m, actions: [...m.actions, event.action] }));
         break;
       case 'error':
-        this.patchMessage(botId, (m) => ({ ...m, error: friendlyError({ code: event.code, message: event.message }) }));
+        this.patchMessage(botId, (m) => ({
+          ...m,
+          error: friendlyError({ code: event.code, message: event.message }),
+        }));
         break;
       case 'done':
         break;

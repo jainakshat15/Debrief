@@ -25,6 +25,7 @@ import {
 } from './actions';
 import type { AssistantStreamEvent } from './lib/types';
 import { ASSISTANT_TASK, prepareTurn, RATE_LIMITS, runTurn, type TurnInput } from './server/runtime';
+import { demoBrain } from './server/demo-brain';
 import { getThreadView, modelHistory, threadForTurn } from './server/threads';
 import { inputJsonSchema, offeredTools } from './server/tools';
 
@@ -75,7 +76,10 @@ const textOf = (events: AssistantStreamEvent[]) =>
 
 function proposeBatchPost(batchId: string, body = 'Class moves to 6pm on Thursday.') {
   registerAiFixture(ASSISTANT_TASK, [
-    { text: 'I will post it.', toolCalls: [{ name: 'messaging_post_to_batch', arguments: { batchId, body } }] },
+    {
+      text: 'I will post it.',
+      toolCalls: [{ name: 'messaging_post_to_batch', arguments: { batchId, body } }],
+    },
     { text: 'Check the card and press Do it.' },
     { text: 'Posted it.' },
   ]);
@@ -182,10 +186,15 @@ describe('streaming turn', () => {
       { text: 'Sorry, which batch?' },
     ]);
     const { thread } = await turn(ctx, { message: 'Post something' });
-    const actions = await getDb().select().from(assistantActions).where(eq(assistantActions.threadId, thread.id));
+    const actions = await getDb()
+      .select()
+      .from(assistantActions)
+      .where(eq(assistantActions.threadId, thread.id));
     expect(actions).toEqual([]);
     const history = await modelHistory(thread);
-    const tools = history.filter((m) => m.role === 'tool').map((m) => JSON.parse(m.content) as { error: string });
+    const tools = history
+      .filter((m) => m.role === 'tool')
+      .map((m) => JSON.parse(m.content) as { error: string });
     expect(tools[0]?.error).toContain('Invalid arguments');
     expect(tools[1]?.error).toContain('not available');
   });
@@ -198,7 +207,10 @@ describe('streaming turn', () => {
       await getDb()
         .insert(pricingSettings)
         .values({ id: 'default', aiBudgetOverrides: { [w.teacher.userId]: 1_000 } })
-        .onConflictDoUpdate({ target: pricingSettings.id, set: { aiBudgetOverrides: { [w.teacher.userId]: 1_000 } } });
+        .onConflictDoUpdate({
+          target: pricingSettings.id,
+          set: { aiBudgetOverrides: { [w.teacher.userId]: 1_000 } },
+        });
       await getDb().insert(aiUsage).values({
         userId: w.teacher.userId,
         orgId: w.teacher.orgId,
@@ -237,7 +249,9 @@ describe('streaming turn', () => {
           content: 'hi',
         })),
       );
-    await expect(prepareTurn(ctx, { message: 'one more', page: null })).rejects.toMatchObject({ code: 'RATE_LIMITED' });
+    await expect(prepareTurn(ctx, { message: 'one more', page: null })).rejects.toMatchObject({
+      code: 'RATE_LIMITED',
+    });
   });
 });
 
@@ -262,7 +276,10 @@ describe('confirm before acting', () => {
     expect(view?.details).toEqual([{ label: 'Batch', value: expect.stringMatching(/^Batch /) }]);
     expect(view?.fields.map((f) => f.path)).toEqual(['body']);
 
-    const [row] = await getDb().select().from(assistantActions).where(eq(assistantActions.threadId, thread.id));
+    const [row] = await getDb()
+      .select()
+      .from(assistantActions)
+      .where(eq(assistantActions.threadId, thread.id));
     expect(row?.status).toBe('proposed');
     expect(await batchChatMessages(w.teacher.orgId)).toEqual([]);
 
@@ -277,7 +294,10 @@ describe('confirm before acting', () => {
     const ctx = await w.asTeacher();
     proposeBatchPost(w.batchId);
     const { thread } = await turn(ctx, { message: 'Tell the batch class moves to 6pm' });
-    const [row] = await getDb().select().from(assistantActions).where(eq(assistantActions.threadId, thread.id));
+    const [row] = await getDb()
+      .select()
+      .from(assistantActions)
+      .where(eq(assistantActions.threadId, thread.id));
 
     const res = await confirmAssistantAction({ actionId: row!.id });
     expect(res.ok).toBe(true);
@@ -299,7 +319,9 @@ describe('confirm before acting', () => {
     const tool = last.messages.find((m) => m.role === 'tool');
     expect(JSON.parse(tool!.content)).toMatchObject({ status: 'done', data: { link: res.data.link } });
     expect(last.messages.at(-1)).toMatchObject({ role: 'user' });
-    expect(last.messages.at(-1)!.content).toMatch(/^\[App event, not typed by the teacher\] The teacher pressed Do it/);
+    expect(last.messages.at(-1)!.content).toMatch(
+      /^\[App event, not typed by the teacher\] The teacher pressed Do it/,
+    );
     const view = await getThreadView(ctx);
     expect(view?.messages.map((m) => m.role)).toEqual(['user', 'assistant', 'assistant']);
     expect(view?.messages[1]?.actions[0]?.status).toBe('done');
@@ -310,7 +332,10 @@ describe('confirm before acting', () => {
     const ctx = await w.asTeacher();
     proposeBatchPost(w.batchId);
     const { thread } = await turn(ctx, { message: 'Tell the batch' });
-    const [row] = await getDb().select().from(assistantActions).where(eq(assistantActions.threadId, thread.id));
+    const [row] = await getDb()
+      .select()
+      .from(assistantActions)
+      .where(eq(assistantActions.threadId, thread.id));
     const res = await cancelAssistantAction({ actionId: row!.id });
     expect(res.ok && res.data.status).toBe('cancelled');
     const confirm = await confirmAssistantAction({ actionId: row!.id });
@@ -323,13 +348,19 @@ describe('confirm before acting', () => {
     const ctx = await w.asTeacher();
     proposeBatchPost(w.batchId);
     const { thread } = await turn(ctx, { message: 'Tell the batch' });
-    const [row] = await getDb().select().from(assistantActions).where(eq(assistantActions.threadId, thread.id));
+    const [row] = await getDb()
+      .select()
+      .from(assistantActions)
+      .where(eq(assistantActions.threadId, thread.id));
 
     const bad = await updateAssistantAction({ actionId: row!.id, input: { batchId: w.batchId, body: '' } });
     expect(bad.ok ? null : bad.error.code).toBe('VALIDATION');
     expect(bad.ok ? null : bad.error.fieldErrors?.body).toBeDefined();
 
-    const good = await updateAssistantAction({ actionId: row!.id, input: { batchId: w.batchId, body: 'See you at 7pm' } });
+    const good = await updateAssistantAction({
+      actionId: row!.id,
+      input: { batchId: w.batchId, body: 'See you at 7pm' },
+    });
     expect(good.ok && good.data.summary).toBe('Post in the batch chat: “See you at 7pm”');
     const done = await confirmAssistantAction({ actionId: row!.id });
     expect(done.ok).toBe(true);
@@ -341,9 +372,17 @@ describe('confirm before acting', () => {
     const ctx = await w.asTeacher();
     proposeBatchPost(w.batchId);
     const { thread } = await turn(ctx, { message: 'Tell the batch' });
-    const [row] = await getDb().select().from(assistantActions).where(eq(assistantActions.threadId, thread.id));
+    const [row] = await getDb()
+      .select()
+      .from(assistantActions)
+      .where(eq(assistantActions.threadId, thread.id));
 
-    await setTeacherFeatures(w.teacher.userId, ['assistant', 'scheduling', 'notifications', 'student_portal']);
+    await setTeacherFeatures(w.teacher.userId, [
+      'assistant',
+      'scheduling',
+      'notifications',
+      'student_portal',
+    ]);
     actAs(w.teacher.user, { workspace: w.teacher.orgId });
     const res = await confirmAssistantAction({ actionId: row!.id });
     expect(res.ok ? null : res.error.code).toBe('FEATURE_DISABLED');
@@ -369,13 +408,67 @@ describe('confirm before acting', () => {
     expect(card && card.type === 'action' && card.action.details).toEqual([
       { label: 'Batch', value: 'One is not in this workspace', warn: true },
     ]);
-    const [row] = await getDb().select().from(assistantActions).where(eq(assistantActions.threadId, thread.id));
+    const [row] = await getDb()
+      .select()
+      .from(assistantActions)
+      .where(eq(assistantActions.threadId, thread.id));
     const res = await confirmAssistantAction({ actionId: row!.id });
     expect(res.ok ? null : res.error.code).toBe('NOT_FOUND');
     const [after] = await getDb().select().from(assistantActions).where(eq(assistantActions.id, row!.id));
     expect(after?.status).toBe('failed');
     expect(after?.error).toBe('Batch not found.');
     expect(await batchChatMessages(other.teacher.orgId)).toEqual([]);
+  });
+});
+
+describe('offline demo brain (fake provider)', () => {
+  it('drives a whole conversation: propose, confirm, follow up, then answer from tool data with links', async () => {
+    const w = await world();
+    const ctx = await w.asTeacher();
+    registerAiFixture(ASSISTANT_TASK, (req) => demoBrain(req));
+
+    const first = await turn(ctx, { message: 'Schedule a class tomorrow at 5pm' });
+    const card = first.events.find((e) => e.type === 'action');
+    expect(card?.type === 'action' && card.action.tool).toBe('scheduling_schedule_class');
+    const actionId = card?.type === 'action' ? card.action.id : '';
+    const done = await confirmAssistantAction({ actionId });
+    expect(done.ok && done.data.status).toBe('done');
+    expect(done.ok && done.data.link).toMatch(/^\/teach\/classes\/cls_/);
+
+    const follow = await turn(ctx, { threadId: first.thread.id, resumeActionId: actionId });
+    expect(textOf(follow.events)).toMatch(/^Done\. \[Open it\]\(\/teach\/classes\/cls_\w+\) to check\.$/);
+
+    const week = await turn(ctx, { threadId: first.thread.id, message: "What's on this week?" });
+    expect(textOf(week.events)).toMatch(
+      /\*\*1 class\*\* coming up:\n\n- \[.+ class\]\(\/teach\/classes\/cls_\w+\)/,
+    );
+  });
+});
+
+describe('fixable refusals', () => {
+  it('keeps the card open with the reason when the feature refuses (a clash), so Change can fix it', async () => {
+    const w = await world();
+    const ctx = await w.asTeacher();
+    registerAiFixture(ASSISTANT_TASK, (req) => demoBrain(req));
+    const ids: string[] = [];
+    for (let i = 0; i < 2; i++) {
+      const { events } = await turn(ctx, { message: 'Schedule a class tomorrow at 5pm' });
+      const card = events.find((e) => e.type === 'action');
+      ids.push(card?.type === 'action' ? card.action.id : '');
+    }
+    expect((await confirmAssistantAction({ actionId: ids[0]! })).ok).toBe(true);
+    const clash = await confirmAssistantAction({ actionId: ids[1]! });
+    expect(clash.ok ? null : clash.error.code).toBe('CONFLICT');
+    const [row] = await getDb().select().from(assistantActions).where(eq(assistantActions.id, ids[1]!));
+    expect(row?.status).toBe('proposed');
+    expect(row?.error).toContain('already has');
+
+    const moved = await updateAssistantAction({
+      actionId: ids[1]!,
+      input: { ...(row!.input as Record<string, unknown>), time: '19:00' },
+    });
+    expect(moved.ok && moved.data.error).toBeNull();
+    expect((await confirmAssistantAction({ actionId: ids[1]! })).ok).toBe(true);
   });
 });
 
@@ -386,17 +479,25 @@ describe('tenant isolation', () => {
     const ctxA = await a.asTeacher();
     proposeBatchPost(a.batchId);
     const { thread } = await turn(ctxA, { message: 'Tell the batch' });
-    const [row] = await getDb().select().from(assistantActions).where(eq(assistantActions.threadId, thread.id));
+    const [row] = await getDb()
+      .select()
+      .from(assistantActions)
+      .where(eq(assistantActions.threadId, thread.id));
 
     const ctxB = await b.asTeacher();
     expect(await getThreadView(ctxB)).toBeNull();
-    await expect(prepareTurn(ctxB, { threadId: thread.id, message: 'hi', page: null })).rejects.toMatchObject({
-      code: 'NOT_FOUND',
-    });
+    await expect(prepareTurn(ctxB, { threadId: thread.id, message: 'hi', page: null })).rejects.toMatchObject(
+      {
+        code: 'NOT_FOUND',
+      },
+    );
     expect((await confirmAssistantAction({ actionId: row!.id })).ok).toBe(false);
     const cancel = await cancelAssistantAction({ actionId: row!.id });
     expect(cancel.ok ? null : cancel.error.code).toBe('NOT_FOUND');
-    const update = await updateAssistantAction({ actionId: row!.id, input: { batchId: a.batchId, body: 'x' } });
+    const update = await updateAssistantAction({
+      actionId: row!.id,
+      input: { batchId: a.batchId, body: 'x' },
+    });
     expect(update.ok ? null : update.error.code).toBe('NOT_FOUND');
     const [after] = await getDb().select().from(assistantActions).where(eq(assistantActions.id, row!.id));
     expect(after?.status).toBe('proposed');

@@ -28,12 +28,20 @@ function zonedNow(now: Date, timeZone: string) {
   }).formatToParts(now);
   const get = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
   const hour = get('hour') === '24' ? '00' : get('hour');
-  return { date: `${get('year')}-${get('month')}-${get('day')}`, weekday: get('weekday'), time: `${hour}:${get('minute')}` };
+  return {
+    date: `${get('year')}-${get('month')}-${get('day')}`,
+    weekday: get('weekday'),
+    time: `${hour}:${get('minute')}`,
+  };
 }
 
 /** Removes characters that could fake prompt structure from names typed by people. */
 function clean(text: string, max = 80): string {
-  return text.replace(/[\r\n\t`<>{}[\]]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+  return text
+    .replace(/[\r\n\t`<>{}[\]]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, max);
 }
 
 export function buildSystemPrompt(input: PromptInput): string {

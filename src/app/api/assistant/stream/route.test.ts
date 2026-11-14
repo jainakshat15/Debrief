@@ -87,7 +87,9 @@ describe('POST /api/assistant/stream', () => {
     const tc = await teacher();
     expect((await post({ page: null })).status).toBe(422);
     expect((await post({ message: 'x'.repeat(5000), page: null })).status).toBe(422);
-    expect((await post({ message: 'hi', page: { path: 'evil', page: 'class', entityId: null } })).status).toBe(422);
+    expect(
+      (await post({ message: 'hi', page: { path: 'evil', page: 'class', entityId: null } })).status,
+    ).toBe(422);
     const missing = await post({ threadId: 'ath_01jd3abcdefghjkmnpqrstvwxy', message: 'hi', page: null });
     expect(missing.status).toBe(404);
 

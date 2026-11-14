@@ -41,7 +41,11 @@ function summarize(tool: AssistantTool, input: unknown): string {
   return actionTitle(tool.name);
 }
 
-export async function actionViews(ctx: TeacherContext, rows: ActionRow[], db: Db = getDb()): Promise<ActionView[]> {
+export async function actionViews(
+  ctx: TeacherContext,
+  rows: ActionRow[],
+  db: Db = getDb(),
+): Promise<ActionView[]> {
   if (!rows.length) return [];
   const names = await resolveNames(
     ctx.orgId,
@@ -137,12 +141,17 @@ async function viewOf(ctx: TeacherContext, row: ActionRow, db: Db): Promise<Acti
 }
 
 /** "Do it": runs the proposed action once. Throws (and records `failed`) when the feature's action fails. */
-export async function confirmAction(ctx: TeacherContext, actionId: string, db: Db = getDb()): Promise<ActionView> {
+export async function confirmAction(
+  ctx: TeacherContext,
+  actionId: string,
+  db: Db = getDb(),
+): Promise<ActionView> {
   const row = await loadOwn(ctx, actionId, db);
   requireProposed(row);
   const tool = gatedTool(ctx, row);
   const parsed = tool.input.safeParse(row.input);
-  if (!parsed.success) throw fromZodError(parsed.error, 'Some details are missing or wrong. Use Change to fix them.');
+  if (!parsed.success)
+    throw fromZodError(parsed.error, 'Some details are missing or wrong. Use Change to fix them.');
 
   // Claim it atomically so a double click (or two tabs) cannot run it twice.
   const [claimed] = await db
@@ -156,23 +165,39 @@ export async function confirmAction(ctx: TeacherContext, actionId: string, db: D
     const result = await tool.run(parsed.data, ctx);
     const [done] = await db
       .update(assistantActions)
-      .set({ status: 'done', result: toStorable(result) as object, completedAt: new Date(), updatedAt: new Date() })
+      .set({
+        status: 'done',
+        result: toStorable(result) as object,
+        completedAt: new Date(),
+        updatedAt: new Date(),
+      })
       .where(eq(assistantActions.id, row.id))
       .returning();
     await track(ctx, 'assistant.action_done', { tool: tool.name });
     return viewOf(ctx, done!, db);
   } catch (error) {
     const publicError = toPublicError(error);
-    if (!isAppError(error)) logger.error({ err: errorForLog(error), tool: tool.name }, 'assistant: action failed');
+    if (!isAppError(error))
+      logger.error({ err: errorForLog(error), tool: tool.name }, 'assistant: action failed');
+    // Fixable refusals (a clash, a bad value) leave the card open so the teacher can Change it and try again.
+    const fixable = isAppError(error) && (error.code === 'VALIDATION' || error.code === 'CONFLICT');
     await db
       .update(assistantActions)
-      .set({ status: 'failed', error: publicError.message, completedAt: new Date(), updatedAt: new Date() })
+      .set(
+        fixable
+          ? { status: 'proposed', confirmedAt: null, error: publicError.message, updatedAt: new Date() }
+          : { status: 'failed', error: publicError.message, completedAt: new Date(), updatedAt: new Date() },
+      )
       .where(eq(assistantActions.id, row.id));
     throw error;
   }
 }
 
-export async function cancelAction(ctx: TeacherContext, actionId: string, db: Db = getDb()): Promise<ActionView> {
+export async function cancelAction(
+  ctx: TeacherContext,
+  actionId: string,
+  db: Db = getDb(),
+): Promise<ActionView> {
   const row = await loadOwn(ctx, actionId, db);
   requireProposed(row);
   const [cancelled] = await db
@@ -198,7 +223,7 @@ export async function updateActionInput(
   if (!parsed.success) throw fromZodError(parsed.error, 'Check the highlighted details.');
   const [updated] = await db
     .update(assistantActions)
-    .set({ input: input, summary: summarize(tool, parsed.data), updatedAt: new Date() })
+    .set({ input: input, summary: summarize(tool, parsed.data), error: null, updatedAt: new Date() })
     .where(and(eq(assistantActions.id, row.id), eq(assistantActions.status, 'proposed')))
     .returning();
   if (!updated) throw conflict('This action already changed.');

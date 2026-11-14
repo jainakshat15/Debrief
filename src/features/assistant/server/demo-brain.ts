@@ -33,7 +33,8 @@ function systemText(req: Request): string {
 
 function batchesOf(system: string): Batch[] {
   const out: Batch[] = [];
-  for (const m of system.matchAll(/^- (.+) \(id: (bat_[0-9A-Za-z_-]+),/gm)) out.push({ name: m[1]!, id: m[2]! });
+  for (const m of system.matchAll(/^- (.+) \(id: (bat_[0-9A-Za-z_-]+),/gm))
+    out.push({ name: m[1]!, id: m[2]! });
   return out;
 }
 
@@ -97,7 +98,9 @@ function itemLine(item: unknown): string {
   const r = item as Record<string, unknown>;
   const title = str(r.title) ?? str(r.name) ?? str(r.student) ?? str(r.subject) ?? str(r.topic) ?? 'Item';
   const link =
-    str(r.link) ?? (str(r.studentId) ? `/teach/students/${String(r.studentId)}` : null) ?? (str(r.id)?.startsWith('cls_') ? `/teach/classes/${String(r.id)}` : null);
+    str(r.link) ??
+    (str(r.studentId) ? `/teach/students/${String(r.studentId)}` : null) ??
+    (str(r.id)?.startsWith('cls_') ? `/teach/classes/${String(r.id)}` : null);
   const head = link && link.startsWith('/teach') ? `[${title}](${link})` : `**${title}**`;
   const extras: string[] = [];
   for (const key of ['when', 'status', 'kind', 'preview']) {
@@ -107,7 +110,8 @@ function itemLine(item: unknown): string {
   if (typeof r.unread === 'number' && r.unread > 0) extras.push(`${r.unread} unread`);
   if (Array.isArray(r.batches) && r.batches.length) extras.push(r.batches.join(', '));
   if (Array.isArray(r.reasons) && r.reasons.length) extras.push(r.reasons.slice(0, 2).join('; '));
-  if (typeof r.taught === 'number' && typeof r.total === 'number') extras.push(`${r.taught} of ${r.total} topics taught`);
+  if (typeof r.taught === 'number' && typeof r.total === 'number')
+    extras.push(`${r.taught} of ${r.total} topics taught`);
   if (Array.isArray(r.notYet) && r.notYet.length) extras.push(`next: ${String(r.notYet[0])}`);
   if (r.late === true) extras.push('late');
   return `- ${head}${extras.length ? ` · ${extras.join(' · ')}` : ''}`;
@@ -153,31 +157,50 @@ function renderData(tool: string, data: unknown): string {
   return 'Done.';
 }
 
-function afterTools(results: ToolResult[], userText: string, batches: Batch[], has: (t: string) => boolean): FakeResponse {
+function afterTools(
+  results: ToolResult[],
+  userText: string,
+  batches: Batch[],
+  has: (t: string) => boolean,
+): FakeResponse {
   const proposed = results.filter((r) => r.status === 'proposed');
   if (proposed.length > 1) {
     return {
       text: `Here is the plan as **${proposed.length} steps**. Nothing is scheduled yet: approve each step, or press **Do all**.`,
     };
   }
-  if (proposed.length === 1) return { text: 'Here is what I will do. Check the details and press **Do it** when it looks right.' };
+  if (proposed.length === 1)
+    return { text: 'Here is what I will do. Check the details and press **Do it** when it looks right.' };
 
   // Two-step request: "remind students who haven't submitted" → look up assignments, then propose reminders.
   const status = results.find((r) => r.tool === 'assignments_status' && Array.isArray(r.data));
   if (status && /remind/i.test(userText) && has('assignments_remind_missing')) {
-    const rows = status.data as { id?: string; title?: string; status?: string; counts?: Record<string, number> }[];
+    const rows = status.data as {
+      id?: string;
+      title?: string;
+      status?: string;
+      counts?: Record<string, number>;
+    }[];
     const target = rows.find((r) => r.status !== 'draft' && (r.counts?.missing ?? 1) > 0) ?? rows[0];
-    if (target?.id) return { toolCalls: [{ name: 'assignments_remind_missing', arguments: { assignmentId: target.id } }] };
+    if (target?.id)
+      return { toolCalls: [{ name: 'assignments_remind_missing', arguments: { assignmentId: target.id } }] };
     return { text: 'You have no shared assignments with work missing.' };
   }
   void batches;
   const errors = results.filter((r) => r.error);
   if (errors.length && errors.length === results.length) {
     const e = errors[0]!.error;
-    const message = typeof e === 'string' ? e : (e as { message?: string }).message ?? 'something went wrong';
+    const message =
+      typeof e === 'string' ? e : ((e as { message?: string }).message ?? 'something went wrong');
     return { text: `I couldn't get that: ${message}` };
   }
-  return { text: results.filter((r) => 'data' in r).map((r) => renderData(r.tool, r.data)).join('\n\n') || 'Done.' };
+  return {
+    text:
+      results
+        .filter((r) => 'data' in r)
+        .map((r) => renderData(r.tool, r.data))
+        .join('\n\n') || 'Done.',
+  };
 }
 
 // ---------------------------------------------------------------- understanding a request
@@ -197,16 +220,25 @@ function answerRequest(req: Request, text: string): FakeResponse {
   const batches = batchesOf(system);
   const today = todayOf(system);
   const needs = (tool: string, what: string): FakeResponse | null =>
-    has(tool) ? null : { text: `I can’t do that here: ${what} isn’t turned on for you. You can turn it on in Settings → Features.` };
+    has(tool)
+      ? null
+      : {
+          text: `I can’t do that here: ${what} isn’t turned on for you. You can turn it on in Settings → Features.`,
+        };
 
   if (/^(hi|hello|hey|help|what can you do)\b/.test(t.trim())) return { text: HELP };
 
   if (/falling behind|at risk|struggling|needs? attention/.test(t)) {
-    return needs('student_insights_falling_behind', 'Student insights') ?? call('student_insights_falling_behind', {});
+    return (
+      needs('student_insights_falling_behind', 'Student insights') ??
+      call('student_insights_falling_behind', {})
+    );
   }
   if (/remind/.test(t)) return needs('assignments_status', 'Assignments') ?? call('assignments_status', {});
   if (/grad(e|ing)|to mark/.test(t)) {
-    return needs('assignments_work_to_grade', 'Assignments') ?? call('assignments_work_to_grade', { limit: 10 });
+    return (
+      needs('assignments_work_to_grade', 'Assignments') ?? call('assignments_work_to_grade', { limit: 10 })
+    );
   }
   if (/private note|add a note/.test(t)) {
     const studentId = pageEntity(system, 'stu');
@@ -226,7 +258,10 @@ function answerRequest(req: Request, text: string): FakeResponse {
     );
   }
   if (/invited|this class/.test(t) && pageEntity(system, 'cls')) {
-    return needs('scheduling_get_class', 'Classes') ?? call('scheduling_get_class', { classId: pageEntity(system, 'cls') });
+    return (
+      needs('scheduling_get_class', 'Classes') ??
+      call('scheduling_get_class', { classId: pageEntity(system, 'cls') })
+    );
   }
   if (/\bplan\b/.test(t)) {
     const blocked = needs('scheduling_schedule_class', 'Classes and calendar');
@@ -275,11 +310,16 @@ function answerRequest(req: Request, text: string): FakeResponse {
     const quoted = /["“]([^"”]{3,})["”]/.exec(text)?.[1];
     return call('messaging_post_to_batch', {
       batchId: batch.id,
-      body: quoted ?? 'Hi everyone! A quick reminder to review the notes from our last class before the next one.',
+      body:
+        quoted ??
+        'Hi everyone! A quick reminder to review the notes from our last class before the next one.',
     });
   }
   if (/unread|chats|messages|inbox/.test(t)) {
-    return needs('messaging_list_chats', 'Messages') ?? call('messaging_list_chats', { unreadOnly: /unread/.test(t) });
+    return (
+      needs('messaging_list_chats', 'Messages') ??
+      call('messaging_list_chats', { unreadOnly: /unread/.test(t) })
+    );
   }
   if (/teach next|syllabus|covered|coverage/.test(t)) {
     const blocked = needs('syllabus_coverage', 'Syllabus');
@@ -306,7 +346,10 @@ export function demoBrain(req: Request): FakeResponse {
   const has = (t: string) => (req.tools ?? []).some((x) => x.name === t);
 
   if (user.startsWith('[App event')) {
-    if (/but it failed/.test(user)) return { text: 'That didn’t work, so nothing changed. Use Change to fix the details, or ask me again.' };
+    if (/but it failed/.test(user))
+      return {
+        text: 'That didn’t work, so nothing changed. Use Change to fix the details, or ask me again.',
+      };
     const link = /Link: (\/teach\S*?)\.?\s/.exec(`${user} `)?.[1];
     return { text: link ? `Done. [Open it](${link}) to check.` : 'Done.' };
   }

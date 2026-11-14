@@ -88,7 +88,11 @@ function has(features: Iterable<string>) {
 }
 
 /** Up to four chips: page-specific first, then general ones. */
-export function suggestionsFor(page: PageKind, features: Iterable<string>, batchName?: string | null): string[] {
+export function suggestionsFor(
+  page: PageKind,
+  features: Iterable<string>,
+  batchName?: string | null,
+): string[] {
   const ok = has(features);
   const batch = batchName || 'my batch';
   const out: string[] = [];

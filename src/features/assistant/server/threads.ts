@@ -1,11 +1,6 @@
 import 'server-only';
 import { and, asc, desc, eq, gte, inArray, isNull, sql } from 'drizzle-orm';
-import {
-  assistantActions,
-  assistantMessages,
-  assistantThreads,
-  type StoredToolCall,
-} from '@/db/schema';
+import { assistantActions, assistantMessages, assistantThreads, type StoredToolCall } from '@/db/schema';
 import type { AiMessage } from '@/lib/ai';
 import type { TeacherContext } from '@/lib/context';
 import { getDb, type Db } from '@/lib/db';
@@ -156,7 +151,10 @@ function actionToolContent(action: ActionRow): string {
  */
 export async function modelHistory(thread: ThreadRow, db: Db = getDb()): Promise<AiMessage[]> {
   const { messages, actions } = await threadRows(thread.id, thread.orgId, db);
-  const byCall = new Map(actions.filter((a) => a.toolCallId).map((a) => [a.toolCallId!, a]));
+  // Keyed by assistant message + call id: providers (and the fake) may reuse call ids across turns.
+  const byCall = new Map(
+    actions.filter((a) => a.toolCallId && a.messageId).map((a) => [`${a.messageId}:${a.toolCallId}`, a]),
+  );
   let rows = messages.slice(-HISTORY_ROWS);
   const start = rows.findIndex((m) => m.role === 'user' || m.role === 'system');
   rows = start === -1 ? [] : rows.slice(start);
@@ -168,14 +166,22 @@ export async function modelHistory(thread: ThreadRow, db: Db = getDb()): Promise
       out.push({ role: 'user', content: m.content });
     } else if (m.role === 'assistant') {
       const calls = m.toolCalls ?? [];
-      out.push(calls.length ? { role: 'assistant', content: m.content, toolCalls: calls } : { role: 'assistant', content: m.content });
+      out.push(
+        calls.length
+          ? { role: 'assistant', content: m.content, toolCalls: calls }
+          : { role: 'assistant', content: m.content },
+      );
       const answered = new Set<string>();
       while (rows[i + 1]?.role === 'tool') {
         const t = rows[++i]!;
         if (!t.toolCallId || answered.has(t.toolCallId)) continue;
         answered.add(t.toolCallId);
-        const action = byCall.get(t.toolCallId);
-        out.push({ role: 'tool', toolCallId: t.toolCallId, content: action ? actionToolContent(action) : t.content });
+        const action = byCall.get(`${m.id}:${t.toolCallId}`);
+        out.push({
+          role: 'tool',
+          toolCallId: t.toolCallId,
+          content: action ? actionToolContent(action) : t.content,
+        });
       }
       for (const call of calls) {
         if (answered.has(call.id)) continue;
@@ -192,7 +198,11 @@ export async function modelHistory(thread: ThreadRow, db: Db = getDb()): Promise
 }
 
 /** The thread as the chat UI shows it: user bubbles and assistant bubbles (one per turn) with their action cards. */
-export async function threadView(ctx: TeacherContext, thread: ThreadRow, db: Db = getDb()): Promise<ThreadView> {
+export async function threadView(
+  ctx: TeacherContext,
+  thread: ThreadRow,
+  db: Db = getDb(),
+): Promise<ThreadView> {
   const { messages, actions } = await threadRows(thread.id, ctx.orgId, db);
   const views = await actionViews(ctx, actions, db);
   const byMessage = new Map<string, typeof views>();
@@ -205,10 +215,24 @@ export async function threadView(ctx: TeacherContext, thread: ThreadRow, db: Db 
   for (const m of messages) {
     if (m.role === 'user') {
       bot = null;
-      out.push({ id: m.id, role: 'user', text: m.content, actions: [], tools: [], createdAt: m.createdAt.toISOString() });
+      out.push({
+        id: m.id,
+        role: 'user',
+        text: m.content,
+        actions: [],
+        tools: [],
+        createdAt: m.createdAt.toISOString(),
+      });
     } else if (m.role === 'assistant') {
       if (!bot) {
-        bot = { id: m.id, role: 'assistant', text: '', actions: [], tools: [], createdAt: m.createdAt.toISOString() };
+        bot = {
+          id: m.id,
+          role: 'assistant',
+          text: '',
+          actions: [],
+          tools: [],
+          createdAt: m.createdAt.toISOString(),
+        };
         out.push(bot);
       }
       if (m.content.trim()) bot.text = bot.text ? `${bot.text}\n\n${m.content}` : m.content;

@@ -11,7 +11,10 @@ const DATE_PATTERN = '^\\d{4}-\\d{2}-\\d{2}$';
 const MAX_FIELDS = 12;
 
 function label(key: string): string {
-  const spaced = key.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/_/g, ' ').toLowerCase();
+  const spaced = key
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replace(/_/g, ' ')
+    .toLowerCase();
   const text = spaced
     .replace(/\bmin\b/, '(minutes)')
     .replace(/\bai\b/, 'AI')
@@ -55,8 +58,10 @@ function collect(schema: Json, value: unknown, prefix: string, depth: number, ou
     if (out.length >= MAX_FIELDS || isIdKey(key)) continue;
     const prop = unwrap(raw);
     const path = prefix ? `${prefix}.${key}` : key;
-    if (prop.type === 'object' && depth === 0) {
-      collect(prop, current[key], path, depth + 1, out);
+    if (prop.type === 'object') {
+      // Only objects the proposal actually filled in (e.g. assignment `fields`), never optional extras.
+      if (depth === 0 && current[key] && typeof current[key] === 'object')
+        collect(prop, current[key], path, 1, out);
       continue;
     }
     const type = fieldType(prop);
@@ -82,7 +87,12 @@ function collect(schema: Json, value: unknown, prefix: string, depth: number, ou
 export function editableFields(inputSchema: Json, input: unknown): EditableField[] {
   const out: EditableField[] = [];
   collect(unwrap(inputSchema), input, '', 0, out);
-  return out;
+  // What it is called comes first (title, name, message), then everything else in schema order.
+  const lead = (f: EditableField) => (/^(title|name|body|text)$/.test(f.path.split('.').pop() ?? '') ? 0 : 1);
+  return out
+    .map((f, i) => ({ f, i }))
+    .sort((a, b) => lead(a.f) - lead(b.f) || a.i - b.i)
+    .map((x) => x.f);
 }
 
 /** Returns a copy of `input` with the edited values set at their dot paths (only paths of `fields`). */

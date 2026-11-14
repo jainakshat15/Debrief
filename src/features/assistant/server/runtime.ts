@@ -56,7 +56,9 @@ export async function teacherBatches(ctx: TeacherContext, db: Db = getDb()) {
     })
     .from(batches)
     .innerJoin(batchTeachers, eq(batchTeachers.batchId, batches.id))
-    .where(and(eq(batches.orgId, ctx.orgId), eq(batchTeachers.userId, ctx.userId), isNull(batches.archivedAt)))
+    .where(
+      and(eq(batches.orgId, ctx.orgId), eq(batchTeachers.userId, ctx.userId), isNull(batches.archivedAt)),
+    )
     .orderBy(asc(batches.name))
     .limit(30);
 }
@@ -105,7 +107,9 @@ async function handleToolCall(
   }
   const parsed = tool.input.safeParse(args);
   if (!parsed.success) {
-    const issues = parsed.error.issues.slice(0, 8).map((i) => `${i.path.join('.') || '(input)'}: ${i.message}`);
+    const issues = parsed.error.issues
+      .slice(0, 8)
+      .map((i) => `${i.path.join('.') || '(input)'}: ${i.message}`);
     await reply({ error: 'Invalid arguments. Fix them and call the tool again.', issues });
     return;
   }
@@ -129,7 +133,8 @@ async function handleToolCall(
     await reply({ data: data ?? null });
     emit({ type: 'tool', callId: call.id, label, status: 'done' });
   } catch (error) {
-    if (!isAppError(error)) logger.error({ err: errorForLog(error), tool: tool.name }, 'assistant: read tool failed');
+    if (!isAppError(error))
+      logger.error({ err: errorForLog(error), tool: tool.name }, 'assistant: read tool failed');
     const pub = toPublicError(error);
     await reply({ error: { code: pub.code, message: pub.message } });
     emit({ type: 'tool', callId: call.id, label, status: 'error' });
@@ -187,7 +192,9 @@ export function runTurn(
             messages,
             temperature: 0.3,
             maxTokens: 1_500,
-            ...(aiTools.length ? { tools: aiTools, toolChoice: last ? ('none' as const) : ('auto' as const) } : {}),
+            ...(aiTools.length
+              ? { tools: aiTools, toolChoice: last ? ('none' as const) : ('auto' as const) }
+              : {}),
             ...(options.signal ? { signal: options.signal } : {}),
           });
           let text = '';

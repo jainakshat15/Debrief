@@ -3,6 +3,22 @@ import type { AiMessage } from '@/lib/ai';
 import { pageContextFrom } from '../lib/page-context';
 import { demoBrain } from './demo-brain';
 import { appEventMessage, buildSystemPrompt } from './prompt';
+import { toolMessage } from './tools';
+
+describe('tool messages', () => {
+  it('wraps results as untrusted data and shortens long lists to stay valid JSON', () => {
+    const small = JSON.parse(toolMessage('x_list', { data: [1, 2] })) as Record<string, unknown>;
+    expect(small).toEqual({ type: 'tool_result', tool: 'x_list', untrusted_data: true, data: [1, 2] });
+    const rows = Array.from({ length: 400 }, (_, i) => ({ id: i, title: `Class ${i} `.repeat(10) }));
+    const text = toolMessage('x_list', { data: { timeZone: 'UTC', classes: rows } });
+    expect(text.length).toBeLessThanOrEqual(12_000);
+    const parsed = JSON.parse(text) as { data: { classes: unknown[]; timeZone: string }; truncated: string };
+    expect(parsed.data.timeZone).toBe('UTC');
+    expect(parsed.data.classes.length).toBeGreaterThan(10);
+    expect(parsed.data.classes.length).toBeLessThan(400);
+    expect(parsed.truncated).toContain('first part');
+  });
+});
 
 const BATCH = 'bat_01jd3abcdefghjkmnpqrstvwxy';
 const STU = 'stu_01jd3abcdefghjkmnpqrstvwxy';
@@ -67,19 +83,31 @@ describe('system prompt', () => {
 describe('demo brain (offline fake model)', () => {
   it('schedules a class for the named batch tomorrow at the asked time', () => {
     const res = demoBrain(
-      req([{ role: 'user', content: 'Schedule a class tomorrow at 5pm for DSA Batch 7' }], ['scheduling_schedule_class']),
+      req(
+        [{ role: 'user', content: 'Schedule a class tomorrow at 5pm for DSA Batch 7' }],
+        ['scheduling_schedule_class'],
+      ),
     );
     expect(res.toolCalls).toEqual([
       {
         name: 'scheduling_schedule_class',
-        arguments: { title: 'DSA Batch 7 class', date: '2026-11-16', time: '17:00', durationMin: 60, batchIds: [BATCH] },
+        arguments: {
+          title: 'DSA Batch 7 class',
+          date: '2026-11-16',
+          time: '17:00',
+          durationMin: 60,
+          batchIds: [BATCH],
+        },
       },
     ]);
   });
 
   it('plans several classes on Mondays and Wednesdays as one proposal set', () => {
     const res = demoBrain(
-      req([{ role: 'user', content: 'Plan the next chapter for DSA Batch 7 on Mon/Wed at 6pm' }], ['scheduling_schedule_class']),
+      req(
+        [{ role: 'user', content: 'Plan the next chapter for DSA Batch 7 on Mon/Wed at 6pm' }],
+        ['scheduling_schedule_class'],
+      ),
     );
     expect(res.toolCalls?.map((c) => (c.arguments as { date: string }).date)).toEqual([
       '2026-11-16',
@@ -89,7 +117,9 @@ describe('demo brain (offline fake model)', () => {
   });
 
   it('only calls offered tools and explains when a feature is off', () => {
-    const res = demoBrain(req([{ role: 'user', content: 'Who is falling behind?' }], ['messaging_list_chats']));
+    const res = demoBrain(
+      req([{ role: 'user', content: 'Who is falling behind?' }], ['messaging_list_chats']),
+    );
     expect(res.toolCalls).toBeUndefined();
     expect(res.text).toContain('Student insights isn’t turned on');
   });
@@ -100,7 +130,11 @@ describe('demo brain (offline fake model)', () => {
       req(
         [
           { role: 'user', content: 'Show my unread chats' },
-          { role: 'assistant', content: '', toolCalls: [{ id: 'c1', name: 'messaging_list_chats', arguments: '{}' }] },
+          {
+            role: 'assistant',
+            content: '',
+            toolCalls: [{ id: 'c1', name: 'messaging_list_chats', arguments: '{}' }],
+          },
           { role: 'tool', toolCallId: 'c1', content: JSON.stringify({ tool: 'messaging_list_chats', data }) },
         ],
         ['messaging_list_chats'],
@@ -112,8 +146,16 @@ describe('demo brain (offline fake model)', () => {
       req(
         [
           { role: 'user', content: 'Post an update to DSA Batch 7' },
-          { role: 'assistant', content: '', toolCalls: [{ id: 'c1', name: 'messaging_post_to_batch', arguments: '{}' }] },
-          { role: 'tool', toolCallId: 'c1', content: JSON.stringify({ tool: 'messaging_post_to_batch', status: 'proposed' }) },
+          {
+            role: 'assistant',
+            content: '',
+            toolCalls: [{ id: 'c1', name: 'messaging_post_to_batch', arguments: '{}' }],
+          },
+          {
+            role: 'tool',
+            toolCallId: 'c1',
+            content: JSON.stringify({ tool: 'messaging_post_to_batch', status: 'proposed' }),
+          },
         ],
         ['messaging_post_to_batch'],
       ),
@@ -124,7 +166,14 @@ describe('demo brain (offline fake model)', () => {
   it('confirms a finished action with its link', () => {
     const res = demoBrain(
       req(
-        [{ role: 'user', content: appEventMessage('The teacher pressed Do it on "x" (action a); it is done. Link: /teach/classes/cls_1 Confirm it.') }],
+        [
+          {
+            role: 'user',
+            content: appEventMessage(
+              'The teacher pressed Do it on "x" (action a); it is done. Link: /teach/classes/cls_1 Confirm it.',
+            ),
+          },
+        ],
         [],
       ),
     );

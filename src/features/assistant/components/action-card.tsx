@@ -23,10 +23,17 @@ function Details({ action }: { action: ActionView }) {
           {action.details.map((d, i) => (
             <div key={`${d.label}-${i}`} className="flex flex-wrap gap-x-1.5">
               <dt className="text-ink-3">{d.label}:</dt>
-              <dd className={cn('min-w-0', d.warn ? 'font-semibold text-warning' : 'text-ink-2')}>{d.value}</dd>
+              <dd className={cn('min-w-0', d.warn ? 'font-semibold text-warning' : 'text-ink-2')}>
+                {d.value}
+              </dd>
             </div>
           ))}
         </dl>
+      )}
+      {action.status === 'proposed' && action.error && (
+        <p className="text-small font-semibold text-warning" role="status">
+          Not done yet: {action.error} Use Change to fix it, then Do it again.
+        </p>
       )}
     </>
   );
@@ -56,7 +63,8 @@ function StateLine({ action, onOpen }: { action: ActionView; onOpen: (href: stri
     case 'failed':
       return (
         <span className="inline-flex items-start gap-1.5 text-small text-danger">
-          <X aria-hidden className="mt-0.5 size-3.5 shrink-0" /> Not done: {action.error ?? 'it could not be done.'}
+          <X aria-hidden className="mt-0.5 size-3.5 shrink-0" /> Not done:{' '}
+          {action.error ?? 'it could not be done.'}
         </span>
       );
     default:
@@ -187,7 +195,10 @@ export function PlanCard({
   return (
     <section
       aria-label={`Plan with ${actions.length} steps`}
-      className={cn('mt-2.5 overflow-hidden rounded-md border bg-surface', open.length ? 'border-accent' : 'border-line')}
+      className={cn(
+        'mt-2.5 overflow-hidden rounded-md border bg-surface',
+        open.length ? 'border-accent' : 'border-line',
+      )}
     >
       <header className="flex items-center gap-2 bg-accent-soft px-2.5 py-2 text-small text-accent-ink">
         <ListChecks aria-hidden className="size-4 shrink-0" />
@@ -210,7 +221,12 @@ export function PlanCard({
                 <Details action={a} />
                 {a.status === 'failed' && <p className="text-small text-danger">{a.error}</p>}
                 {a.status === 'done' && a.link && (
-                  <Button variant="link" size="sm" className="justify-self-start" onClick={() => handlers.onOpen(a.link!)}>
+                  <Button
+                    variant="link"
+                    size="sm"
+                    className="justify-self-start"
+                    onClick={() => handlers.onOpen(a.link!)}
+                  >
                     Open
                   </Button>
                 )}
@@ -243,7 +259,13 @@ export function PlanCard({
       </ol>
       {open.length > 1 && (
         <footer className="flex flex-wrap gap-1.5 border-t border-line px-2.5 py-2">
-          <Button size="sm" variant="primary" iconLeft={<Check aria-hidden />} onClick={onDoAll} loading={anyBusy}>
+          <Button
+            size="sm"
+            variant="primary"
+            iconLeft={<Check aria-hidden />}
+            onClick={onDoAll}
+            loading={anyBusy}
+          >
             Do all {open.length}
           </Button>
           <Button size="sm" variant="ghost" onClick={onCancelAll} disabled={anyBusy}>

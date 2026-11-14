@@ -1,6 +1,14 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type MouseEvent,
+} from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { Check, RotateCcw, SendHorizontal, Sparkles, X } from 'lucide-react';
 import {
@@ -76,7 +84,7 @@ function Typing() {
   );
 }
 
-function BotBubble({
+export function BotBubble({
   message,
   streaming,
   handlers,
@@ -92,7 +100,8 @@ function BotBubble({
   onRetry: (() => void) | null;
 }) {
   const running = message.tools.filter((t) => t.status === 'running');
-  const showTyping = streaming && !message.text && !running.length && !message.actions.length && !message.error;
+  const showTyping =
+    streaming && !message.text && !running.length && !message.actions.length && !message.error;
   return (
     <div className="flex items-start gap-2" data-role="assistant">
       <Mark small />
@@ -115,7 +124,9 @@ function BotBubble({
           </ul>
         )}
         {message.text.trim() && (
-          <Markdown className="gap-2 text-small leading-normal [&_table]:text-caption">{safeAssistantMarkdown(message.text)}</Markdown>
+          <Markdown className="gap-2 text-small leading-normal [&_table]:text-caption">
+            {safeAssistantMarkdown(message.text)}
+          </Markdown>
         )}
         {showTyping && <Typing />}
         {message.actions.length > 1 ? (
@@ -131,7 +142,11 @@ function BotBubble({
         {message.error && (
           <Alert
             className="mt-2"
-            tone={message.error.code === 'LIMIT_REACHED' || message.error.code === 'RATE_LIMITED' ? 'warning' : 'danger'}
+            tone={
+              message.error.code === 'LIMIT_REACHED' || message.error.code === 'RATE_LIMITED'
+                ? 'warning'
+                : 'danger'
+            }
             title={message.error.code === 'LIMIT_REACHED' ? 'AI budget used up' : undefined}
             action={
               onRetry && message.error.code !== 'LIMIT_REACHED' ? (
@@ -171,7 +186,13 @@ export function AssistantChat({ scopeKey, teacherName, features, tierLabel, batc
   const last = state.messages[state.messages.length - 1];
   useEffect(() => {
     const log = logRef.current;
-    if (log) log.scrollTop = log.scrollHeight;
+    if (!log) return;
+    log.scrollTop = log.scrollHeight;
+    // Again after layout settles (markdown, cards and fonts can grow the log after the first paint).
+    const frame = requestAnimationFrame(() => {
+      log.scrollTop = log.scrollHeight;
+    });
+    return () => cancelAnimationFrame(frame);
   }, [state.messages.length, last?.text, last?.actions.length, last?.tools.length, state.status]);
 
   const ask = useCallback(
@@ -242,9 +263,13 @@ export function AssistantChat({ scopeKey, teacherName, features, tierLabel, batc
       store.updateAction(res.data);
       return true;
     }
-    if (res.error.code === 'VALIDATION' || res.error.code === 'FEATURE_DISABLED' || res.error.code === 'CONFLICT') {
-      // Nothing ran: the card stays open (or shows why it can't be done).
-      store.updateAction(res.error.code === 'CONFLICT' ? action : { ...action, status: 'proposed' });
+    if (
+      res.error.code === 'VALIDATION' ||
+      res.error.code === 'FEATURE_DISABLED' ||
+      res.error.code === 'CONFLICT'
+    ) {
+      // Nothing ran: the card stays open with the reason, so the teacher can Change it and try again.
+      store.updateAction({ ...action, status: 'proposed', error: res.error.message });
       toast.error(
         res.error.code === 'FEATURE_DISABLED'
           ? `${res.error.message} Turn it on in Settings → Features to do this.`
@@ -275,7 +300,9 @@ export function AssistantChat({ scopeKey, teacherName, features, tierLabel, batc
       if (res.ok) store.updateAction(res.data);
     },
     onDo: async (action) => {
-      const siblings = state.messages.find((m) => m.actions.some((a) => a.id === action.id))?.actions ?? [action];
+      const siblings = state.messages.find((m) => m.actions.some((a) => a.id === action.id))?.actions ?? [
+        action,
+      ];
       if (await runAction(action)) {
         toast.success('Done');
         followUp(action.id, siblings);
@@ -312,8 +339,8 @@ export function AssistantChat({ scopeKey, teacherName, features, tierLabel, batc
       <div className="flex items-center gap-1.5 border-b border-line bg-surface px-3.5 py-1.5 text-caption text-ink-3">
         <span>Uses {tierLabel} AI</span>
         <InfoTip label="About the assistant">
-          Answers come from your {tierLabel} AI model and use only the features you have turned on. It never changes
-          anything until you press Do it.
+          Answers come from your {tierLabel} AI model and use only the features you have turned on. It never
+          changes anything until you press Do it.
         </InfoTip>
         <span className="ml-auto" />
         <IconButton
@@ -357,13 +384,15 @@ export function AssistantChat({ scopeKey, teacherName, features, tierLabel, batc
             <Mark small />
             <div className="min-w-0 flex-1 rounded-[4px_14px_14px_14px] border border-line bg-surface px-3 py-2.5 text-small">
               <p>
-                Hi {firstName}. I work on your classes, students and content. I always check with you before I change
-                anything.
+                Hi {firstName}. I work on your classes, students and content. I always check with you before I
+                change anything.
               </p>
               <div className="mt-2 grid gap-1.5">
                 {examples.map((g) => (
                   <div key={g.label} className="grid gap-1.5">
-                    <b className="mt-1 font-display text-[0.72rem] tracking-wide text-ink-3 uppercase">{g.label}</b>
+                    <b className="mt-1 font-display text-[0.72rem] tracking-wide text-ink-3 uppercase">
+                      {g.label}
+                    </b>
                     <div className="flex flex-wrap gap-1.5">
                       {g.examples.map((q) => (
                         <ExampleButton key={q} text={q} onAsk={ask} />
@@ -422,22 +451,28 @@ export function AssistantChat({ scopeKey, teacherName, features, tierLabel, batc
           }}
         >
           <div className="min-w-0 flex-1">
-          <Textarea
-            ref={inputRef}
-            autoFocus={!phone}
-            aria-label="Message the assistant"
-            placeholder="Ask or tell me what to do…"
-            minRows={1}
-            maxRows={5}
-            maxLength={MESSAGE_MAX}
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={onKeyDown}
-            className="min-h-[42px] resize-none"
-          />
+            <Textarea
+              ref={inputRef}
+              autoFocus={!phone}
+              aria-label="Message the assistant"
+              placeholder="Ask or tell me what to do…"
+              minRows={1}
+              maxRows={5}
+              maxLength={MESSAGE_MAX}
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={onKeyDown}
+              className="min-h-[42px] resize-none"
+            />
           </div>
           {state.streaming ? (
-            <IconButton label="Stop" icon={<X />} variant="secondary" className="h-[42px] w-[46px]" onClick={() => store.stop()} />
+            <IconButton
+              label="Stop"
+              icon={<X />}
+              variant="secondary"
+              className="h-[42px] w-[46px]"
+              onClick={() => store.stop()}
+            />
           ) : (
             <Button
               type="submit"

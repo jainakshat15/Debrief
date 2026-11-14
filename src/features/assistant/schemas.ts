@@ -9,7 +9,12 @@ export const MESSAGE_MAX = 4_000;
 export const streamBodySchema = z
   .object({
     threadId: zId('ath').optional(),
-    message: z.string().trim().min(1, 'Type a message.').max(MESSAGE_MAX, 'Keep it under 4,000 characters.').optional(),
+    message: z
+      .string()
+      .trim()
+      .min(1, 'Type a message.')
+      .max(MESSAGE_MAX, 'Keep it under 4,000 characters.')
+      .optional(),
     /** Continue after "Do it" on this action instead of a typed message. */
     resumeActionId: zId('aac').optional(),
     page: pageContextSchema.nullable().default(null),

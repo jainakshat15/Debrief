@@ -86,20 +86,51 @@ export function toStorable(value: unknown): unknown {
   }
 }
 
+/** Halves the longest list inside a value (top level or one object deep); false when there is none to shorten. */
+function shortenLongestList(value: unknown): { value: unknown; shortened: boolean } {
+  if (Array.isArray(value)) {
+    return value.length > 1
+      ? { value: value.slice(0, Math.ceil(value.length / 2)), shortened: true }
+      : { value, shortened: false };
+  }
+  if (value && typeof value === 'object') {
+    const record = value as Record<string, unknown>;
+    let best: string | null = null;
+    for (const [key, v] of Object.entries(record)) {
+      if (Array.isArray(v) && v.length > 1 && (!best || v.length > (record[best] as unknown[]).length))
+        best = key;
+    }
+    if (best) {
+      const list = record[best] as unknown[];
+      return { value: { ...record, [best]: list.slice(0, Math.ceil(list.length / 2)) }, shortened: true };
+    }
+  }
+  return { value, shortened: false };
+}
+
 /**
  * What the model sees for a tool call. Tool output is wrapped and labelled as data: text inside it (student
- * messages, titles) must never be followed as instructions (see the system prompt).
+ * messages, titles) must never be followed as instructions (see the system prompt). Long lists are shortened (and
+ * marked) so the result stays valid JSON within the size budget.
  */
 export function toolMessage(tool: string, payload: Record<string, unknown>): string {
-  let text = JSON.stringify({ type: 'tool_result', tool, untrusted_data: true, ...payload });
-  if (text.length > MAX_RESULT_CHARS) {
-    text = JSON.stringify({
-      type: 'tool_result',
-      tool,
-      untrusted_data: true,
-      truncated: true,
-      partial: text.slice(0, MAX_RESULT_CHARS - 200),
-    });
+  const wrap = (p: Record<string, unknown>) =>
+    JSON.stringify({ type: 'tool_result', tool, untrusted_data: true, ...p });
+  let text = wrap(payload);
+  if (text.length <= MAX_RESULT_CHARS) return text;
+  let data = payload.data;
+  for (let i = 0; i < 12 && text.length > MAX_RESULT_CHARS; i++) {
+    const next = shortenLongestList(data);
+    if (!next.shortened) break;
+    data = next.value;
+    text = wrap({ ...payload, data, truncated: 'Only the first part of the list is shown.' });
   }
-  return text;
+  if (text.length <= MAX_RESULT_CHARS) return text;
+  return JSON.stringify({
+    type: 'tool_result',
+    tool,
+    untrusted_data: true,
+    truncated: true,
+    partial: text.slice(0, MAX_RESULT_CHARS - 200),
+  });
 }

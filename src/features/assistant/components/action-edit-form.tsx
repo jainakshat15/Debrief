@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Button, Field, Input, Select, Switch, Textarea } from '@/components/ui';
 import { useAction } from '@/lib/actions/use-action';
 import { updateAssistantAction } from '../actions';
@@ -23,6 +23,11 @@ export function ActionEditForm({
     Object.fromEntries(action.fields.map((f) => [f.path, f.value])),
   );
   const save = useAction(updateAssistantAction, { onSuccess: (view) => onSaved(view) });
+  const formRef = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    formRef.current?.scrollIntoView({ block: 'nearest' });
+    formRef.current?.querySelector<HTMLElement>('input, textarea, button')?.focus();
+  }, []);
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -30,10 +35,19 @@ export function ActionEditForm({
   };
   const set = (path: string, value: Value) => setValues((v) => ({ ...v, [path]: value }));
   const errorOf = (f: EditableField) => save.fieldErrors?.[f.path]?.[0];
-  const formError = save.error && !save.fieldErrors ? save.error.message : save.fieldErrors?._form?.[0];
+  const paths = new Set(action.fields.map((f) => f.path));
+  const otherErrors = Object.entries(save.fieldErrors ?? {})
+    .filter(([path]) => !paths.has(path))
+    .map(([path, messages]) => (path === '_form' ? messages[0] : `${path}: ${messages[0] ?? ''}`));
+  const formError = save.error && !save.fieldErrors ? save.error.message : otherErrors.join(' ');
 
   return (
-    <form onSubmit={submit} className="grid gap-3 border-t border-line px-2.5 py-3" aria-label={`Change: ${action.title}`}>
+    <form
+      ref={formRef}
+      onSubmit={submit}
+      className="grid gap-3 border-t border-line px-2.5 py-3"
+      aria-label={`Change: ${action.title}`}
+    >
       {action.fields.map((f) => {
         const id = `${action.id}-${f.path}`;
         const value = values[f.path];
@@ -67,9 +81,22 @@ export function ActionEditForm({
             ) : (
               <Input
                 size="sm"
-                type={f.type === 'number' ? 'number' : f.type === 'date' ? 'date' : f.type === 'time' ? 'time' : 'text'}
+                type={
+                  f.type === 'number'
+                    ? 'number'
+                    : f.type === 'date'
+                      ? 'date'
+                      : f.type === 'time'
+                        ? 'time'
+                        : 'text'
+                }
                 value={value === null || value === undefined ? '' : String(value)}
-                onChange={(e) => set(f.path, f.type === 'number' && e.target.value !== '' ? Number(e.target.value) : e.target.value)}
+                onChange={(e) =>
+                  set(
+                    f.path,
+                    f.type === 'number' && e.target.value !== '' ? Number(e.target.value) : e.target.value,
+                  )
+                }
               />
             )}
           </Field>
