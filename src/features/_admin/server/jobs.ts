@@ -15,20 +15,35 @@ export interface QueueHealth {
   oldestWaitSec: number;
   /** Failed or dead in the last 24 hours. */
   failures24h: number;
-  byName: { name: string; queued: number; running: number; succeeded: number; failed: number; dead: number }[];
+  byName: {
+    name: string;
+    queued: number;
+    running: number;
+    succeeded: number;
+    failed: number;
+    dead: number;
+  }[];
 }
 
 export async function queueHealth(db: Db = getDb(), now: Date = new Date()): Promise<QueueHealth> {
   const since = addDays(now, -7);
   const [statusRows, overdueRows, nameRows, fail] = await Promise.all([
-    db.select({ status: jobs.status, n: sql<number>`count(*)::int` }).from(jobs).groupBy(jobs.status),
+    db
+      .select({ status: jobs.status, n: sql<number>`count(*)::int` })
+      .from(jobs)
+      .groupBy(jobs.status),
     db
       .select({
         n: sql<number>`count(*)::int`,
         oldest: sql<string | null>`min(${jobs.runAt})`,
       })
       .from(jobs)
-      .where(and(inArray(jobs.status, ['queued', 'failed']), sql`${jobs.runAt} < ${now.toISOString()}::timestamptz - interval '1 minute'`)),
+      .where(
+        and(
+          inArray(jobs.status, ['queued', 'failed']),
+          sql`${jobs.runAt} < ${now.toISOString()}::timestamptz - interval '1 minute'`,
+        ),
+      ),
     db
       .select({
         name: jobs.name,
@@ -106,7 +121,10 @@ export async function problemJobs(
       .orderBy(desc(jobs.updatedAt))
       .limit(opts.limit)
       .offset(opts.offset),
-    db.select({ n: sql<number>`count(*)::int` }).from(jobs).where(where),
+    db
+      .select({ n: sql<number>`count(*)::int` })
+      .from(jobs)
+      .where(where),
   ]);
   return { rows, total: t?.n ?? 0 };
 }
@@ -199,7 +217,10 @@ export async function recentWebhooks(
       .orderBy(desc(webhookEvents.receivedAt))
       .limit(opts.limit)
       .offset(opts.offset),
-    db.select({ n: sql<number>`count(*)::int` }).from(webhookEvents).where(where),
+    db
+      .select({ n: sql<number>`count(*)::int` })
+      .from(webhookEvents)
+      .where(where),
     db
       .select({
         failures7d: sql<number>`count(*) filter (where ${webhookEvents.status} = 'failed' and ${webhookEvents.receivedAt} >= ${addDays(now, -7).toISOString()}::timestamptz)::int`,

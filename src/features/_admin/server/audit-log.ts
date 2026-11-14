@@ -29,7 +29,9 @@ export async function listAudit(
   db: Db = getDb(),
 ): Promise<{ rows: AuditRow[]; total: number }> {
   const conds: (SQL | undefined)[] = [
-    filter.action ? like(auditLog.action, `${filter.action.replace(/[%_\\]/g, (c) => `\\${c}`)}%`) : undefined,
+    filter.action
+      ? like(auditLog.action, `${filter.action.replace(/[%_\\]/g, (c) => `\\${c}`)}%`)
+      : undefined,
     filter.actorId ? eq(auditLog.actorId, filter.actorId) : undefined,
     filter.targetType ? eq(auditLog.targetType, filter.targetType) : undefined,
     filter.from ? gte(auditLog.createdAt, filter.from) : undefined,
@@ -56,7 +58,10 @@ export async function listAudit(
       .orderBy(desc(auditLog.createdAt))
       .limit(filter.limit)
       .offset(filter.offset),
-    db.select({ n: sql<number>`count(*)::int` }).from(auditLog).where(where),
+    db
+      .select({ n: sql<number>`count(*)::int` })
+      .from(auditLog)
+      .where(where),
   ]);
   return { rows, total: t?.n ?? 0 };
 }

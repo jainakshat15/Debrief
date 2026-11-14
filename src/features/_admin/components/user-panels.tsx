@@ -19,7 +19,10 @@ import type { AdminUserRow, UserRoleFilter } from '../server/users';
 import { UrlPagination, useUrlState } from './url-state';
 import { useAdminAction } from './use-admin-action';
 
-type Row = Omit<AdminUserRow, 'lastActiveAt' | 'createdAt'> & { lastActiveAt: string | null; createdAt: string | null };
+type Row = Omit<AdminUserRow, 'lastActiveAt' | 'createdAt'> & {
+  lastActiveAt: string | null;
+  createdAt: string | null;
+};
 
 const ROLE_OPTIONS: { value: UserRoleFilter; label: string }[] = [
   { value: 'all', label: 'Everyone' },
@@ -29,26 +32,42 @@ const ROLE_OPTIONS: { value: UserRoleFilter; label: string }[] = [
   { value: 'suspended', label: 'Suspended' },
 ];
 
-const ROLE_LABEL: Record<string, string> = { owner: 'Owner', admin: 'Workspace admin', teacher: 'Teacher', student: 'Student' };
+const ROLE_LABEL: Record<string, string> = {
+  owner: 'Owner',
+  admin: 'Workspace admin',
+  teacher: 'Teacher',
+  student: 'Student',
+};
 
-type Pending =
-  | { kind: 'suspend' | 'restore' | 'grant' | 'revoke' | 'reset'; userId: string; name: string }
-  | null;
+type Pending = {
+  kind: 'suspend' | 'restore' | 'grant' | 'revoke' | 'reset';
+  userId: string;
+  name: string;
+} | null;
 
 /** Confirm dialogs for user actions (shared by the list and the detail page). */
 function UserActionDialog({ pending, onClose }: { pending: Pending; onClose: () => void }) {
   const suspend = useAdminAction(setUserSuspendedAction, { quietErrors: true });
   const admin = useAdminAction(setUserAdminAction, { quietErrors: true });
-  const reset = useAdminAction(sendPasswordResetAction, { quietErrors: true, success: (d) => `Reset email sent to ${d.email}` });
+  const reset = useAdminAction(sendPasswordResetAction, {
+    quietErrors: true,
+    success: (d) => `Reset email sent to ${d.email}`,
+  });
   if (!pending) return null;
   const copy = {
     suspend: {
       title: `Suspend ${pending.name}?`,
-      description: 'They are signed out everywhere and can’t sign in until you restore the account. Their data stays.',
+      description:
+        'They are signed out everywhere and can’t sign in until you restore the account. Their data stays.',
       confirm: 'Suspend account',
       tone: 'danger' as const,
     },
-    restore: { title: `Restore ${pending.name}?`, description: 'They can sign in again straight away.', confirm: 'Restore account', tone: 'default' as const },
+    restore: {
+      title: `Restore ${pending.name}?`,
+      description: 'They can sign in again straight away.',
+      confirm: 'Restore account',
+      tone: 'default' as const,
+    },
     grant: {
       title: `Make ${pending.name} a platform admin?`,
       description: 'Admins can change every feature, price, AI model and account on the platform.',
@@ -63,7 +82,8 @@ function UserActionDialog({ pending, onClose }: { pending: Pending; onClose: () 
     },
     reset: {
       title: `Send ${pending.name} a password reset email?`,
-      description: 'They get a link that works for one hour. Their current sessions end when they set a new password.',
+      description:
+        'They get a link that works for one hour. Their current sessions end when they set a new password.',
       confirm: 'Send reset email',
       tone: 'default' as const,
     },
@@ -151,13 +171,33 @@ export function UsersTable({
           onRowClick={(r) => router.push(`/admin/users/${r.userId}`)}
           rowActions={(r) => [
             { label: 'View summary', onSelect: () => router.push(`/admin/users/${r.userId}`) },
-            ...(r.roles.includes('teacher') ? [{ label: 'View usage', onSelect: () => router.push(`/admin/usage/${r.userId}`) }] : []),
-            { label: 'Send password reset', icon: <KeyRound />, disabled: r.suspended, onSelect: () => setPending({ kind: 'reset', userId: r.userId, name: r.name }) },
+            ...(r.roles.includes('teacher')
+              ? [{ label: 'View usage', onSelect: () => router.push(`/admin/usage/${r.userId}`) }]
+              : []),
+            {
+              label: 'Send password reset',
+              icon: <KeyRound />,
+              disabled: r.suspended,
+              onSelect: () => setPending({ kind: 'reset', userId: r.userId, name: r.name }),
+            },
             r.isAdmin
-              ? { label: 'Remove admin', icon: <ShieldOff />, onSelect: () => setPending({ kind: 'revoke', userId: r.userId, name: r.name }) }
-              : { label: 'Make admin', icon: <ShieldCheck />, disabled: r.suspended, onSelect: () => setPending({ kind: 'grant', userId: r.userId, name: r.name }) },
+              ? {
+                  label: 'Remove admin',
+                  icon: <ShieldOff />,
+                  onSelect: () => setPending({ kind: 'revoke', userId: r.userId, name: r.name }),
+                }
+              : {
+                  label: 'Make admin',
+                  icon: <ShieldCheck />,
+                  disabled: r.suspended,
+                  onSelect: () => setPending({ kind: 'grant', userId: r.userId, name: r.name }),
+                },
             r.suspended
-              ? { label: 'Restore account', icon: <UserCheck />, onSelect: () => setPending({ kind: 'restore', userId: r.userId, name: r.name }) }
+              ? {
+                  label: 'Restore account',
+                  icon: <UserCheck />,
+                  onSelect: () => setPending({ kind: 'restore', userId: r.userId, name: r.name }),
+                }
               : {
                   label: 'Suspend account',
                   icon: <UserX />,
@@ -190,19 +230,36 @@ export function UsersTable({
                     </Badge>
                   ))}
                   {r.suspended && <Badge tone="danger">Suspended</Badge>}
-                  {!r.isAdmin && !r.roles.length && !r.suspended && <span className="text-small text-ink-3">No workspace</span>}
+                  {!r.isAdmin && !r.roles.length && !r.suspended && (
+                    <span className="text-small text-ink-3">No workspace</span>
+                  )}
                 </Cluster>
               ),
             },
-            { id: 'ws', header: 'Workspaces', align: 'right', sortValue: (r) => r.workspaces, cell: (r) => formatCount(r.workspaces) },
+            {
+              id: 'ws',
+              header: 'Workspaces',
+              align: 'right',
+              sortValue: (r) => r.workspaces,
+              cell: (r) => formatCount(r.workspaces),
+            },
             {
               id: 'last',
               header: 'Last active',
               sortValue: (r) => r.lastActiveAt ?? '',
-              cell: (r) => (r.lastActiveAt ? new Date(r.lastActiveAt).toLocaleDateString('en-IN', { dateStyle: 'medium' }) : '—'),
+              cell: (r) =>
+                r.lastActiveAt
+                  ? new Date(r.lastActiveAt).toLocaleDateString('en-IN', { dateStyle: 'medium' })
+                  : '—',
             },
           ]}
-          emptyState={<EmptyState title="Nobody matches" description="Try another name, email or filter." size="compact" />}
+          emptyState={
+            <EmptyState
+              title="Nobody matches"
+              description="Try another name, email or filter."
+              size="compact"
+            />
+          }
         />
         <UrlPagination page={page} pageCount={pageCount} label="People pages" />
       </CardBody>
@@ -228,7 +285,11 @@ export function UserActions({
   return (
     <>
       <Cluster gap="sm">
-        <Button iconLeft={<KeyRound />} disabled={suspended} onClick={() => setPending({ kind: 'reset', userId, name })}>
+        <Button
+          iconLeft={<KeyRound />}
+          disabled={suspended}
+          onClick={() => setPending({ kind: 'reset', userId, name })}
+        >
           Send password reset
         </Button>
         {isAdmin ? (
@@ -236,7 +297,11 @@ export function UserActions({
             Remove admin
           </Button>
         ) : (
-          <Button iconLeft={<ShieldCheck />} disabled={suspended} onClick={() => setPending({ kind: 'grant', userId, name })}>
+          <Button
+            iconLeft={<ShieldCheck />}
+            disabled={suspended}
+            onClick={() => setPending({ kind: 'grant', userId, name })}
+          >
             Make admin
           </Button>
         )}
@@ -245,7 +310,12 @@ export function UserActions({
             Restore account
           </Button>
         ) : (
-          <Button variant="danger-ghost" iconLeft={<UserX />} disabled={isSelf} onClick={() => setPending({ kind: 'suspend', userId, name })}>
+          <Button
+            variant="danger-ghost"
+            iconLeft={<UserX />}
+            disabled={isSelf}
+            onClick={() => setPending({ kind: 'suspend', userId, name })}
+          >
             Suspend account
           </Button>
         )}

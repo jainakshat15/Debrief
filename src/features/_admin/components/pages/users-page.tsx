@@ -21,7 +21,13 @@ import { PAGE_SIZE } from '../../constants';
 import { formatCount, formatUsd } from '../../format';
 import { checkAiBudget } from '../../server/ai';
 import { requireAdminPage } from '../../server/guard';
-import { adminCounts, listUsers, USER_ROLE_FILTERS, userDetail, type UserRoleFilter } from '../../server/users';
+import {
+  adminCounts,
+  listUsers,
+  USER_ROLE_FILTERS,
+  userDetail,
+  type UserRoleFilter,
+} from '../../server/users';
 import { teacherSummary } from '../../server/usage';
 import { FeatureChips } from '../usage-panels';
 import { UserActions, UsersTable } from '../user-panels';
@@ -35,7 +41,9 @@ export async function UsersPage({ searchParams }: { searchParams: Promise<RawSea
   const ctx = await requireAdminPage('/admin/users');
   const sp = await searchParams;
   const roleRaw = first(sp.role) ?? 'all';
-  const role: UserRoleFilter = (USER_ROLE_FILTERS as readonly string[]).includes(roleRaw) ? (roleRaw as UserRoleFilter) : 'all';
+  const role: UserRoleFilter = (USER_ROLE_FILTERS as readonly string[]).includes(roleRaw)
+    ? (roleRaw as UserRoleFilter)
+    : 'all';
   const page = Math.max(1, Math.min(10_000, Number(first(sp.page) ?? 1) || 1));
   const q = (first(sp.q) ?? '').trim().slice(0, 80);
   const [list, counts] = await Promise.all([
@@ -50,14 +58,23 @@ export async function UsersPage({ searchParams }: { searchParams: Promise<RawSea
         description="Every account on Debrief: teachers, students and admins. Open someone to see what they see."
       />
       <StatGrid>
-        <Stat label="Accounts" value={formatCount(counts.total)} info="Every account, including suspended ones." />
+        <Stat
+          label="Accounts"
+          value={formatCount(counts.total)}
+          info="Every account, including suspended ones."
+        />
         <Stat
           label="Platform admins"
           value={formatCount(counts.admins)}
           tone="accent"
           info="Active accounts with access to this console. The last one can’t be removed or suspended."
         />
-        <Stat label="Suspended" value={formatCount(counts.suspended)} tone={counts.suspended ? 'danger' : undefined} info="Accounts that can’t sign in until restored." />
+        <Stat
+          label="Suspended"
+          value={formatCount(counts.suspended)}
+          tone={counts.suspended ? 'danger' : undefined}
+          info="Accounts that can’t sign in until restored."
+        />
       </StatGrid>
       <UsersTable
         rows={list.rows.map((r) => ({
@@ -75,7 +92,12 @@ export async function UsersPage({ searchParams }: { searchParams: Promise<RawSea
   );
 }
 
-const ROLE_LABEL: Record<string, string> = { owner: 'Owner', admin: 'Workspace admin', teacher: 'Teacher', student: 'Student' };
+const ROLE_LABEL: Record<string, string> = {
+  owner: 'Owner',
+  admin: 'Workspace admin',
+  teacher: 'Teacher',
+  student: 'Student',
+};
 
 export async function UserDetailPage({ params }: { params: Promise<{ userId: string }> }) {
   const { userId } = await params;
@@ -107,10 +129,23 @@ export async function UserDetailPage({ params }: { params: Promise<{ userId: str
             {!user.emailVerified && <Badge tone="warning">Email not verified</Badge>}
           </span>
         }
-        actions={<UserActions userId={user.userId} name={user.name} isAdmin={user.isAdmin} suspended={user.suspended} isSelf={user.userId === ctx.userId} />}
+        actions={
+          <UserActions
+            userId={user.userId}
+            name={user.name}
+            isAdmin={user.isAdmin}
+            suspended={user.suspended}
+            isSelf={user.userId === ctx.userId}
+          />
+        }
       />
       <StatGrid>
-        <Stat label="Sign-ins" value={formatCount(user.signIns30d)} unit="30 d" info="New sessions started in the last 30 days." />
+        <Stat
+          label="Sign-ins"
+          value={formatCount(user.signIns30d)}
+          unit="30 d"
+          info="New sessions started in the last 30 days."
+        />
         <Stat
           label="Last active"
           value={user.lastActiveAt ? formatDateTime(user.lastActiveAt) : 'Never'}
@@ -137,10 +172,17 @@ export async function UserDetailPage({ params }: { params: Promise<{ userId: str
       <Grid cols="main">
         <Stack gap="lg">
           <Card>
-            <CardHeader title="Workspaces" info="Where this person works or studies, and their role in each." />
+            <CardHeader
+              title="Workspaces"
+              info="Where this person works or studies, and their role in each."
+            />
             <CardBody>
               {user.memberships.length === 0 ? (
-                <EmptyState title="Not in any workspace" description="They signed up but haven’t joined or created a workspace." size="compact" />
+                <EmptyState
+                  title="Not in any workspace"
+                  description="They signed up but haven’t joined or created a workspace."
+                  size="compact"
+                />
               ) : (
                 <List>
                   {user.memberships.map((m) => (
@@ -168,7 +210,12 @@ export async function UserDetailPage({ params }: { params: Promise<{ userId: str
             <Card>
               <CardHeader title="Batches as a student" />
               <CardBody>
-                <DescriptionList items={user.studentIn.map((s) => ({ term: s.orgName, description: s.batches.join(', ') || 'Not in a batch' }))} />
+                <DescriptionList
+                  items={user.studentIn.map((s) => ({
+                    term: s.orgName,
+                    description: s.batches.join(', ') || 'Not in a batch',
+                  }))}
+                />
               </CardBody>
             </Card>
           )}
@@ -183,7 +230,12 @@ export async function UserDetailPage({ params }: { params: Promise<{ userId: str
                 <DescriptionList
                   items={[
                     { term: 'AI tier', description: teacher.aiTier ?? 'Standard (default)' },
-                    { term: 'Features', description: <FeatureChips names={teacher.features.map((k) => FEATURE_CATALOG[k].name)} /> },
+                    {
+                      term: 'Features',
+                      description: (
+                        <FeatureChips names={teacher.features.map((k) => FEATURE_CATALOG[k].name)} />
+                      ),
+                    },
                   ]}
                 />
               </CardBody>

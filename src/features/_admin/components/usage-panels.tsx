@@ -48,30 +48,56 @@ export function UsageFilters({
   const url = useUrlState();
   const range = url.get('range') || '30d';
   return (
-    <div className="flex flex-col gap-3 rounded-md border border-line bg-surface p-3 md:flex-row md:flex-wrap md:items-end" aria-busy={url.isPending}>
+    <div
+      className="flex flex-col gap-3 rounded-md border border-line bg-surface p-3 md:flex-row md:flex-wrap md:items-end"
+      aria-busy={url.isPending}
+    >
       <Field label="Date range" className="md:w-44">
         <Select
           value={range}
-          onValueChange={(v) => url.set({ range: v === '30d' ? null : v, from: v === 'custom' ? fromKey : null, to: v === 'custom' ? toKey : null })}
+          onValueChange={(v) =>
+            url.set({
+              range: v === '30d' ? null : v,
+              from: v === 'custom' ? fromKey : null,
+              to: v === 'custom' ? toKey : null,
+            })
+          }
           options={RANGE_PRESETS.map((p) => ({ value: p, label: RANGE_LABELS[p] }))}
         />
       </Field>
       {range === 'custom' && (
         <div className="grid grid-cols-2 gap-3 md:flex">
           <Field label="From">
-            <Input type="date" defaultValue={fromKey} max={toKey} onChange={(e) => e.target.value && url.set({ from: e.target.value })} />
+            <Input
+              type="date"
+              defaultValue={fromKey}
+              max={toKey}
+              onChange={(e) => e.target.value && url.set({ from: e.target.value })}
+            />
           </Field>
           <Field label="To">
-            <Input type="date" defaultValue={toKey} min={fromKey} onChange={(e) => e.target.value && url.set({ to: e.target.value })} />
+            <Input
+              type="date"
+              defaultValue={toKey}
+              min={fromKey}
+              onChange={(e) => e.target.value && url.set({ to: e.target.value })}
+            />
           </Field>
         </div>
       )}
       {showInstitute && (
-        <Field label="Institute" className="md:w-56" info="Only activity inside this institute's workspace, and only its teachers.">
+        <Field
+          label="Institute"
+          className="md:w-56"
+          info="Only activity inside this institute's workspace, and only its teachers."
+        >
           <Select
             value={url.get('org') || 'all'}
             onValueChange={(v) => url.set({ org: v === 'all' ? null : v })}
-            options={[{ value: 'all', label: 'All workspaces' }, ...institutes.map((i) => ({ value: i.id, label: i.name }))]}
+            options={[
+              { value: 'all', label: 'All workspaces' },
+              ...institutes.map((i) => ({ value: i.id, label: i.name })),
+            ]}
           />
         </Field>
       )}
@@ -151,7 +177,11 @@ export function TeacherUsageTable({
             sortable: true,
             cell: (r) => (
               <span className="flex min-w-40 flex-col">
-                <Link href={`/admin/usage/${r.userId}${drillQuery}`} variant="plain" className="font-semibold text-accent-ink hover:underline">
+                <Link
+                  href={`/admin/usage/${r.userId}${drillQuery}`}
+                  variant="plain"
+                  className="font-semibold text-accent-ink hover:underline"
+                >
                   {r.name}
                 </Link>
                 <span className="text-caption text-ink-3">{r.email}</span>
@@ -180,7 +210,9 @@ export function TeacherUsageTable({
             cell: (r) => (
               <span>
                 {formatCount(r.classes)}
-                <span className="block text-caption text-ink-3">{formatCount(r.classesRecorded)} recorded</span>
+                <span className="block text-caption text-ink-3">
+                  {formatCount(r.classesRecorded)} recorded
+                </span>
               </span>
             ),
           },
@@ -211,7 +243,9 @@ export function TeacherUsageTable({
             cell: (r) => (
               <span>
                 {formatINR(r.monthlyPricePaise)}
-                <span className="block text-caption text-ink-3">{formatCount(r.featuresSelected)} features</span>
+                <span className="block text-caption text-ink-3">
+                  {formatCount(r.featuresSelected)} features
+                </span>
               </span>
             ),
           },
@@ -237,7 +271,15 @@ export function TeacherUsageTable({
 
 type StudentRow = Omit<StudentActivityRow, 'lastActiveAt'> & { lastActiveAt: string | null };
 
-export function StudentActivityTable({ rows, page, pageCount }: { rows: StudentRow[]; page: number; pageCount: number }) {
+export function StudentActivityTable({
+  rows,
+  page,
+  pageCount,
+}: {
+  rows: StudentRow[];
+  page: number;
+  pageCount: number;
+}) {
   const router = useRouter();
   return (
     <div className="flex flex-col gap-3">
@@ -273,7 +315,13 @@ export function StudentActivityTable({ rows, page, pageCount }: { rows: StudentR
             header: 'Batches',
             cell: (r) => <span className="text-small text-ink-2">{r.batches.join(', ') || '—'}</span>,
           },
-          { id: 'signIns', header: 'Sign-ins', align: 'right', sortValue: (r) => r.signIns, cell: (r) => formatCount(r.signIns) },
+          {
+            id: 'signIns',
+            header: 'Sign-ins',
+            align: 'right',
+            sortValue: (r) => r.signIns,
+            cell: (r) => formatCount(r.signIns),
+          },
           {
             id: 'attended',
             header: 'Classes attended',
@@ -282,11 +330,19 @@ export function StudentActivityTable({ rows, page, pageCount }: { rows: StudentR
             cell: (r) => (
               <span>
                 {formatCount(r.classesAttended)}
-                {r.minutesInClass > 0 && <span className="block text-caption text-ink-3">{formatMinutes(r.minutesInClass)}</span>}
+                {r.minutesInClass > 0 && (
+                  <span className="block text-caption text-ink-3">{formatMinutes(r.minutesInClass)}</span>
+                )}
               </span>
             ),
           },
-          { id: 'quizzes', header: 'Quizzes', align: 'right', sortValue: (r) => r.quizzes, cell: (r) => formatCount(r.quizzes) },
+          {
+            id: 'quizzes',
+            header: 'Quizzes',
+            align: 'right',
+            sortValue: (r) => r.quizzes,
+            cell: (r) => formatCount(r.quizzes),
+          },
           {
             id: 'submissions',
             header: 'Submissions',
@@ -294,7 +350,13 @@ export function StudentActivityTable({ rows, page, pageCount }: { rows: StudentR
             sortValue: (r) => r.submissions,
             cell: (r) => formatCount(r.submissions),
           },
-          { id: 'questions', header: 'Questions', align: 'right', sortValue: (r) => r.questions, cell: (r) => formatCount(r.questions) },
+          {
+            id: 'questions',
+            header: 'Questions',
+            align: 'right',
+            sortValue: (r) => r.questions,
+            cell: (r) => formatCount(r.questions),
+          },
           {
             id: 'last',
             header: 'Last active',
@@ -303,7 +365,11 @@ export function StudentActivityTable({ rows, page, pageCount }: { rows: StudentR
           },
         ]}
         emptyState={
-          <EmptyState title="No students yet" description="This teacher hasn’t added students to a batch yet." size="compact" />
+          <EmptyState
+            title="No students yet"
+            description="This teacher hasn’t added students to a batch yet."
+            size="compact"
+          />
         }
       />
       <UrlPagination page={page} pageCount={pageCount} label="Student pages" />

@@ -23,7 +23,10 @@ export type AdminAiTaskKind = (typeof AI_TASK_KINDS_LIST)[number];
 
 export const AI_TASK_KIND_LABELS: Record<AdminAiTaskKind, { label: string; info: string }> = {
   chat: { label: 'Chat', info: 'Assistant conversations and short answers.' },
-  generate: { label: 'Generate', info: 'Summaries, quizzes, notes and other content made from a class or topic.' },
+  generate: {
+    label: 'Generate',
+    info: 'Summaries, quizzes, notes and other content made from a class or topic.',
+  },
   long_context: {
     label: 'Long context',
     info: 'Very long inputs such as full class transcripts or big PDFs. Pick a model with a large context window.',

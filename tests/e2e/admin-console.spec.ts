@@ -39,7 +39,13 @@ test.describe('admin console', () => {
   test('overview shows KPIs with explanations, trends and alerts', async ({ page }) => {
     await page.goto('/admin');
     await expect(page.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible();
-    for (const label of ['Active teachers', 'Active students', 'Classes recorded', 'AI spend', 'Projected monthly revenue']) {
+    for (const label of [
+      'Active teachers',
+      'Active students',
+      'Classes recorded',
+      'AI spend',
+      'Projected monthly revenue',
+    ]) {
       await expect(page.getByText(label, { exact: true }).first()).toBeVisible();
     }
     await expect(page.getByRole('button', { name: /about|more information/i }).first()).toBeVisible();

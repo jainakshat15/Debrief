@@ -36,7 +36,11 @@ export async function JobsPage({ searchParams }: { searchParams: Promise<RawSear
   const page = pageOf(sp);
   const [health, problems, hooks] = await Promise.all([
     queueHealth(),
-    problemJobs({ limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE, status: filter === 'all' ? undefined : filter }),
+    problemJobs({
+      limit: PAGE_SIZE,
+      offset: (page - 1) * PAGE_SIZE,
+      status: filter === 'all' ? undefined : filter,
+    }),
     recentWebhooks({ limit: 30, offset: 0, failedOnly: failedHooks }),
   ]);
   return (
@@ -48,8 +52,17 @@ export async function JobsPage({ searchParams }: { searchParams: Promise<RawSear
         info="Jobs run on the worker, or on the cron route in serverless deployments. Retries are automatic; you only need to act on jobs that gave up."
       />
       <StatGrid className="sm:grid-cols-3">
-        <Stat label="Queued" value={formatCount(health.byStatus.queued)} info="Jobs waiting to run (including ones scheduled for later)." />
-        <Stat label="Running" value={formatCount(health.byStatus.running)} tone="info" info="Jobs a worker is running right now." />
+        <Stat
+          label="Queued"
+          value={formatCount(health.byStatus.queued)}
+          info="Jobs waiting to run (including ones scheduled for later)."
+        />
+        <Stat
+          label="Running"
+          value={formatCount(health.byStatus.running)}
+          tone="info"
+          info="Jobs a worker is running right now."
+        />
         <Stat
           label="Waiting too long"
           value={formatCount(health.overdue)}
@@ -63,7 +76,12 @@ export async function JobsPage({ searchParams }: { searchParams: Promise<RawSear
           tone={health.failures24h ? 'warning' : undefined}
           info="Jobs that failed (and will retry) or gave up in the last 24 hours."
         />
-        <Stat label="Gave up" value={formatCount(health.byStatus.dead)} tone={health.byStatus.dead ? 'danger' : undefined} info="Jobs that used every attempt. Retry them after fixing the cause." />
+        <Stat
+          label="Gave up"
+          value={formatCount(health.byStatus.dead)}
+          tone={health.byStatus.dead ? 'danger' : undefined}
+          info="Jobs that used every attempt. Retry them after fixing the cause."
+        />
         <Stat
           label="Webhooks, 24 h"
           value={formatCount(hooks.received24h)}
@@ -72,7 +90,11 @@ export async function JobsPage({ searchParams }: { searchParams: Promise<RawSear
         />
       </StatGrid>
       <ProblemJobsTable
-        rows={problems.rows.map((r) => ({ ...r, updatedAt: r.updatedAt.toISOString(), runAt: r.runAt.toISOString() }))}
+        rows={problems.rows.map((r) => ({
+          ...r,
+          updatedAt: r.updatedAt.toISOString(),
+          runAt: r.runAt.toISOString(),
+        }))}
         page={page}
         pageCount={Math.ceil(problems.total / PAGE_SIZE)}
         filter={filter}
@@ -81,7 +103,9 @@ export async function JobsPage({ searchParams }: { searchParams: Promise<RawSear
         <SimpleBars
           title="Jobs by type, last 7 days"
           info="Jobs created or updated in the last 7 days, per job name."
-          data={health.byName.slice(0, 10).map((n) => ({ label: n.name, value: n.queued + n.running + n.succeeded + n.failed + n.dead }))}
+          data={health.byName
+            .slice(0, 10)
+            .map((n) => ({ label: n.name, value: n.queued + n.running + n.succeeded + n.failed + n.dead }))}
         />
       )}
       <WebhooksTable

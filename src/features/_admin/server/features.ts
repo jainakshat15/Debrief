@@ -119,11 +119,7 @@ function allowed(status: FeatureStatus, userIds: readonly string[], orgIds: read
 }
 
 /** Teachers (selected any of `keys`) who are NOT allowed under the given rollout, as a subquery. */
-function losingTeachers(
-  db: Db,
-  keys: FeatureKey[],
-  rollout: ReturnType<typeof allowed>,
-): SQL | null {
+function losingTeachers(db: Db, keys: FeatureKey[], rollout: ReturnType<typeof allowed>): SQL | null {
   if (rollout.status === 'on') return null;
   const conds: SQL[] = [inArray(teacherFeatures.featureKey, keys), isNull(users.disabledAt)];
   if (rollout.status === 'beta') {
@@ -151,7 +147,10 @@ async function countSql(db: Db, sub: SQL | null): Promise<number> {
 async function exceptCount(db: Db, a: SQL | null, b: SQL | null): Promise<number> {
   if (!a) return 0;
   if (!b) return countSql(db, a);
-  const [r] = await queryRows<{ n: unknown }>(db, sql`select count(*)::int as n from (${a} except ${b}) as t`);
+  const [r] = await queryRows<{ n: unknown }>(
+    db,
+    sql`select count(*)::int as n from (${a} except ${b}) as t`,
+  );
   return num(r?.n);
 }
 
@@ -213,7 +212,9 @@ export async function previewFeatureChange(
     studentsLosing,
     studentLosses: affectedKeys.flatMap((k) => {
       const def = FEATURE_CATALOG[k];
-      return def.studentFacing && def.studentBenefit ? [{ key: k, name: def.name, benefit: def.studentBenefit }] : [];
+      return def.studentFacing && def.studentBenefit
+        ? [{ key: k, name: def.name, benefit: def.studentBenefit }]
+        : [];
     }),
     blockedBy: next.status === 'off' ? [] : [...blockedBy],
   };
@@ -346,7 +347,10 @@ export async function setFeatureNote(
 /** Teachers and workspaces for the beta allow-list pickers (names only). */
 export async function betaCandidates(
   db: Db = getDb(),
-): Promise<{ teachers: { id: string; name: string; email: string }[]; orgs: { id: string; name: string; type: string }[] }> {
+): Promise<{
+  teachers: { id: string; name: string; email: string }[];
+  orgs: { id: string; name: string; type: string }[];
+}> {
   const teachers = await db
     .selectDistinct({ id: users.id, name: users.name, email: users.email })
     .from(users)

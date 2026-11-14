@@ -9,7 +9,16 @@ import { Chip } from '@/components/ui/chip';
 import { Cluster } from '@/components/ui/cluster';
 import { Combobox } from '@/components/ui/combobox';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
-import { Dialog, DialogBody, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import {
+  Dialog,
+  DialogBody,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Field } from '@/components/ui/field';
 import { FilterBar } from '@/components/ui/filter-bar';
@@ -17,7 +26,15 @@ import { IconButton } from '@/components/ui/icon-button';
 import { InfoTip } from '@/components/ui/info-tip';
 import { NumberInput } from '@/components/ui/number-input';
 import { SegmentedControl } from '@/components/ui/segmented-control';
-import { Sheet, SheetBody, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import {
+  Sheet,
+  SheetBody,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from '@/components/ui/sheet';
 import { Stack } from '@/components/ui/stack';
 import { StatusBadge } from '@/components/ui/status-badge';
 import { Textarea } from '@/components/ui/textarea';
@@ -68,7 +85,10 @@ function impactText(f: AdminFeatureRow, impact: FeatureImpact) {
         ? 'Every teacher who uses it is on the beta list, so nobody loses access.'
         : `${formatCount(impact.teachersLosing)} teacher${impact.teachersLosing === 1 ? '' : 's'} not on the beta list will lose it.`,
     );
-    if (impact.teachersGaining > 0) parts.push(`${formatCount(impact.teachersGaining)} teacher${impact.teachersGaining === 1 ? '' : 's'} on the list will get it.`);
+    if (impact.teachersGaining > 0)
+      parts.push(
+        `${formatCount(impact.teachersGaining)} teacher${impact.teachersGaining === 1 ? '' : 's'} on the list will get it.`,
+      );
   } else {
     parts.push(
       impact.teachersGaining === 0
@@ -76,7 +96,8 @@ function impactText(f: AdminFeatureRow, impact: FeatureImpact) {
         : `${formatCount(impact.teachersGaining)} teacher${impact.teachersGaining === 1 ? '' : 's'} who already selected it get${impact.teachersGaining === 1 ? 's' : ''} it straight away; everyone else can choose it.`,
     );
   }
-  if (impact.teachersLosing > 0 && others.length) parts.push(`Features that depend on it go dark too: ${names(others)}.`);
+  if (impact.teachersLosing > 0 && others.length)
+    parts.push(`Features that depend on it go dark too: ${names(others)}.`);
   if (impact.studentsLosing > 0 && impact.studentLosses.length) {
     parts.push(
       `Their ${formatCount(impact.studentsLosing)} student${impact.studentsLosing === 1 ? '' : 's'} lose: ${impact.studentLosses
@@ -85,11 +106,20 @@ function impactText(f: AdminFeatureRow, impact: FeatureImpact) {
     );
   }
   if (impact.teachersLosing > 0) parts.push('Their data is kept; turning it back on restores everything.');
-  if (impact.blockedBy.length) parts.push(`It stays unavailable until ${names(impact.blockedBy)} ${impact.blockedBy.length === 1 ? 'is' : 'are'} on.`);
+  if (impact.blockedBy.length)
+    parts.push(
+      `It stays unavailable until ${names(impact.blockedBy)} ${impact.blockedBy.length === 1 ? 'is' : 'are'} on.`,
+    );
   return parts;
 }
 
-export function FeaturesBoard({ features, candidates }: { features: AdminFeatureRow[]; candidates: BetaCandidates }) {
+export function FeaturesBoard({
+  features,
+  candidates,
+}: {
+  features: AdminFeatureRow[];
+  candidates: BetaCandidates;
+}) {
   const [q, setQ] = useState('');
   const [statusFilter, setStatusFilter] = useState<string[]>([]);
   const visible = useMemo(() => {
@@ -121,7 +151,11 @@ export function FeaturesBoard({ features, candidates }: { features: AdminFeature
         resultLabel={`${visible.length} feature${visible.length === 1 ? '' : 's'}`}
       />
       {visible.length === 0 ? (
-        <EmptyState title="No features match" description="Clear the search or the status filter to see every feature." size="compact" />
+        <EmptyState
+          title="No features match"
+          description="Clear the search or the status filter to see every feature."
+          size="compact"
+        />
       ) : (
         FEATURE_CATEGORIES.map((cat) => {
           const rows = visible.filter((f) => f.category === cat.key);
@@ -249,8 +283,8 @@ function FeatureCard({
             {f.status === 'beta' ? (
               <span className="inline-flex items-center gap-1.5">
                 <FlaskConical aria-hidden className="size-4" />
-                Beta for {formatCount(f.betaUserIds.length)} teacher{f.betaUserIds.length === 1 ? '' : 's'} and{' '}
-                {formatCount(f.betaOrgIds.length)} workspace{f.betaOrgIds.length === 1 ? '' : 's'}
+                Beta for {formatCount(f.betaUserIds.length)} teacher{f.betaUserIds.length === 1 ? '' : 's'}{' '}
+                and {formatCount(f.betaOrgIds.length)} workspace{f.betaOrgIds.length === 1 ? '' : 's'}
               </span>
             ) : f.note ? (
               <span>Note: {f.note}</span>
@@ -309,7 +343,8 @@ function PriceEditor({ feature: f }: { feature: AdminFeatureRow }) {
     success: `${f.name} price saved`,
     onSuccess: () => setOpen(false),
   });
-  const error = save.fieldErrors?.priceRupees?.[0] ?? (save.error && !save.fieldErrors ? save.error.message : undefined);
+  const error =
+    save.fieldErrors?.priceRupees?.[0] ?? (save.error && !save.fieldErrors ? save.error.message : undefined);
   return (
     <Dialog
       open={open}
@@ -321,7 +356,12 @@ function PriceEditor({ feature: f }: { feature: AdminFeatureRow }) {
         }
       }}
     >
-      <IconButton size="sm" label={`Edit price of ${f.name}`} icon={<Pencil />} onClick={() => setOpen(true)} />
+      <IconButton
+        size="sm"
+        label={`Edit price of ${f.name}`}
+        icon={<Pencil />}
+        onClick={() => setOpen(true)}
+      />
       <DialogContent size="sm">
         <form
           onSubmit={(e) => {
@@ -358,7 +398,10 @@ function PriceEditor({ feature: f }: { feature: AdminFeatureRow }) {
 function NoteEditor({ feature: f }: { feature: AdminFeatureRow }) {
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState(f.note ?? '');
-  const save = useAdminAction(setFeatureNoteAction, { success: 'Note saved', onSuccess: () => setOpen(false) });
+  const save = useAdminAction(setFeatureNoteAction, {
+    success: 'Note saved',
+    onSuccess: () => setOpen(false),
+  });
   return (
     <Dialog
       open={open}
@@ -373,7 +416,9 @@ function NoteEditor({ feature: f }: { feature: AdminFeatureRow }) {
       <DialogContent size="sm">
         <DialogHeader>
           <DialogTitle>Note on {f.name}</DialogTitle>
-          <DialogDescription>For admins only — the rollout plan, known issues, who asked for it.</DialogDescription>
+          <DialogDescription>
+            For admins only — the rollout plan, known issues, who asked for it.
+          </DialogDescription>
         </DialogHeader>
         <DialogBody>
           <Field label="Note" error={save.fieldErrors?.note?.[0]}>
@@ -384,7 +429,11 @@ function NoteEditor({ feature: f }: { feature: AdminFeatureRow }) {
           <DialogClose asChild>
             <Button>Cancel</Button>
           </DialogClose>
-          <Button variant="primary" loading={save.isPending} onClick={() => void save.execute({ key: f.key, note })}>
+          <Button
+            variant="primary"
+            loading={save.isPending}
+            onClick={() => void save.execute({ key: f.key, note })}
+          >
             Save note
           </Button>
         </DialogFooter>
@@ -435,12 +484,17 @@ function BetaEditor({ feature: f, candidates }: { feature: AdminFeatureRow; cand
         <SheetHeader>
           <SheetTitle>Beta access to {f.name}</SheetTitle>
           <SheetDescription>
-            While the feature is in beta, only these teachers — and every teacher inside these workspaces — can use it.
+            While the feature is in beta, only these teachers — and every teacher inside these workspaces —
+            can use it.
             {f.status !== 'beta' && ' The list only takes effect when the status is Beta.'}
           </SheetDescription>
         </SheetHeader>
         <SheetBody className="flex flex-col gap-5">
-          <Field label="Teachers" hint="Search by name or email." info="These teachers get the feature in every workspace they teach in.">
+          <Field
+            label="Teachers"
+            hint="Search by name or email."
+            info="These teachers get the feature in every workspace they teach in."
+          >
             <Combobox
               multiple
               options={teacherOptions}
@@ -454,7 +508,10 @@ function BetaEditor({ feature: f, candidates }: { feature: AdminFeatureRow; cand
               emptyMessage="No teacher matches"
             />
           </Field>
-          <Field label="Workspaces" info="Every teacher inside these workspaces (institutes or personal workspaces) gets the feature there.">
+          <Field
+            label="Workspaces"
+            info="Every teacher inside these workspaces (institutes or personal workspaces) gets the feature there."
+          >
             <Combobox
               multiple
               options={orgOptions}
@@ -482,7 +539,10 @@ function BetaEditor({ feature: f, candidates }: { feature: AdminFeatureRow; cand
                 </Button>
               </Cluster>
               {impact ? (
-                <ul className="flex list-disc flex-col gap-1 pl-5 text-small text-ink-2" data-testid="beta-impact">
+                <ul
+                  className="flex list-disc flex-col gap-1 pl-5 text-small text-ink-2"
+                  data-testid="beta-impact"
+                >
                   {impactText(f, impact).map((p) => (
                     <li key={p}>{p}</li>
                   ))}

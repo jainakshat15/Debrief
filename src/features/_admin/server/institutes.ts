@@ -139,7 +139,13 @@ export async function instituteDetail(orgId: string, db: Db = getDb()): Promise<
   ]);
   const byUser = new Map<string, InstituteDetail['members'][number]>();
   for (const m of mems) {
-    const row = byUser.get(m.userId) ?? { userId: m.userId, name: m.name, email: m.email, roles: [], status: m.status };
+    const row = byUser.get(m.userId) ?? {
+      userId: m.userId,
+      name: m.name,
+      email: m.email,
+      roles: [],
+      status: m.status,
+    };
     row.roles.push(m.role);
     byUser.set(m.userId, row);
   }

@@ -114,7 +114,10 @@ export async function UsagePage({ searchParams }: { searchParams: Promise<RawSea
         />
         <CardBody>
           <TeacherUsageTable
-            rows={usage.rows.map((r) => ({ ...r, lastActiveAt: r.lastActiveAt ? r.lastActiveAt.toISOString() : null }))}
+            rows={usage.rows.map((r) => ({
+              ...r,
+              lastActiveAt: r.lastActiveAt ? r.lastActiveAt.toISOString() : null,
+            }))}
             page={f.page}
             pageCount={Math.ceil(usage.total / PAGE_SIZE)}
             sort={f.sort}

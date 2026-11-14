@@ -9,7 +9,16 @@ import { Card, CardBody, CardFooter, CardHeader } from '@/components/ui/card';
 import { Cluster } from '@/components/ui/cluster';
 import { Combobox, type ComboboxOption } from '@/components/ui/combobox';
 import { DataTable } from '@/components/ui/data-table';
-import { Dialog, DialogBody, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import {
+  Dialog,
+  DialogBody,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
@@ -34,7 +43,9 @@ import { useAdminAction } from './use-admin-action';
 
 function contextLabel(n: number | null) {
   if (!n) return 'context unknown';
-  return n >= 1_000_000 ? `${(n / 1_000_000).toFixed(n % 1_000_000 ? 1 : 0)}M context` : `${Math.round(n / 1000)}K context`;
+  return n >= 1_000_000
+    ? `${(n / 1_000_000).toFixed(n % 1_000_000 ? 1 : 0)}M context`
+    : `${Math.round(n / 1000)}K context`;
 }
 
 function modelOptions(models: ModelInfo[], extra: string[]): ComboboxOption[] {
@@ -46,7 +57,9 @@ function modelOptions(models: ModelInfo[], extra: string[]): ComboboxOption[] {
       description: `${m.name} · ${contextLabel(m.contextLength)} · ${formatPerMillion(m.promptPrice)} in / ${formatPerMillion(m.completionPrice)} out per 1M`,
       group: m.id.split('/')[0],
     })),
-    ...extra.filter((id) => !ids.has(id)).map((id) => ({ value: id, label: id, description: 'Not in the current model list', group: 'Other' })),
+    ...extra
+      .filter((id) => !ids.has(id))
+      .map((id) => ({ value: id, label: id, description: 'Not in the current model list', group: 'Other' })),
   ];
 }
 
@@ -78,7 +91,13 @@ export function ModelCatalogBar({
             ? 'built-in list (the AI provider is not OpenRouter, or the live list hasn’t loaded)'
             : `from OpenRouter${fetchedAt ? `, loaded ${new Date(fetchedAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}` : ''}`}
         </span>
-        <Button size="sm" variant="secondary" iconLeft={<RefreshCw />} loading={refresh.isPending} onClick={() => void refresh.execute({})}>
+        <Button
+          size="sm"
+          variant="secondary"
+          iconLeft={<RefreshCw />}
+          loading={refresh.isPending}
+          onClick={() => void refresh.execute({})}
+        >
           Load live list
         </Button>
       </Cluster>
@@ -86,7 +105,15 @@ export function ModelCatalogBar({
   );
 }
 
-export function TierCard({ tier, models, activeCount }: { tier: AdminTierRow; models: ModelInfo[]; activeCount: number }) {
+export function TierCard({
+  tier,
+  models,
+  activeCount,
+}: {
+  tier: AdminTierRow;
+  models: ModelInfo[];
+  activeCount: number;
+}) {
   const [label, setLabel] = useState(tier.label);
   const [description, setDescription] = useState(tier.description);
   const [picked, setPicked] = useState<Record<AdminAiTaskKind, string>>(tier.models);
@@ -95,7 +122,8 @@ export function TierCard({ tier, models, activeCount }: { tier: AdminTierRow; mo
   const byId = useMemo(() => new Map(models.map((m) => [m.id, m])), [models]);
   const save = useAdminAction(updateTierAction, { quietErrors: true, success: `${tier.label} tier saved` });
   const toggle = useAdminAction(setTierActiveAction, {
-    success: (d) => (d.active ? `${tier.label} is available to teachers` : `${tier.label} is hidden from teachers`),
+    success: (d) =>
+      d.active ? `${tier.label} is available to teachers` : `${tier.label} is hidden from teachers`,
   });
   const dirty =
     label !== tier.label ||
@@ -199,7 +227,9 @@ export function TierCard({ tier, models, activeCount }: { tier: AdminTierRow; mo
 }
 
 function TestModelDialog({ model, onClose }: { model: string | null; onClose: () => void }) {
-  const [prompt, setPrompt] = useState('Explain Dijkstra’s algorithm to a class 11 student in three sentences.');
+  const [prompt, setPrompt] = useState(
+    'Explain Dijkstra’s algorithm to a class 11 student in three sentences.',
+  );
   const run = useAdminAction(testModelAction, { quietErrors: true });
   return (
     <Dialog
@@ -215,12 +245,18 @@ function TestModelDialog({ model, onClose }: { model: string | null; onClose: ()
         <DialogHeader>
           <DialogTitle>Test {model}</DialogTitle>
           <DialogDescription>
-            Sends one prompt through the platform AI gateway. It is metered like any other call (feature “platform”).
+            Sends one prompt through the platform AI gateway. It is metered like any other call (feature
+            “platform”).
           </DialogDescription>
         </DialogHeader>
         <DialogBody className="flex flex-col gap-4">
           <Field label="Prompt" error={run.fieldErrors?.prompt?.[0]}>
-            <Textarea value={prompt} onChange={(e) => setPrompt(e.target.value)} maxLength={2000} minRows={3} />
+            <Textarea
+              value={prompt}
+              onChange={(e) => setPrompt(e.target.value)}
+              maxLength={2000}
+              minRows={3}
+            />
           </Field>
           {run.error && !run.fieldErrors && (
             <Alert tone="danger" title="The model didn’t answer">
@@ -245,7 +281,11 @@ function TestModelDialog({ model, onClose }: { model: string | null; onClose: ()
           <DialogClose asChild>
             <Button>Close</Button>
           </DialogClose>
-          <Button variant="primary" loading={run.isPending} onClick={() => model && void run.execute({ model, prompt })}>
+          <Button
+            variant="primary"
+            loading={run.isPending}
+            onClick={() => model && void run.execute({ model, prompt })}
+          >
             Send test prompt
           </Button>
         </DialogFooter>
@@ -254,7 +294,13 @@ function TestModelDialog({ model, onClose }: { model: string | null; onClose: ()
   );
 }
 
-export function BudgetSettingsCard({ defaultMicroUsd, warnPct }: { defaultMicroUsd: number; warnPct: number }) {
+export function BudgetSettingsCard({
+  defaultMicroUsd,
+  warnPct,
+}: {
+  defaultMicroUsd: number;
+  warnPct: number;
+}) {
   const [cap, setCap] = useState<number | null>(defaultMicroUsd / MICRO_USD);
   const [warn, setWarn] = useState<number | null>(warnPct);
   const save = useAdminAction(updateAiBudgetAction, { quietErrors: true, success: 'AI budget saved' });
@@ -271,8 +317,19 @@ export function BudgetSettingsCard({ defaultMicroUsd, warnPct }: { defaultMicroU
           info="What each teacher’s AI calls may cost per calendar month (India time). At the warning level they are flagged here; at 100% AI features stop for them with “You’ve reached the limit for your plan” until next month."
         />
         <CardBody className="flex flex-col gap-4">
-          <Field label="Default cap" hint="In US dollars. 0 means no cap." error={save.fieldErrors?.defaultUsd?.[0]}>
-            <NumberInput value={cap} onValueChange={setCap} min={0} step={1} precision={2} unit="USD / month" />
+          <Field
+            label="Default cap"
+            hint="In US dollars. 0 means no cap."
+            error={save.fieldErrors?.defaultUsd?.[0]}
+          >
+            <NumberInput
+              value={cap}
+              onValueChange={setCap}
+              min={0}
+              step={1}
+              precision={2}
+              unit="USD / month"
+            />
           </Field>
           <Field label="Warn at" hint="Share of the cap." error={save.fieldErrors?.warnPct?.[0]}>
             <NumberInput value={warn} onValueChange={setWarn} min={1} max={100} step={5} unit="%" />
@@ -293,7 +350,10 @@ export function BudgetSettingsCard({ defaultMicroUsd, warnPct }: { defaultMicroU
   );
 }
 
-const STATE_LABEL: Record<BudgetState, { label: string; tone: 'neutral' | 'success' | 'warning' | 'danger' }> = {
+const STATE_LABEL: Record<
+  BudgetState,
+  { label: string; tone: 'neutral' | 'success' | 'warning' | 'danger' }
+> = {
   no_cap: { label: 'No cap', tone: 'neutral' },
   ok: { label: 'Within budget', tone: 'success' },
   warning: { label: 'Close to cap', tone: 'warning' },
@@ -307,7 +367,12 @@ export function TeacherBudgetsCard({
   rows: TeacherBudgetRow[];
   teachers: { id: string; name: string; email: string }[];
 }) {
-  const [editing, setEditing] = useState<{ userId: string; name: string; usd: number | null; overridden: boolean } | null>(null);
+  const [editing, setEditing] = useState<{
+    userId: string;
+    name: string;
+    usd: number | null;
+    overridden: boolean;
+  } | null>(null);
   const [pick, setPick] = useState<string | null>(null);
   return (
     <Card id="budgets">
@@ -330,7 +395,13 @@ export function TeacherBudgetsCard({
               onClick={() => {
                 const t = teachers.find((x) => x.id === pick);
                 const row = rows.find((r) => r.userId === pick);
-                if (t) setEditing({ userId: t.id, name: t.name, usd: row?.overridden ? row.capMicroUsd / MICRO_USD : null, overridden: Boolean(row?.overridden) });
+                if (t)
+                  setEditing({
+                    userId: t.id,
+                    name: t.name,
+                    usd: row?.overridden ? row.capMicroUsd / MICRO_USD : null,
+                    overridden: Boolean(row?.overridden),
+                  });
               }}
             >
               Set cap
@@ -349,7 +420,12 @@ export function TeacherBudgetsCard({
             {
               label: 'Set cap',
               onSelect: () =>
-                setEditing({ userId: r.userId, name: r.name, usd: r.overridden ? r.capMicroUsd / MICRO_USD : null, overridden: r.overridden }),
+                setEditing({
+                  userId: r.userId,
+                  name: r.name,
+                  usd: r.overridden ? r.capMicroUsd / MICRO_USD : null,
+                  overridden: r.overridden,
+                }),
             },
           ]}
           columns={[
@@ -378,7 +454,9 @@ export function TeacherBudgetsCard({
               cell: (r) => (
                 <span>
                   {r.capMicroUsd > 0 ? formatUsd(r.capMicroUsd) : 'No cap'}
-                  {r.overridden && <span className="block text-caption text-ink-3">Set for this teacher</span>}
+                  {r.overridden && (
+                    <span className="block text-caption text-ink-3">Set for this teacher</span>
+                  )}
                 </span>
               ),
               sortValue: (r) => r.capMicroUsd,
@@ -403,7 +481,11 @@ export function TeacherBudgetsCard({
           ]}
           defaultSort={{ columnId: 'state', direction: 'desc' }}
           emptyState={
-            <EmptyState title="No AI spend this month" description="Teachers appear here after their first AI call this month." size="compact" />
+            <EmptyState
+              title="No AI spend this month"
+              description="Teachers appear here after their first AI call this month."
+              size="compact"
+            />
           }
         />
       </CardBody>
@@ -422,7 +504,10 @@ function BudgetOverrideDialog({
   const [usd, setUsd] = useState<number | null>(null);
   const save = useAdminAction(setTeacherBudgetAction, {
     quietErrors: true,
-    success: (_, i) => (i.usd === null ? `${editing?.name ?? 'Teacher'} uses the default cap again` : `Cap saved for ${editing?.name ?? 'teacher'}`),
+    success: (_, i) =>
+      i.usd === null
+        ? `${editing?.name ?? 'Teacher'} uses the default cap again`
+        : `Cap saved for ${editing?.name ?? 'teacher'}`,
     onSuccess: onClose,
   });
   return (
@@ -436,16 +521,35 @@ function BudgetOverrideDialog({
       <DialogContent size="sm" onOpenAutoFocus={() => setUsd(editing?.usd ?? null)}>
         <DialogHeader>
           <DialogTitle>AI cap for {editing?.name}</DialogTitle>
-          <DialogDescription>Overrides the default monthly cap for this teacher only. 0 means no cap.</DialogDescription>
+          <DialogDescription>
+            Overrides the default monthly cap for this teacher only. 0 means no cap.
+          </DialogDescription>
         </DialogHeader>
         <DialogBody>
-          <Field label="Monthly cap" hint="In US dollars." error={save.fieldErrors?.usd?.[0] ?? (save.error && !save.fieldErrors ? save.error.message : undefined)}>
-            <NumberInput value={usd} onValueChange={setUsd} min={0} step={1} precision={2} unit="USD / month" />
+          <Field
+            label="Monthly cap"
+            hint="In US dollars."
+            error={
+              save.fieldErrors?.usd?.[0] ?? (save.error && !save.fieldErrors ? save.error.message : undefined)
+            }
+          >
+            <NumberInput
+              value={usd}
+              onValueChange={setUsd}
+              min={0}
+              step={1}
+              precision={2}
+              unit="USD / month"
+            />
           </Field>
         </DialogBody>
         <DialogFooter>
           {editing?.overridden && (
-            <Button variant="ghost" disabled={save.isPending} onClick={() => editing && void save.execute({ userId: editing.userId, usd: null })}>
+            <Button
+              variant="ghost"
+              disabled={save.isPending}
+              onClick={() => editing && void save.execute({ userId: editing.userId, usd: null })}
+            >
               Use the default cap
             </Button>
           )}

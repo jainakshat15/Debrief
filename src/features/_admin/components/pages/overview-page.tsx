@@ -22,7 +22,8 @@ import { SimpleBars, TrendChart } from '../charts';
 
 function delta(now: number, before: number) {
   if (before === 0 && now === 0) return undefined;
-  if (before === 0) return { value: `+${formatCount(now)}`, direction: 'up' as const, label: 'vs previous 30 days' };
+  if (before === 0)
+    return { value: `+${formatCount(now)}`, direction: 'up' as const, label: 'vs previous 30 days' };
   const pct = Math.round(((now - before) / before) * 100);
   return {
     value: `${pct > 0 ? '+' : ''}${pct}%`,
@@ -81,7 +82,9 @@ export async function OverviewPage() {
       body: `${overBudget
         .slice(0, 3)
         .map((b) => b.name)
-        .join(', ')}${overBudget.length > 3 ? ' and others' : ''}. Their AI features stop until next month unless you raise the cap.`,
+        .join(
+          ', ',
+        )}${overBudget.length > 3 ? ' and others' : ''}. Their AI features stop until next month unless you raise the cap.`,
       href: '/admin/ai#budgets',
       cta: 'Review budgets',
     },
@@ -206,7 +209,13 @@ export async function OverviewPage() {
                       key={a.title}
                       tone={a.tone}
                       title={a.title}
-                      icon={a.tone === 'danger' ? <AlertTriangle /> : a.href.startsWith('/admin/ai') ? <Bot /> : undefined}
+                      icon={
+                        a.tone === 'danger' ? (
+                          <AlertTriangle />
+                        ) : a.href.startsWith('/admin/ai') ? (
+                          <Bot />
+                        ) : undefined
+                      }
                       action={
                         <Button asChild size="sm" variant="secondary">
                           <Link href={a.href} variant="plain">

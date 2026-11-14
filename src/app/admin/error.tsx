@@ -4,7 +4,13 @@ import { Page } from '@/components/ui/page';
 import { ErrorState } from '@/components/ui/error-state';
 
 /** Error boundary for every admin page. Shows the error digest so support can find the log line. */
-export default function AdminError({ error, retry }: { error: Error & { digest?: string }; retry: () => void }) {
+export default function AdminError({
+  error,
+  retry,
+}: {
+  error: Error & { digest?: string };
+  retry: () => void;
+}) {
   return (
     <Page>
       <ErrorState

@@ -1,6 +1,15 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { aiUsage, auditLog, classes, jobs, platformFeatures, pricingSettings, usageEvents, users } from '@/db/schema';
+import {
+  aiUsage,
+  auditLog,
+  classes,
+  jobs,
+  platformFeatures,
+  pricingSettings,
+  usageEvents,
+  users,
+} from '@/db/schema';
 import { teacherMonthlyCost } from '@/lib/billing';
 import { getAdminContext, getStudentContext, getTeacherContext } from '@/lib/context';
 import { getDb } from '@/lib/db';
@@ -18,7 +27,13 @@ import { USAGE_EVENTS } from './constants';
 import { csvCell, toCsv } from './format';
 import { resolveRange } from './range';
 import { usageFilterSchema } from './schemas';
-import { assertWithinAiBudget, checkAiBudget, setTeacherBudget, setTierActive, updateAiBudget } from './server/ai';
+import {
+  assertWithinAiBudget,
+  checkAiBudget,
+  setTeacherBudget,
+  setTierActive,
+  updateAiBudget,
+} from './server/ai';
 import { teachersCsv, studentsCsv } from './server/csv';
 import { previewFeatureChange, setFeatureBeta, setFeaturePrices, setFeatureStatus } from './server/features';
 import { cancelJob } from './server/jobs';
@@ -47,14 +62,18 @@ async function admin() {
 
 describe('feature super toggle', () => {
   it('cascades off → teacher and students lose it (dependants too), data kept, on restores', async () => {
-    const teacher = await makeTeacher({ features: ['scheduling', 'recording', 'summaries', 'student_portal'] });
+    const teacher = await makeTeacher({
+      features: ['scheduling', 'recording', 'summaries', 'student_portal'],
+    });
     const student = await makeStudent({ orgId: teacher.orgId, teacherId: teacher.userId });
     await platformOn();
     await track({ kind: 'teacher', userId: teacher.userId, orgId: teacher.orgId }, 'summaries.shared');
     const { ctx } = await admin();
 
     const impact = await previewFeatureChange({ key: 'recording', status: 'off' });
-    expect(impact.affectedKeys).toEqual(expect.arrayContaining(['recording', 'summaries', 'attendance', 'class_qa']));
+    expect(impact.affectedKeys).toEqual(
+      expect.arrayContaining(['recording', 'summaries', 'attendance', 'class_qa']),
+    );
     expect(impact).toMatchObject({ teachersLosing: 1, studentsLosing: 1 });
     expect(impact.studentLosses.map((l) => l.key)).toContain('summaries');
 
@@ -111,7 +130,9 @@ describe('feature super toggle', () => {
   it('rejects unknown beta teachers and non-admin callers', async () => {
     await platformOn();
     const { ctx } = await admin();
-    await expect(setFeatureBeta(ctx, { key: 'assistant', userIds: ['usr_doesnotexist'], orgIds: [] })).rejects.toMatchObject({
+    await expect(
+      setFeatureBeta(ctx, { key: 'assistant', userIds: ['usr_doesnotexist'], orgIds: [] }),
+    ).rejects.toMatchObject({
       code: 'VALIDATION',
     });
     const teacher = await makeTeacher({ features: [] });
@@ -135,7 +156,9 @@ describe('pricing', () => {
     await setFeaturePrices(ctx, [{ key: 'quizzes', priceRupees: 500 }]);
     const after = await teacherMonthlyCost(teacher.userId);
     expect(after.lines.find((l) => l.key === 'quizzes')?.pricePaise).toBe(50_000);
-    expect(after.totalPaise - before.totalPaise).toBe(50_000 - (before.lines.find((l) => l.key === 'quizzes')?.pricePaise ?? 0));
+    expect(after.totalPaise - before.totalPaise).toBe(
+      50_000 - (before.lines.find((l) => l.key === 'quizzes')?.pricePaise ?? 0),
+    );
     const revAfter = await revenueTotals();
     expect(revAfter.featuresPaise).toBeGreaterThan(revBefore.featuresPaise);
     const audits = await getDb().select().from(auditLog).where(eq(auditLog.action, 'feature.price_changed'));
@@ -147,8 +170,12 @@ describe('admins and accounts', () => {
   it('protects the last platform admin', async () => {
     await getDb().update(users).set({ platformRole: null });
     const { user, ctx } = await admin();
-    await expect(setUserAdmin(ctx, { userId: user.id, admin: false })).rejects.toMatchObject({ code: 'CONFLICT' });
-    await expect(setUserSuspended(ctx, { userId: user.id, suspended: true })).rejects.toMatchObject({ code: 'CONFLICT' });
+    await expect(setUserAdmin(ctx, { userId: user.id, admin: false })).rejects.toMatchObject({
+      code: 'CONFLICT',
+    });
+    await expect(setUserSuspended(ctx, { userId: user.id, suspended: true })).rejects.toMatchObject({
+      code: 'CONFLICT',
+    });
     const other = await makeUser({ name: 'Second' });
     const res = await setUserAdminAction({ userId: other.id, admin: true });
     expect(res.ok).toBe(true);
@@ -176,15 +203,59 @@ describe('usage aggregation', () => {
     const tctx = { kind: 'teacher' as const, userId: teacher.userId, orgId: teacher.orgId };
     await track(tctx, USAGE_EVENTS.classRecorded, {}, { quantity: 60 });
     await track(tctx, USAGE_EVENTS.classRecorded, {}, { quantity: 45 });
-    await track({ kind: 'student', userId: s1.userId }, USAGE_EVENTS.quizSubmitted, {}, { orgId: teacher.orgId, teacherId: teacher.userId });
-    await track({ kind: 'student', userId: s1.userId }, USAGE_EVENTS.attended, {}, { orgId: teacher.orgId, teacherId: teacher.userId, quantity: 50 });
-    await db.insert(classes).values({ orgId: teacher.orgId, teacherId: teacher.userId, title: 'Graphs', startsAt: new Date() });
+    await track(
+      { kind: 'student', userId: s1.userId },
+      USAGE_EVENTS.quizSubmitted,
+      {},
+      { orgId: teacher.orgId, teacherId: teacher.userId },
+    );
+    await track(
+      { kind: 'student', userId: s1.userId },
+      USAGE_EVENTS.attended,
+      {},
+      { orgId: teacher.orgId, teacherId: teacher.userId, quantity: 50 },
+    );
+    await db
+      .insert(classes)
+      .values({ orgId: teacher.orgId, teacherId: teacher.userId, title: 'Graphs', startsAt: new Date() });
     await db.insert(aiUsage).values([
-      { userId: teacher.userId, orgId: teacher.orgId, teacherId: teacher.userId, feature: 'summaries', task: 'x', taskKind: 'generate', tier: 'standard', model: 'm/a', provider: 'fake', totalTokens: 1000, costMicroUsd: 2_500_000, status: 'ok' },
-      { userId: teacher.userId, orgId: teacher.orgId, teacherId: teacher.userId, feature: 'quizzes', task: 'y', taskKind: 'generate', tier: 'standard', model: 'm/b', provider: 'fake', totalTokens: 500, costMicroUsd: 500_000, status: 'ok' },
+      {
+        userId: teacher.userId,
+        orgId: teacher.orgId,
+        teacherId: teacher.userId,
+        feature: 'summaries',
+        task: 'x',
+        taskKind: 'generate',
+        tier: 'standard',
+        model: 'm/a',
+        provider: 'fake',
+        totalTokens: 1000,
+        costMicroUsd: 2_500_000,
+        status: 'ok',
+      },
+      {
+        userId: teacher.userId,
+        orgId: teacher.orgId,
+        teacherId: teacher.userId,
+        feature: 'quizzes',
+        task: 'y',
+        taskKind: 'generate',
+        tier: 'standard',
+        model: 'm/b',
+        provider: 'fake',
+        totalTokens: 500,
+        costMicroUsd: 500_000,
+        status: 'ok',
+      },
     ]);
     const range = resolveRange({ range: '7d' });
-    const { rows } = await teacherUsage(range, { sort: 'aiCost', dir: 'desc', teacher: teacher.userId, limit: 10, offset: 0 });
+    const { rows } = await teacherUsage(range, {
+      sort: 'aiCost',
+      dir: 'desc',
+      teacher: teacher.userId,
+      limit: 10,
+      offset: 0,
+    });
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({
       students: 2,
@@ -230,7 +301,9 @@ describe('AI tiers and budgets', () => {
     const { ctx } = await admin();
     await setTierActive(ctx, { key: 'economy', active: false });
     await setTierActive(ctx, { key: 'premium', active: false });
-    await expect(setTierActive(ctx, { key: 'standard', active: false })).rejects.toMatchObject({ code: 'CONFLICT' });
+    await expect(setTierActive(ctx, { key: 'standard', active: false })).rejects.toMatchObject({
+      code: 'CONFLICT',
+    });
     await setTierActive(ctx, { key: 'economy', active: true });
     await setTierActive(ctx, { key: 'premium', active: true });
   });
@@ -242,7 +315,16 @@ describe('AI tiers and budgets', () => {
     await updateAiBudget(ctx, { defaultUsd: 10, warnPct: 80 });
     expect((await checkAiBudget(teacher.userId)).state).toBe('ok');
     await getDb().insert(aiUsage).values({
-      teacherId: teacher.userId, userId: teacher.userId, feature: 'summaries', task: 'x', taskKind: 'generate', tier: 'standard', model: 'm', provider: 'fake', costMicroUsd: 8_500_000, status: 'ok',
+      teacherId: teacher.userId,
+      userId: teacher.userId,
+      feature: 'summaries',
+      task: 'x',
+      taskKind: 'generate',
+      tier: 'standard',
+      model: 'm',
+      provider: 'fake',
+      costMicroUsd: 8_500_000,
+      status: 'ok',
     });
     expect((await checkAiBudget(teacher.userId)).state).toBe('warning');
     await setTeacherBudget(ctx, { userId: teacher.userId, usd: 5 });
@@ -257,23 +339,42 @@ describe('AI tiers and budgets', () => {
   it('parses the OpenRouter model list and falls back gracefully', async () => {
     const parsed = parseModelList({
       data: [
-        { id: 'a/one', name: 'One', context_length: 1000, pricing: { prompt: '0.000001', completion: '0.000002' }, supported_parameters: ['tools'] },
+        {
+          id: 'a/one',
+          name: 'One',
+          context_length: 1000,
+          pricing: { prompt: '0.000001', completion: '0.000002' },
+          supported_parameters: ['tools'],
+        },
         { nope: true },
       ],
     });
     expect(parsed).toEqual([
-      expect.objectContaining({ id: 'a/one', promptPrice: 0.000001, completionPrice: 0.000002, supportsTools: true }),
+      expect.objectContaining({
+        id: 'a/one',
+        promptPrice: 0.000001,
+        completionPrice: 0.000002,
+        supportsTools: true,
+      }),
     ]);
     resetModelCache();
     const ok = await getModelCatalog({
-      fetchImpl: async () => new Response(JSON.stringify({ data: [{ id: 'x/y', pricing: { prompt: '0', completion: '0' } }] })),
+      fetchImpl: async () =>
+        new Response(JSON.stringify({ data: [{ id: 'x/y', pricing: { prompt: '0', completion: '0' } }] })),
     });
     expect(ok).toMatchObject({ source: 'openrouter', error: null });
-    const stale = await getModelCatalog({ force: true, fetchImpl: async () => new Response('down', { status: 503 }) });
+    const stale = await getModelCatalog({
+      force: true,
+      fetchImpl: async () => new Response('down', { status: 503 }),
+    });
     expect(stale.source).toBe('cache');
     expect(stale.models[0]?.id).toBe('x/y');
     resetModelCache();
-    const none = await getModelCatalog({ fetchImpl: async () => { throw new Error('offline'); } });
+    const none = await getModelCatalog({
+      fetchImpl: async () => {
+        throw new Error('offline');
+      },
+    });
     expect(none.source).toBe('builtin');
     expect(none.error).toMatch(/built-in/);
     expect(none.models.length).toBeGreaterThan(3);

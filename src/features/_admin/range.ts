@@ -1,4 +1,11 @@
-import { addDays, DEFAULT_TIME_ZONE, fromZonedDateTime, startOfDayInZone, toDateKey, zonedParts } from '@/lib/dates';
+import {
+  addDays,
+  DEFAULT_TIME_ZONE,
+  fromZonedDateTime,
+  startOfDayInZone,
+  toDateKey,
+  zonedParts,
+} from '@/lib/dates';
 import type { RangePreset } from './schemas';
 
 /** A half-open [from, to) date range in the platform's time zone (pure, isomorphic). */
@@ -14,7 +21,11 @@ export interface ResolvedRange {
   timeZone: string;
 }
 
-const PRESET_DAYS: Record<Exclude<RangePreset, 'month' | 'custom'>, number> = { '7d': 7, '30d': 30, '90d': 90 };
+const PRESET_DAYS: Record<Exclude<RangePreset, 'month' | 'custom'>, number> = {
+  '7d': 7,
+  '30d': 30,
+  '90d': 90,
+};
 
 export const RANGE_LABELS: Record<RangePreset, string> = {
   '7d': 'Last 7 days',

@@ -36,7 +36,15 @@ export function useUrlState() {
 }
 
 /** Link-mode pagination that keeps the other search params. */
-export function UrlPagination({ page, pageCount, label }: { page: number; pageCount: number; label?: string }) {
+export function UrlPagination({
+  page,
+  pageCount,
+  label,
+}: {
+  page: number;
+  pageCount: number;
+  label?: string;
+}) {
   const { hrefWith } = useUrlState();
   return (
     <Pagination

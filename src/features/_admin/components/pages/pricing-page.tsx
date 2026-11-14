@@ -13,7 +13,11 @@ import { requireAdminPage } from '../../server/guard';
 import { revenueTotals, teacherRevenue } from '../../server/pricing';
 import { FeaturePriceTable, PricingSettingsCard, RevenueTable, SampleCostCard } from '../pricing-panels';
 
-export async function PricingPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+export async function PricingPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   await requireAdminPage('/admin/pricing');
   const sp = await searchParams;
   const page = Math.max(1, Math.min(10_000, Number(typeof sp.page === 'string' ? sp.page : 1) || 1));
@@ -46,8 +50,16 @@ export async function PricingPage({ searchParams }: { searchParams: Promise<Reco
           hint={`${formatCount(totals.teachers)} active teachers`}
           info="Base platform fee × active teachers (an active teacher membership, account not suspended)."
         />
-        <Stat label="From features" value={formatINR(totals.featuresPaise)} info="Sum of selected feature prices across active teachers." />
-        <Stat label="Average per teacher" value={formatINR(avg)} info="Projected monthly revenue ÷ active teachers, tax included." />
+        <Stat
+          label="From features"
+          value={formatINR(totals.featuresPaise)}
+          info="Sum of selected feature prices across active teachers."
+        />
+        <Stat
+          label="Average per teacher"
+          value={formatINR(avg)}
+          info="Projected monthly revenue ÷ active teachers, tax included."
+        />
       </StatGrid>
       <Grid cols="main">
         <Stack gap="lg">
@@ -60,7 +72,12 @@ export async function PricingPage({ searchParams }: { searchParams: Promise<Reco
               adopters: f.adopters,
             }))}
           />
-          <RevenueTable rows={revenue.rows} total={revenue.total} page={page} pageCount={Math.ceil(revenue.total / PAGE_SIZE)} />
+          <RevenueTable
+            rows={revenue.rows}
+            total={revenue.total}
+            page={page}
+            pageCount={Math.ceil(revenue.total / PAGE_SIZE)}
+          />
         </Stack>
         <Stack gap="lg">
           <PricingSettingsCard baseFeePaise={settings.baseFeePaise} taxRateBps={settings.taxRateBps} />

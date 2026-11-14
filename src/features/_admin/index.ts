@@ -3,3 +3,5 @@
  * manifest.dependsOn or check isEnabled() first). Export types and server functions only — never components.
  */
 export { manifest } from './manifest';
+export { USAGE_EVENTS } from './constants';
+export { assertWithinAiBudget, checkAiBudget, type BudgetState } from './server/ai';

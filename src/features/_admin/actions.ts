@@ -24,13 +24,7 @@ import {
   updateTierSchema,
   userIdSchema,
 } from './schemas';
-import {
-  setTeacherBudget,
-  setTierActive,
-  testModel,
-  updateAiBudget,
-  updateTier,
-} from './server/ai';
+import { setTeacherBudget, setTierActive, testModel, updateAiBudget, updateTier } from './server/ai';
 import {
   previewFeatureChange,
   setFeatureBeta,

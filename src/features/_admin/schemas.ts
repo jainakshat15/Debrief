@@ -49,7 +49,10 @@ export const pricingSettingsSchema = z.object({
 export type PricingSettingsInput = z.input<typeof pricingSettingsSchema>;
 
 export const bulkPricesSchema = z.object({
-  prices: z.array(z.object({ key: zFeatureKey, priceRupees: zRupees })).min(1).max(FEATURE_KEYS.length),
+  prices: z
+    .array(z.object({ key: zFeatureKey, priceRupees: zRupees }))
+    .min(1)
+    .max(FEATURE_KEYS.length),
 });
 
 // ---------------------------------------------------------------- AI
@@ -93,7 +96,11 @@ export const teacherBudgetSchema = z.object({
 
 export const testModelSchema = z.object({
   model: zModelId,
-  prompt: z.string().trim().min(1, 'Write a short prompt').max(2000, 'Keep the prompt under 2,000 characters'),
+  prompt: z
+    .string()
+    .trim()
+    .min(1, 'Write a short prompt')
+    .max(2000, 'Keep the prompt under 2,000 characters'),
 });
 
 // ---------------------------------------------------------------- institutes and users

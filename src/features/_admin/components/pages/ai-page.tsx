@@ -5,7 +5,15 @@ import { Page } from '@/components/ui/page';
 import { PageHeader } from '@/components/ui/page-header';
 import { Stack } from '@/components/ui/stack';
 import { Stat, StatGrid } from '@/components/ui/stat';
-import { Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 import { AI_TASK_KIND_LABELS, AI_TASK_KINDS_LIST } from '../../constants';
 import { formatCount, formatPerMillion, formatUsd } from '../../format';
 import { resolveRange } from '../../range';
@@ -42,8 +50,17 @@ export async function AiPage() {
         info="Teachers choose a tier (Economy, Standard, Premium); every AI call uses the model you map here for that tier and task kind. Changes apply to the next call."
       />
       <StatGrid>
-        <Stat label="AI spend this month" value={formatUsd(spend)} info="OpenRouter cost of every AI call since the 1st (India time)." tone="warning" />
-        <Stat label="Tokens this month" value={formatCount(tokens)} info="Input + output tokens across all AI calls this month." />
+        <Stat
+          label="AI spend this month"
+          value={formatUsd(spend)}
+          info="OpenRouter cost of every AI call since the 1st (India time)."
+          tone="warning"
+        />
+        <Stat
+          label="Tokens this month"
+          value={formatCount(tokens)}
+          info="Input + output tokens across all AI calls this month."
+        />
         <Stat
           label="Tiers available"
           value={`${activeCount} of ${tiers.length}`}
@@ -120,13 +137,17 @@ export async function AiPage() {
             <SimpleBars
               title="Spend by feature this month"
               info="OpenRouter cost of AI calls per feature since the 1st."
-              data={breakdown.byFeature.slice(0, 8).map((r) => ({ label: featureLabel(r.key), value: r.costMicroUsd }))}
+              data={breakdown.byFeature
+                .slice(0, 8)
+                .map((r) => ({ label: featureLabel(r.key), value: r.costMicroUsd }))}
               unit="usd"
             />
             <SimpleBars
               title="Spend by model this month"
               info="OpenRouter cost of AI calls per model since the 1st."
-              data={breakdown.byModel.slice(0, 8).map((r) => ({ label: modelLabel(r.key), value: r.costMicroUsd }))}
+              data={breakdown.byModel
+                .slice(0, 8)
+                .map((r) => ({ label: modelLabel(r.key), value: r.costMicroUsd }))}
               unit="usd"
             />
           </Grid>

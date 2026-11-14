@@ -18,7 +18,12 @@ import { PAGE_SIZE } from '../../constants';
 import { listAdminFeatures } from '../../server/features';
 import { requireAdminPage } from '../../server/guard';
 import { instituteDetail, listInstitutes } from '../../server/institutes';
-import { CreateInstituteButton, InstitutePolicyCard, InstitutesTable, InstituteStatusButton } from '../institute-panels';
+import {
+  CreateInstituteButton,
+  InstitutePolicyCard,
+  InstitutesTable,
+  InstituteStatusButton,
+} from '../institute-panels';
 import type { RawSearchParams } from './usage-page';
 
 function first(v: string | string[] | undefined) {
@@ -59,7 +64,10 @@ export async function InstituteDetailPage({ params }: { params: Promise<{ orgId:
   }
   if (detail.type !== 'institute') notFound();
   const features = await listAdminFeatures();
-  const platform = Object.fromEntries(features.map((f) => [f.key, f.status])) as Record<FeatureKey, FeatureStatus>;
+  const platform = Object.fromEntries(features.map((f) => [f.key, f.status])) as Record<
+    FeatureKey,
+    FeatureStatus
+  >;
   const blocked = FEATURE_KEYS.filter((k) => !detail.policy[k]).length;
   return (
     <Page>
@@ -69,7 +77,9 @@ export async function InstituteDetailPage({ params }: { params: Promise<{ orgId:
         eyebrow="Institute"
         title={detail.name}
         description={`/${detail.slug} · ${detail.timeZone}`}
-        meta={<StatusBadge status={detail.status} map={{ suspended: { label: 'Suspended', tone: 'danger' } }} />}
+        meta={
+          <StatusBadge status={detail.status} map={{ suspended: { label: 'Suspended', tone: 'danger' } }} />
+        }
         actions={<InstituteStatusButton orgId={detail.orgId} name={detail.name} status={detail.status} />}
       />
       <Grid cols="main">
@@ -81,13 +91,26 @@ export async function InstituteDetailPage({ params }: { params: Promise<{ orgId:
                 items={[
                   {
                     term: 'Owner',
-                    description: <Link href={`/admin/users/${detail.owner.id}`}>{`${detail.owner.name} (${detail.owner.email})`}</Link>,
+                    description: (
+                      <Link
+                        href={`/admin/users/${detail.owner.id}`}
+                      >{`${detail.owner.name} (${detail.owner.email})`}</Link>
+                    ),
                   },
-                  { term: 'Highest AI tier', description: detail.aiMaxTier ?? 'No cap', info: 'Teachers here can’t pick a tier above this.' },
-                  { term: 'Blocked features', description: blocked ? `${blocked} of ${FEATURE_KEYS.length}` : 'None' },
+                  {
+                    term: 'Highest AI tier',
+                    description: detail.aiMaxTier ?? 'No cap',
+                    info: 'Teachers here can’t pick a tier above this.',
+                  },
+                  {
+                    term: 'Blocked features',
+                    description: blocked ? `${blocked} of ${FEATURE_KEYS.length}` : 'None',
+                  },
                   {
                     term: 'Usage',
-                    description: <Link href={`/admin/usage?org=${detail.orgId}`}>See usage in this institute</Link>,
+                    description: (
+                      <Link href={`/admin/usage?org=${detail.orgId}`}>See usage in this institute</Link>
+                    ),
                   },
                 ]}
               />
@@ -101,7 +124,11 @@ export async function InstituteDetailPage({ params }: { params: Promise<{ orgId:
             />
             <CardBody>
               {detail.members.length === 0 ? (
-                <EmptyState title="No staff yet" description="The owner can invite teachers from the institute console." size="compact" />
+                <EmptyState
+                  title="No staff yet"
+                  description="The owner can invite teachers from the institute console."
+                  size="compact"
+                />
               ) : (
                 <List>
                   {detail.members.map((m) => (

@@ -15,7 +15,14 @@ import { formatCount, formatHours, formatUsd } from '../../format';
 import { resolveRange } from '../../range';
 import { checkAiBudget } from '../../server/ai';
 import { requireAdminPage } from '../../server/guard';
-import { instituteOptions, aiBreakdown, teacherFeatureTimeline, teacherStudents, teacherSummary, teacherUsage } from '../../server/usage';
+import {
+  instituteOptions,
+  aiBreakdown,
+  teacherFeatureTimeline,
+  teacherStudents,
+  teacherSummary,
+  teacherUsage,
+} from '../../server/usage';
 import { SimpleBars, TrendChart } from '../charts';
 import { FeatureChips, StudentActivityTable, UsageFilters } from '../usage-panels';
 import { featureLabel, modelLabel, parseUsageFilter, rangeQuery, type RawSearchParams } from './usage-page';
@@ -76,7 +83,12 @@ export async function TeacherUsagePage({
           hint={`${formatCount(row?.classesRecorded ?? 0)} recorded`}
           info="Classes scheduled to start in the range (not cancelled), and finished recordings."
         />
-        <Stat label="Recording hours" value={formatHours(row?.recordingMinutes ?? 0)} info="Total length of their recordings that finished in the range." tone="success" />
+        <Stat
+          label="Recording hours"
+          value={formatHours(row?.recordingMinutes ?? 0)}
+          info="Total length of their recordings that finished in the range."
+          tone="success"
+        />
         <Stat
           label="AI cost"
           value={formatUsd(row?.aiCostMicroUsd ?? 0)}
@@ -101,7 +113,10 @@ export async function TeacherUsagePage({
           series={top.map((s) => ({ id: s.key, label: s.name, values: s.values }))}
         />
         <Card>
-          <CardHeader title="Account" info="Read-only summary of what this teacher sees. Change features in their settings or on the Features page." />
+          <CardHeader
+            title="Account"
+            info="Read-only summary of what this teacher sees. Change features in their settings or on the Features page."
+          />
           <CardBody>
             <DescriptionList
               items={[
@@ -138,7 +153,10 @@ export async function TeacherUsagePage({
         />
         <CardBody>
           <StudentActivityTable
-            rows={students.rows.map((s) => ({ ...s, lastActiveAt: s.lastActiveAt ? s.lastActiveAt.toISOString() : null }))}
+            rows={students.rows.map((s) => ({
+              ...s,
+              lastActiveAt: s.lastActiveAt ? s.lastActiveAt.toISOString() : null,
+            }))}
             page={f.page}
             pageCount={Math.ceil(students.total / PAGE_SIZE)}
           />

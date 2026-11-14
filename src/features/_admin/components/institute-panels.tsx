@@ -7,7 +7,16 @@ import { Button } from '@/components/ui/button';
 import { Card, CardBody, CardHeader } from '@/components/ui/card';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { DataTable } from '@/components/ui/data-table';
-import { Dialog, DialogBody, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import {
+  Dialog,
+  DialogBody,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
@@ -62,14 +71,20 @@ export function CreateInstituteButton() {
           <DialogHeader>
             <DialogTitle>Create an institute</DialogTitle>
             <DialogDescription>
-              A shared workspace for a school or coaching centre. The owner manages its teachers, students and features.
+              A shared workspace for a school or coaching centre. The owner manages its teachers, students and
+              features.
             </DialogDescription>
           </DialogHeader>
           <DialogBody className="flex flex-col gap-4">
             <Field label="Institute name" required error={fe?.name?.[0]}>
               <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} autoFocus />
             </Field>
-            <Field label="Owner’s email" required hint="They must already have a Debrief account." error={fe?.ownerEmail?.[0]}>
+            <Field
+              label="Owner’s email"
+              required
+              hint="They must already have a Debrief account."
+              error={fe?.ownerEmail?.[0]}
+            >
               <Input type="email" value={ownerEmail} onChange={(e) => setOwnerEmail(e.target.value)} />
             </Field>
             {create.error && !fe && (
@@ -92,7 +107,15 @@ export function CreateInstituteButton() {
   );
 }
 
-export function InstitutesTable({ rows, page, pageCount }: { rows: InstituteRow[]; page: number; pageCount: number }) {
+export function InstitutesTable({
+  rows,
+  page,
+  pageCount,
+}: {
+  rows: InstituteRow[];
+  page: number;
+  pageCount: number;
+}) {
   const router = useRouter();
   const url = useUrlState();
   return (
@@ -140,9 +163,27 @@ export function InstitutesTable({ rows, page, pageCount }: { rows: InstituteRow[
                 </span>
               ),
             },
-            { id: 'teachers', header: 'Teachers', align: 'right', sortValue: (r) => r.teachers, cell: (r) => formatCount(r.teachers) },
-            { id: 'students', header: 'Students', align: 'right', sortValue: (r) => r.students, cell: (r) => formatCount(r.students) },
-            { id: 'batches', header: 'Batches', align: 'right', sortValue: (r) => r.batches, cell: (r) => formatCount(r.batches) },
+            {
+              id: 'teachers',
+              header: 'Teachers',
+              align: 'right',
+              sortValue: (r) => r.teachers,
+              cell: (r) => formatCount(r.teachers),
+            },
+            {
+              id: 'students',
+              header: 'Students',
+              align: 'right',
+              sortValue: (r) => r.students,
+              cell: (r) => formatCount(r.students),
+            },
+            {
+              id: 'batches',
+              header: 'Batches',
+              align: 'right',
+              sortValue: (r) => r.batches,
+              cell: (r) => formatCount(r.batches),
+            },
             {
               id: 'blocked',
               header: 'Blocked features',
@@ -150,13 +191,21 @@ export function InstitutesTable({ rows, page, pageCount }: { rows: InstituteRow[
               sortValue: (r) => r.blockedFeatures,
               cell: (r) => formatCount(r.blockedFeatures),
             },
-            { id: 'status', header: 'Status', cell: (r) => <StatusBadge status={r.status} map={{ suspended: { label: 'Suspended', tone: 'danger' } }} /> },
+            {
+              id: 'status',
+              header: 'Status',
+              cell: (r) => (
+                <StatusBadge status={r.status} map={{ suspended: { label: 'Suspended', tone: 'danger' } }} />
+              ),
+            },
           ]}
           emptyState={
             <EmptyState
               icon={<Building2 />}
               title={url.get('q') ? 'No institute matches' : 'No institutes yet'}
-              description={url.get('q') ? 'Try a different name.' : 'Create one for a school or coaching centre.'}
+              description={
+                url.get('q') ? 'Try a different name.' : 'Create one for a school or coaching centre.'
+              }
               action={url.get('q') ? undefined : <CreateInstituteButton />}
               size="compact"
             />
@@ -168,7 +217,15 @@ export function InstitutesTable({ rows, page, pageCount }: { rows: InstituteRow[
   );
 }
 
-export function InstituteStatusButton({ orgId, name, status }: { orgId: string; name: string; status: string }) {
+export function InstituteStatusButton({
+  orgId,
+  name,
+  status,
+}: {
+  orgId: string;
+  name: string;
+  status: string;
+}) {
   const suspended = status === 'suspended';
   const run = useAdminAction(setInstituteStatusAction, {
     quietErrors: true,
@@ -176,7 +233,11 @@ export function InstituteStatusButton({ orgId, name, status }: { orgId: string; 
   });
   return (
     <ConfirmDialog
-      trigger={<Button variant={suspended ? 'secondary' : 'danger-ghost'}>{suspended ? `Reactivate ${name}` : `Suspend ${name}`}</Button>}
+      trigger={
+        <Button variant={suspended ? 'secondary' : 'danger-ghost'}>
+          {suspended ? `Reactivate ${name}` : `Suspend ${name}`}
+        </Button>
+      }
       tone={suspended ? 'default' : 'danger'}
       title={suspended ? `Reactivate ${name}?` : `Suspend ${name}?`}
       description={
@@ -203,7 +264,8 @@ export function InstitutePolicyCard({
   platform: Record<FeatureKey, FeatureStatus>;
 }) {
   const toggle = useAdminAction(setInstitutePolicyAction, {
-    success: (d, i) => `${FEATURE_CATALOG[i.key].name} ${d.allowed ? 'allowed' : 'blocked'} in this institute`,
+    success: (d, i) =>
+      `${FEATURE_CATALOG[i.key].name} ${d.allowed ? 'allowed' : 'blocked'} in this institute`,
   });
   return (
     <Card>
@@ -223,7 +285,13 @@ export function InstitutePolicyCard({
                   key={k}
                   labelPosition="start"
                   label={FEATURE_CATALOG[k].name}
-                  description={platform[k] === 'off' ? 'Off for the whole platform' : platform[k] === 'beta' ? 'In beta on the platform' : undefined}
+                  description={
+                    platform[k] === 'off'
+                      ? 'Off for the whole platform'
+                      : platform[k] === 'beta'
+                        ? 'In beta on the platform'
+                        : undefined
+                  }
                   checked={policy[k]}
                   disabled={toggle.isPending}
                   onCheckedChange={(v) => void toggle.execute({ orgId, key: k, allowed: v })}

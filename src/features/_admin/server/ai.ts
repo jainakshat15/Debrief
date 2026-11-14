@@ -76,7 +76,13 @@ export async function updateTier(
     };
     await tx
       .insert(aiTiers)
-      .values({ key: input.key, rank: before.rank, active: before.active, updatedById: ctx.userId, ...values })
+      .values({
+        key: input.key,
+        rank: before.rank,
+        active: before.active,
+        updatedById: ctx.userId,
+        ...values,
+      })
       .onConflictDoUpdate({
         target: aiTiers.key,
         set: { ...values, updatedById: ctx.userId, updatedAt: new Date() },
@@ -91,7 +97,13 @@ export async function updateTier(
       ),
       { db: tx },
     );
-    return { ...before, label: input.label, description: input.description, models: input.models, customised: true };
+    return {
+      ...before,
+      label: input.label,
+      description: input.description,
+      models: input.models,
+      customised: true,
+    };
   });
   invalidateAiTierCache();
   return result;
@@ -102,7 +114,10 @@ function flatModels(m: Record<AdminAiTaskKind, string>) {
 }
 
 /** Restricts which tiers teachers can pick. At least one tier must stay available. */
-export async function setTierActive(ctx: AdminContext, input: { key: string; active: boolean }): Promise<void> {
+export async function setTierActive(
+  ctx: AdminContext,
+  input: { key: string; active: boolean },
+): Promise<void> {
   await withTransaction(async (tx) => {
     const tiers = await listTierRows(tx);
     const tier = tiers.find((t) => t.key === input.key);
@@ -138,9 +153,10 @@ export async function setTierActive(ctx: AdminContext, input: { key: string; act
 }
 
 /** Sends a sample prompt to a model through the platform AI module (metered as feature "platform"). */
-export async function testModel(
-  input: { model: string; prompt: string },
-): Promise<{ text: string; model: string; totalTokens: number; costMicroUsd: number; latencyMs: number }> {
+export async function testModel(input: {
+  model: string;
+  prompt: string;
+}): Promise<{ text: string; model: string; totalTokens: number; costMicroUsd: number; latencyMs: number }> {
   const started = performance.now();
   const caller = await aiCallerForPlatform();
   const res = await ai.generate({
@@ -206,10 +222,20 @@ export async function updateAiBudget(
     const before = await loadAiBudgetSettings(tx);
     await tx
       .insert(pricingSettings)
-      .values({ id: 'default', aiBudgetMicroUsd: cap, aiBudgetWarnPct: input.warnPct, updatedById: ctx.userId })
+      .values({
+        id: 'default',
+        aiBudgetMicroUsd: cap,
+        aiBudgetWarnPct: input.warnPct,
+        updatedById: ctx.userId,
+      })
       .onConflictDoUpdate({
         target: pricingSettings.id,
-        set: { aiBudgetMicroUsd: cap, aiBudgetWarnPct: input.warnPct, updatedById: ctx.userId, updatedAt: new Date() },
+        set: {
+          aiBudgetMicroUsd: cap,
+          aiBudgetWarnPct: input.warnPct,
+          updatedById: ctx.userId,
+          updatedAt: new Date(),
+        },
       });
     await audit(
       { userId: ctx.userId },
@@ -228,7 +254,11 @@ export async function setTeacherBudget(
   ctx: AdminContext,
   input: { userId: string; usd: number | null },
 ): Promise<void> {
-  const [user] = await getDb().select({ id: users.id }).from(users).where(eq(users.id, input.userId)).limit(1);
+  const [user] = await getDb()
+    .select({ id: users.id })
+    .from(users)
+    .where(eq(users.id, input.userId))
+    .limit(1);
   if (!user) throw notFound('Teacher');
   await withTransaction(async (tx) => {
     const before = await loadAiBudgetSettings(tx);
@@ -246,7 +276,9 @@ export async function setTeacherBudget(
       { userId: ctx.userId },
       'ai.teacher_budget_updated',
       { type: 'user', id: input.userId },
-      { budgetMicroUsd: { from: before.overrides[input.userId] ?? null, to: overrides[input.userId] ?? null } },
+      {
+        budgetMicroUsd: { from: before.overrides[input.userId] ?? null, to: overrides[input.userId] ?? null },
+      },
       { db: tx },
     );
   });

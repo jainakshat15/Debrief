@@ -64,7 +64,10 @@ export async function listUsers(
       roles: Array.isArray(r.roles)
         ? r.roles.map(String)
         : typeof r.roles === 'string'
-          ? r.roles.replace(/^\{|\}$/g, '').split(',').filter(Boolean)
+          ? r.roles
+              .replace(/^\{|\}$/g, '')
+              .split(',')
+              .filter(Boolean)
           : [],
       workspaces: num(r.workspaces),
       lastActiveAt: toDateOrNull(r.last_active),
@@ -75,7 +78,13 @@ export async function listUsers(
 
 async function loadUser(db: Db, userId: string) {
   const [u] = await db
-    .select({ id: users.id, email: users.email, name: users.name, platformRole: users.platformRole, disabledAt: users.disabledAt })
+    .select({
+      id: users.id,
+      email: users.email,
+      name: users.name,
+      platformRole: users.platformRole,
+      disabledAt: users.disabledAt,
+    })
     .from(users)
     .where(eq(users.id, userId))
     .limit(1);
@@ -119,7 +128,10 @@ export async function setUserSuspended(
 }
 
 /** Grants or revokes platform admin. The last active admin can't be removed. */
-export async function setUserAdmin(ctx: AdminContext, input: { userId: string; admin: boolean }): Promise<void> {
+export async function setUserAdmin(
+  ctx: AdminContext,
+  input: { userId: string; admin: boolean },
+): Promise<void> {
   await withTransaction(async (tx) => {
     // Serialise admin changes so two admins can't remove each other at the same time.
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext('debrief.platform_admins'))`);
@@ -129,7 +141,8 @@ export async function setUserAdmin(ctx: AdminContext, input: { userId: string; a
     if (!input.admin && u.disabledAt === null && (await activeAdminCount(tx)) <= 1) {
       throw conflict('You can’t remove the last platform admin. Make someone else an admin first.');
     }
-    if (input.admin && u.disabledAt !== null) throw conflict('Restore this account before making it an admin.');
+    if (input.admin && u.disabledAt !== null)
+      throw conflict('Restore this account before making it an admin.');
     await setPlatformRole(input.userId, input.admin ? 'admin' : null, tx);
     await audit(
       { userId: ctx.userId },
@@ -142,7 +155,10 @@ export async function setUserAdmin(ctx: AdminContext, input: { userId: string; a
 }
 
 /** Sends the standard reset-password email (Better Auth). */
-export async function sendPasswordReset(ctx: AdminContext, input: { userId: string }): Promise<{ email: string }> {
+export async function sendPasswordReset(
+  ctx: AdminContext,
+  input: { userId: string },
+): Promise<{ email: string }> {
   const u = await loadUser(getDb(), input.userId);
   if (u.disabledAt) throw conflict('Restore this account before sending a reset email.');
   try {

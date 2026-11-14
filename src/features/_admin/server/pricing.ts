@@ -138,9 +138,15 @@ export async function updatePricingSettings(
       { baseFeePaise, taxRateBps },
     );
     if (Object.keys(diff).length) {
-      await audit({ userId: ctx.userId }, 'pricing.settings_updated', { type: 'pricing', id: 'default' }, diff, {
-        db: tx,
-      });
+      await audit(
+        { userId: ctx.userId },
+        'pricing.settings_updated',
+        { type: 'pricing', id: 'default' },
+        diff,
+        {
+          db: tx,
+        },
+      );
     }
     return { baseFeePaise, taxRateBps };
   });

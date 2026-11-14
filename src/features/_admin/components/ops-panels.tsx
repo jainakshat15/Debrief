@@ -17,7 +17,11 @@ import { UrlPagination, useUrlState } from './url-state';
 import { useAdminAction } from './use-admin-action';
 
 function when(iso: string) {
-  return new Date(iso).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' });
+  return new Date(iso).toLocaleString('en-IN', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    timeZone: 'Asia/Kolkata',
+  });
 }
 
 export interface JobRowView {
@@ -74,9 +78,20 @@ export function ProblemJobsTable({
           caption="Failed jobs"
           captionHidden
           rowActions={(r) => [
-            { label: 'Retry now', icon: <RotateCcw />, onSelect: () => setConfirm({ kind: 'retry', job: r }) },
+            {
+              label: 'Retry now',
+              icon: <RotateCcw />,
+              onSelect: () => setConfirm({ kind: 'retry', job: r }),
+            },
             ...(r.status === 'failed'
-              ? [{ label: 'Cancel job', icon: <XCircle />, tone: 'danger' as const, onSelect: () => setConfirm({ kind: 'cancel', job: r }) }]
+              ? [
+                  {
+                    label: 'Cancel job',
+                    icon: <XCircle />,
+                    tone: 'danger' as const,
+                    onSelect: () => setConfirm({ kind: 'cancel', job: r }),
+                  },
+                ]
               : []),
           ]}
           columns={[
@@ -96,19 +111,39 @@ export function ProblemJobsTable({
               cell: (r) => (
                 <StatusBadge
                   status={r.status}
-                  map={{ failed: { label: 'Will retry', tone: 'warning' }, dead: { label: 'Gave up', tone: 'danger' } }}
+                  map={{
+                    failed: { label: 'Will retry', tone: 'warning' },
+                    dead: { label: 'Gave up', tone: 'danger' },
+                  }}
                 />
               ),
             },
-            { id: 'attempts', header: 'Attempts', align: 'right', cell: (r) => `${r.attempts} of ${r.maxAttempts}` },
+            {
+              id: 'attempts',
+              header: 'Attempts',
+              align: 'right',
+              cell: (r) => `${r.attempts} of ${r.maxAttempts}`,
+            },
             {
               id: 'error',
               header: 'Last error',
-              cell: (r) => <span className="line-clamp-2 max-w-md text-small text-ink-2">{r.lastError ?? '—'}</span>,
+              cell: (r) => (
+                <span className="line-clamp-2 max-w-md text-small text-ink-2">{r.lastError ?? '—'}</span>
+              ),
             },
-            { id: 'updated', header: 'Last tried', cell: (r) => <span className="text-small">{when(r.updatedAt)}</span> },
+            {
+              id: 'updated',
+              header: 'Last tried',
+              cell: (r) => <span className="text-small">{when(r.updatedAt)}</span>,
+            },
           ]}
-          emptyState={<EmptyState title="No failed jobs" description="Background work is running cleanly." size="compact" />}
+          emptyState={
+            <EmptyState
+              title="No failed jobs"
+              description="Background work is running cleanly."
+              size="compact"
+            />
+          }
         />
         <UrlPagination page={page} pageCount={pageCount} label="Job pages" />
       </CardBody>
@@ -116,7 +151,9 @@ export function ProblemJobsTable({
         open={confirm !== null}
         onOpenChange={(o) => !o && setConfirm(null)}
         tone={confirm?.kind === 'cancel' ? 'danger' : 'default'}
-        title={confirm?.kind === 'cancel' ? `Cancel ${confirm.job.name}?` : `Retry ${confirm?.job.name ?? ''} now?`}
+        title={
+          confirm?.kind === 'cancel' ? `Cancel ${confirm.job.name}?` : `Retry ${confirm?.job.name ?? ''} now?`
+        }
         description={
           confirm ? (
             <span className="flex flex-col gap-2">
@@ -132,7 +169,10 @@ export function ProblemJobsTable({
         confirmLabel={confirm?.kind === 'cancel' ? 'Cancel job' : 'Retry job'}
         onConfirm={async () => {
           if (!confirm) return;
-          const res = confirm.kind === 'cancel' ? await cancel.execute({ jobId: confirm.job.id }) : await retry.execute({ jobId: confirm.job.id });
+          const res =
+            confirm.kind === 'cancel'
+              ? await cancel.execute({ jobId: confirm.job.id })
+              : await retry.execute({ jobId: confirm.job.id });
           if (!res.ok) throw new Error(res.error.message);
           setConfirm(null);
         }}
@@ -195,12 +235,26 @@ export function WebhooksTable({ rows, failedOnly }: { rows: WebhookRowView[]; fa
               cell: (r) => (
                 <StatusBadge
                   status={r.status}
-                  map={{ received: { label: 'Received', tone: 'info' }, processed: { label: 'Processed', tone: 'success' }, ignored: { label: 'Ignored', tone: 'neutral' } }}
+                  map={{
+                    received: { label: 'Received', tone: 'info' },
+                    processed: { label: 'Processed', tone: 'success' },
+                    ignored: { label: 'Ignored', tone: 'neutral' },
+                  }}
                 />
               ),
             },
-            { id: 'error', header: 'Error', cell: (r) => <span className="line-clamp-2 max-w-md text-small text-ink-2">{r.error ?? '—'}</span> },
-            { id: 'received', header: 'Received', cell: (r) => <span className="text-small">{when(r.receivedAt)}</span> },
+            {
+              id: 'error',
+              header: 'Error',
+              cell: (r) => (
+                <span className="line-clamp-2 max-w-md text-small text-ink-2">{r.error ?? '—'}</span>
+              ),
+            },
+            {
+              id: 'received',
+              header: 'Received',
+              cell: (r) => <span className="text-small">{when(r.receivedAt)}</span>,
+            },
           ]}
           emptyState={
             <EmptyState
@@ -258,7 +312,10 @@ export function AuditTable({
   const url = useUrlState();
   return (
     <Card>
-      <CardHeader title="Changes" info="Every change made in the admin and institute consoles, newest first. Times are India time." />
+      <CardHeader
+        title="Changes"
+        info="Every change made in the admin and institute consoles, newest first. Times are India time."
+      />
       <CardBody className="flex flex-col gap-3">
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
           <Field label="Area">
@@ -272,18 +329,28 @@ export function AuditTable({
             <Select
               value={url.get('actor') || 'all'}
               onValueChange={(v) => url.set({ actor: v === 'all' ? null : v })}
-              options={[{ value: 'all', label: 'Anyone' }, ...actors.map((a) => ({ value: a.id, label: a.name }))]}
+              options={[
+                { value: 'all', label: 'Anyone' },
+                ...actors.map((a) => ({ value: a.id, label: a.name })),
+              ]}
             />
           </Field>
           <Field label="Target">
             <Select
               value={url.get('target') || 'all'}
               onValueChange={(v) => url.set({ target: v === 'all' ? null : v })}
-              options={[{ value: 'all', label: 'Anything' }, ...targetTypes.map((t) => ({ value: t, label: t }))]}
+              options={[
+                { value: 'all', label: 'Anything' },
+                ...targetTypes.map((t) => ({ value: t, label: t })),
+              ]}
             />
           </Field>
           <Field label="Since">
-            <Input type="date" defaultValue={url.get('since')} onChange={(e) => url.set({ since: e.target.value || null })} />
+            <Input
+              type="date"
+              defaultValue={url.get('since')}
+              onChange={(e) => url.set({ since: e.target.value || null })}
+            />
           </Field>
         </div>
         <DataTable
@@ -293,9 +360,17 @@ export function AuditTable({
           caption="Audit log"
           captionHidden
           columns={[
-            { id: 'when', header: 'When', cell: (r) => <span className="whitespace-nowrap text-small">{when(r.createdAt)}</span> },
+            {
+              id: 'when',
+              header: 'When',
+              cell: (r) => <span className="whitespace-nowrap text-small">{when(r.createdAt)}</span>,
+            },
             { id: 'who', header: 'Who', cell: (r) => r.actorName ?? 'System' },
-            { id: 'action', header: 'Action', cell: (r) => <span className="font-mono text-small">{r.action}</span> },
+            {
+              id: 'action',
+              header: 'Action',
+              cell: (r) => <span className="font-mono text-small">{r.action}</span>,
+            },
             {
               id: 'target',
               header: 'Target',
@@ -312,10 +387,20 @@ export function AuditTable({
             {
               id: 'diff',
               header: 'Change',
-              cell: (r) => <span className="line-clamp-3 max-w-md break-all font-mono text-caption text-ink-2">{describeDiff(r.diff) || '—'}</span>,
+              cell: (r) => (
+                <span className="line-clamp-3 max-w-md break-all font-mono text-caption text-ink-2">
+                  {describeDiff(r.diff) || '—'}
+                </span>
+              ),
             },
           ]}
-          emptyState={<EmptyState title="No changes match" description="Clear the filters to see everything." size="compact" />}
+          emptyState={
+            <EmptyState
+              title="No changes match"
+              description="Clear the filters to see everything."
+              size="compact"
+            />
+          }
         />
         <UrlPagination page={page} pageCount={pageCount} label="Audit pages" />
       </CardBody>

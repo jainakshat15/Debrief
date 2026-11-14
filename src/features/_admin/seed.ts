@@ -1,5 +1,13 @@
 import { eq } from 'drizzle-orm';
-import { aiUsage, auditLog, jobs, platformFeatures, pricingSettings, usageEvents, webhookEvents } from '@/db/schema';
+import {
+  aiUsage,
+  auditLog,
+  jobs,
+  platformFeatures,
+  pricingSettings,
+  usageEvents,
+  webhookEvents,
+} from '@/db/schema';
 import type { FeatureSeed, SeedTeacher } from '@/lib/seed/types';
 import { USAGE_EVENTS } from './constants';
 
@@ -26,7 +34,13 @@ function rng(seed: number) {
 
 const TEACHER_PROFILE: Record<
   SeedTeacher['key'],
-  { activity: number; recordingsPerWeek: number; aiCallsPerDay: number; tier: 'economy' | 'standard' | 'premium'; events: string[] }
+  {
+    activity: number;
+    recordingsPerWeek: number;
+    aiCallsPerDay: number;
+    tier: 'economy' | 'standard' | 'premium';
+    events: string[];
+  }
 > = {
   priya: {
     activity: 0.85,
@@ -65,36 +79,105 @@ const TEACHER_PROFILE: Record<
     recordingsPerWeek: 2,
     aiCallsPerDay: 0,
     tier: 'standard',
-    events: ['scheduling.class_created', 'assignments.created', 'assignments.graded', 'messaging.message_sent', 'dashboard.viewed'],
+    events: [
+      'scheduling.class_created',
+      'assignments.created',
+      'assignments.graded',
+      'messaging.message_sent',
+      'dashboard.viewed',
+    ],
   },
   elena: {
     activity: 0.5,
     recordingsPerWeek: 2,
     aiCallsPerDay: 3,
     tier: 'economy',
-    events: ['scheduling.class_created', 'summaries.review_completed', 'content_library.item_shared', 'quizzes.created', 'syllabus.imported'],
+    events: [
+      'scheduling.class_created',
+      'summaries.review_completed',
+      'content_library.item_shared',
+      'quizzes.created',
+      'syllabus.imported',
+    ],
   },
 };
 
 const MODELS = {
-  economy: { generate: 'anthropic/claude-haiku-5.5', long: 'google/gemini-3.8-flash', inP: 1e-6, outP: 5e-6, longIn: 0.3e-6, longOut: 2.5e-6 },
-  standard: { generate: 'anthropic/claude-sonnet-5.5', long: 'anthropic/claude-sonnet-5.5', inP: 3e-6, outP: 15e-6, longIn: 3e-6, longOut: 15e-6 },
-  premium: { generate: 'anthropic/claude-opus-5.5', long: 'anthropic/claude-opus-5.5', inP: 5e-6, outP: 25e-6, longIn: 5e-6, longOut: 25e-6 },
+  economy: {
+    generate: 'anthropic/claude-haiku-5.5',
+    long: 'google/gemini-3.8-flash',
+    inP: 1e-6,
+    outP: 5e-6,
+    longIn: 0.3e-6,
+    longOut: 2.5e-6,
+  },
+  standard: {
+    generate: 'anthropic/claude-sonnet-5.5',
+    long: 'anthropic/claude-sonnet-5.5',
+    inP: 3e-6,
+    outP: 15e-6,
+    longIn: 3e-6,
+    longOut: 15e-6,
+  },
+  premium: {
+    generate: 'anthropic/claude-opus-5.5',
+    long: 'anthropic/claude-opus-5.5',
+    inP: 5e-6,
+    outP: 25e-6,
+    longIn: 5e-6,
+    longOut: 25e-6,
+  },
 } as const;
 
-const AI_TASKS: { feature: string; task: string; kind: 'generate' | 'long_context' | 'chat'; inTok: [number, number]; outTok: [number, number] }[] = [
-  { feature: 'summaries', task: 'summaries.class_summary', kind: 'long_context', inTok: [18_000, 42_000], outTok: [1_500, 3_500] },
-  { feature: 'summaries', task: 'summaries.topic_summaries', kind: 'generate', inTok: [6_000, 14_000], outTok: [1_200, 3_000] },
-  { feature: 'ai_content', task: 'ai_content.quiz', kind: 'generate', inTok: [3_000, 9_000], outTok: [1_000, 2_500] },
-  { feature: 'ai_content', task: 'ai_content.flashcards', kind: 'generate', inTok: [2_000, 6_000], outTok: [800, 1_800] },
+const AI_TASKS: {
+  feature: string;
+  task: string;
+  kind: 'generate' | 'long_context' | 'chat';
+  inTok: [number, number];
+  outTok: [number, number];
+}[] = [
+  {
+    feature: 'summaries',
+    task: 'summaries.class_summary',
+    kind: 'long_context',
+    inTok: [18_000, 42_000],
+    outTok: [1_500, 3_500],
+  },
+  {
+    feature: 'summaries',
+    task: 'summaries.topic_summaries',
+    kind: 'generate',
+    inTok: [6_000, 14_000],
+    outTok: [1_200, 3_000],
+  },
+  {
+    feature: 'ai_content',
+    task: 'ai_content.quiz',
+    kind: 'generate',
+    inTok: [3_000, 9_000],
+    outTok: [1_000, 2_500],
+  },
+  {
+    feature: 'ai_content',
+    task: 'ai_content.flashcards',
+    kind: 'generate',
+    inTok: [2_000, 6_000],
+    outTok: [800, 1_800],
+  },
   { feature: 'assistant', task: 'assistant.chat', kind: 'chat', inTok: [1_500, 5_000], outTok: [200, 800] },
-  { feature: 'syllabus', task: 'syllabus.import', kind: 'long_context', inTok: [8_000, 20_000], outTok: [1_500, 3_000] },
+  {
+    feature: 'syllabus',
+    task: 'syllabus.import',
+    kind: 'long_context',
+    inTok: [8_000, 20_000],
+    outTok: [1_500, 3_000],
+  },
 ];
 
 export const seed: FeatureSeed = async ({ db, world, log }) => {
   const rand = rng(20261114);
   const between = (lo: number, hi: number) => Math.round(lo + rand() * (hi - lo));
-  const pick = <T,>(xs: readonly T[]): T => xs[Math.floor(rand() * xs.length)] as T;
+  const pick = <T>(xs: readonly T[]): T => xs[Math.floor(rand() * xs.length)] as T;
   const now = world.now.getTime();
   /** A timestamp `daysAgo` days back, during Indian teaching hours (03:30–14:30 UTC = 09:00–20:00 IST). */
   const at = (daysAgo: number) => {
@@ -167,7 +250,9 @@ export const seed: FeatureSeed = async ({ db, world, log }) => {
         const long = task.kind === 'long_context';
         const prompt = between(...task.inTok);
         const completion = between(...task.outTok);
-        const cost = long ? prompt * tier.longIn + completion * tier.longOut : prompt * tier.inP + completion * tier.outP;
+        const cost = long
+          ? prompt * tier.longIn + completion * tier.longOut
+          : prompt * tier.inP + completion * tier.outP;
         const failed = rand() < 0.02;
         calls.push({
           userId: teacher.userId,

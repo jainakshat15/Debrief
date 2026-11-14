@@ -21,7 +21,8 @@ export function useAdminAction<I, O>(
 ) {
   return useAction<I, O>(action, {
     onSuccess: (data, input) => {
-      if (options.success) toast.success(typeof options.success === 'function' ? options.success(data, input) : options.success);
+      if (options.success)
+        toast.success(typeof options.success === 'function' ? options.success(data, input) : options.success);
       options.onSuccess?.(data, input);
     },
     onError: (error, input) => {

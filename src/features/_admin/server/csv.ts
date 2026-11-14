@@ -35,7 +35,11 @@ export async function teachersCsv(range: ResolvedRange, f: UsageFilter): Promise
   const lines: unknown[][] = [];
   for (let offset = 0; offset < MAX_ROWS; offset += BATCH) {
     const page = await teacherUsage(range, { ...f, limit: BATCH, offset });
-    const byFeature = await aiCostByTeacherFeature(range, page.rows.map((r) => r.userId), f.org ?? null);
+    const byFeature = await aiCostByTeacherFeature(
+      range,
+      page.rows.map((r) => r.userId),
+      f.org ?? null,
+    );
     for (const r of page.rows) {
       const fc = byFeature.get(r.userId);
       lines.push([

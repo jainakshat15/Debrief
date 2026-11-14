@@ -97,7 +97,9 @@ export async function teacherUsage(
   const teacherScope = org
     ? sql`and exists (select 1 from memberships m where m.user_id = t.id and m.org_id = ${org} and m.role = 'teacher')`
     : sql``;
-  const search = filter.q ? sql`and (u.name ilike ${escapeLike(filter.q)} or u.email ilike ${escapeLike(filter.q)})` : sql``;
+  const search = filter.q
+    ? sql`and (u.name ilike ${escapeLike(filter.q)} or u.email ilike ${escapeLike(filter.q)})`
+    : sql``;
   const only = filter.teacher ? sql`and u.id = ${filter.teacher}` : sql``;
   const order = sql.raw(`${SORT_SQL[filter.sort]} ${filter.dir === 'asc' ? 'asc' : 'desc'} nulls last`);
   const recorded = USAGE_EVENTS.classRecorded;
@@ -278,20 +280,7 @@ export async function overview(
   db: Db = getDb(),
 ): Promise<OverviewData> {
   const prevFrom = new Date(last30.from.getTime() - (last30.to.getTime() - last30.from.getTime()));
-  const [
-    t7,
-    t30,
-    tPrev,
-    s7,
-    s30,
-    sPrev,
-    rec,
-    aiMonth,
-    dauT,
-    dauS,
-    aiDays,
-    byFeature,
-  ] = await Promise.all([
+  const [t7, t30, tPrev, s7, s30, sPrev, rec, aiMonth, dauT, dauS, aiDays, byFeature] = await Promise.all([
     distinctActive(db, 'teacher', last7.from, last7.to),
     distinctActive(db, 'teacher', last30.from, last30.to),
     distinctActive(db, 'teacher', prevFrom, last30.from),
@@ -353,19 +342,27 @@ export async function aiBreakdown(
     aiUsageSummary(range, 'feature', filter, db),
     aiUsageSummary(range, 'model', filter, db),
   ]);
-  const sort = <T extends { costMicroUsd: number }>(rows: T[]) => [...rows].sort((a, b) => b.costMicroUsd - a.costMicroUsd);
+  const sort = <T extends { costMicroUsd: number }>(rows: T[]) =>
+    [...rows].sort((a, b) => b.costMicroUsd - a.costMicroUsd);
   return { byFeature: sort(byFeature), byModel: sort(byModel) };
 }
 
 /** Feature adoption: active teachers who selected each feature. */
-export async function featureAdoption(db: Db = getDb()): Promise<{ key: FeatureKey; name: string; teachers: number }[]> {
+export async function featureAdoption(
+  db: Db = getDb(),
+): Promise<{ key: FeatureKey; name: string; teachers: number }[]> {
   const rows = await db
-    .select({ key: teacherFeatures.featureKey, n: sql<number>`count(distinct ${teacherFeatures.userId})::int` })
+    .select({
+      key: teacherFeatures.featureKey,
+      n: sql<number>`count(distinct ${teacherFeatures.userId})::int`,
+    })
     .from(teacherFeatures)
     .where(inArray(teacherFeatures.userId, activeTeacherIds(db)))
     .groupBy(teacherFeatures.featureKey)
     .orderBy(desc(sql`2`));
-  return rows.flatMap((r) => (isFeatureKey(r.key) ? [{ key: r.key, name: FEATURE_CATALOG[r.key].name, teachers: r.n }] : []));
+  return rows.flatMap((r) =>
+    isFeatureKey(r.key) ? [{ key: r.key, name: FEATURE_CATALOG[r.key].name, teachers: r.n }] : [],
+  );
 }
 
 // ---------------------------------------------------------------- teacher drill-down
@@ -381,7 +378,10 @@ export interface TeacherProfileSummary {
   features: FeatureKey[];
 }
 
-export async function teacherSummary(teacherId: string, db: Db = getDb()): Promise<TeacherProfileSummary | null> {
+export async function teacherSummary(
+  teacherId: string,
+  db: Db = getDb(),
+): Promise<TeacherProfileSummary | null> {
   const [u] = await db
     .select({
       id: users.id,
@@ -398,12 +398,20 @@ export async function teacherSummary(teacherId: string, db: Db = getDb()): Promi
   if (!u) return null;
   const [mems, feats] = await Promise.all([
     db
-      .select({ orgId: organizations.id, name: organizations.name, type: organizations.type, role: memberships.role })
+      .select({
+        orgId: organizations.id,
+        name: organizations.name,
+        type: organizations.type,
+        role: memberships.role,
+      })
       .from(memberships)
       .innerJoin(organizations, eq(organizations.id, memberships.orgId))
       .where(eq(memberships.userId, teacherId))
       .orderBy(organizations.type, organizations.name),
-    db.select({ key: teacherFeatures.featureKey }).from(teacherFeatures).where(eq(teacherFeatures.userId, teacherId)),
+    db
+      .select({ key: teacherFeatures.featureKey })
+      .from(teacherFeatures)
+      .where(eq(teacherFeatures.userId, teacherId)),
   ]);
   const ws = new Map<string, TeacherProfileSummary['workspaces'][number]>();
   for (const m of mems) {
@@ -556,7 +564,12 @@ export async function teacherFeatureTimeline(
     byFeature.set(r.feature, arr);
   }
   const series = [...byFeature.entries()]
-    .map(([key, values]) => ({ key, name: FEATURE_CATALOG[key].name, values, total: values.reduce((s, v) => s + v, 0) }))
+    .map(([key, values]) => ({
+      key,
+      name: FEATURE_CATALOG[key].name,
+      values,
+      total: values.reduce((s, v) => s + v, 0),
+    }))
     .sort((a, b) => b.total - a.total);
   return { days, series };
 }

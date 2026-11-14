@@ -12,7 +12,15 @@ import { NumberInput } from '@/components/ui/number-input';
 import { SearchInput } from '@/components/ui/search-input';
 import { Stack } from '@/components/ui/stack';
 import { StatusBadge } from '@/components/ui/status-badge';
-import { Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 import { priceFor, type PricingSettings } from '@/lib/billing/pricing';
 import { FEATURE_CATALOG } from '@/lib/features/catalog';
 import { FEATURE_KEYS, type FeatureKey, type FeatureStatus } from '@/lib/features/keys';
@@ -23,7 +31,13 @@ import type { TeacherRevenueRow } from '../server/pricing';
 import { UrlPagination, useUrlState } from './url-state';
 import { useAdminAction } from './use-admin-action';
 
-export function PricingSettingsCard({ baseFeePaise, taxRateBps }: { baseFeePaise: number; taxRateBps: number }) {
+export function PricingSettingsCard({
+  baseFeePaise,
+  taxRateBps,
+}: {
+  baseFeePaise: number;
+  taxRateBps: number;
+}) {
   const [base, setBase] = useState<number | null>(paiseToRupees(baseFeePaise));
   const [tax, setTax] = useState<number | null>(taxRateBps / 100);
   const save = useAdminAction(updatePricingSettingsAction, { quietErrors: true, success: 'Pricing saved' });
@@ -56,9 +70,21 @@ export function PricingSettingsCard({ baseFeePaise, taxRateBps }: { baseFeePaise
             info="Added on top of base fee + features in every price teachers see."
             error={fe?.taxRatePct?.[0]}
           >
-            <NumberInput value={tax} onValueChange={setTax} min={0} max={100} step={0.5} precision={2} unit="%" />
+            <NumberInput
+              value={tax}
+              onValueChange={setTax}
+              min={0}
+              max={100}
+              step={0.5}
+              precision={2}
+              unit="%"
+            />
           </Field>
-          {save.error && !fe && <p className="text-small text-danger" role="alert">{save.error.message}</p>}
+          {save.error && !fe && (
+            <p className="text-small text-danger" role="alert">
+              {save.error.message}
+            </p>
+          )}
         </CardBody>
         <CardFooter>
           <Button type="submit" variant="primary" loading={save.isPending} disabled={!dirty}>
@@ -79,7 +105,10 @@ export interface PriceRow {
 }
 
 export function FeaturePriceTable({ rows }: { rows: PriceRow[] }) {
-  const initial = useMemo(() => Object.fromEntries(rows.map((r) => [r.key, paiseToRupees(r.pricePaise)])), [rows]);
+  const initial = useMemo(
+    () => Object.fromEntries(rows.map((r) => [r.key, paiseToRupees(r.pricePaise)])),
+    [rows],
+  );
   const [values, setValues] = useState<Record<string, number | null>>(initial);
   const changed = rows.filter((r) => values[r.key] !== paiseToRupees(r.pricePaise));
   const save = useAdminAction(setFeaturePricesAction, {
@@ -113,7 +142,9 @@ export function FeaturePriceTable({ rows }: { rows: PriceRow[] }) {
                   <TableRow key={r.key}>
                     <TableCell>
                       <span className="font-semibold">{FEATURE_CATALOG[r.key].name}</span>
-                      <span className="block text-caption text-ink-3">Default {formatINR(r.defaultPricePaise)}</span>
+                      <span className="block text-caption text-ink-3">
+                        Default {formatINR(r.defaultPricePaise)}
+                      </span>
                     </TableCell>
                     <TableCell>
                       <StatusBadge status={r.status} map={{ beta: { label: 'Beta', tone: 'info' } }} />
@@ -130,8 +161,15 @@ export function FeaturePriceTable({ rows }: { rows: PriceRow[] }) {
                         size="sm"
                       />
                     </TableCell>
-                    <TableCell numeric className={diffPaise > 0 ? 'text-success' : diffPaise < 0 ? 'text-danger' : 'text-ink-3'}>
-                      {diffPaise === 0 ? '—' : `${diffPaise > 0 ? '+' : '−'}${formatINR(Math.abs(diffPaise) * r.adopters)}`}
+                    <TableCell
+                      numeric
+                      className={
+                        diffPaise > 0 ? 'text-success' : diffPaise < 0 ? 'text-danger' : 'text-ink-3'
+                      }
+                    >
+                      {diffPaise === 0
+                        ? '—'
+                        : `${diffPaise > 0 ? '+' : '−'}${formatINR(Math.abs(diffPaise) * r.adopters)}`}
                     </TableCell>
                   </TableRow>
                 );
@@ -141,7 +179,11 @@ export function FeaturePriceTable({ rows }: { rows: PriceRow[] }) {
         </TableContainer>
       </CardBody>
       <CardFooter>
-        <Button variant="ghost" disabled={!changed.length || save.isPending} onClick={() => setValues(initial)}>
+        <Button
+          variant="ghost"
+          disabled={!changed.length || save.isPending}
+          onClick={() => setValues(initial)}
+        >
           Undo changes
         </Button>
         <Button
@@ -161,7 +203,14 @@ export function FeaturePriceTable({ rows }: { rows: PriceRow[] }) {
   );
 }
 
-const SAMPLE: FeatureKey[] = ['scheduling', 'recording', 'summaries', 'quizzes', 'content_library', 'student_portal'];
+const SAMPLE: FeatureKey[] = [
+  'scheduling',
+  'recording',
+  'summaries',
+  'quizzes',
+  'content_library',
+  'student_portal',
+];
 
 /** What a sample selection costs with the current prices (same engine teachers see). */
 export function SampleCostCard({ settings }: { settings: PricingSettings }) {
@@ -198,7 +247,9 @@ export function SampleCostCard({ settings }: { settings: PricingSettings }) {
                 value={formatINR(l.pricePaise)}
               />
             ))}
-            {breakdown.taxPaise > 0 && <Line label={`Tax (${breakdown.taxRateBps / 100}%)`} value={formatINR(breakdown.taxPaise)} />}
+            {breakdown.taxPaise > 0 && (
+              <Line label={`Tax (${breakdown.taxRateBps / 100}%)`} value={formatINR(breakdown.taxPaise)} />
+            )}
             <div className="mt-2 flex items-baseline justify-between border-t border-line pt-2">
               <span className="font-semibold">Total per month</span>
               <span className="font-display text-h3 font-bold tabular" data-testid="sample-total">
@@ -270,7 +321,12 @@ export function RevenueTable({
               ),
             },
             { id: 'features', header: 'Paid features', align: 'right', cell: (r) => formatCount(r.features) },
-            { id: 'featuresPaise', header: 'Features', align: 'right', cell: (r) => formatINR(r.featuresPaise) },
+            {
+              id: 'featuresPaise',
+              header: 'Features',
+              align: 'right',
+              cell: (r) => formatINR(r.featuresPaise),
+            },
             {
               id: 'total',
               header: 'Monthly price',
@@ -281,7 +337,9 @@ export function RevenueTable({
           emptyState={
             <EmptyState
               title="No teachers found"
-              description={url.get('q') ? 'Try a different name or email.' : 'Teachers appear here once they sign up.'}
+              description={
+                url.get('q') ? 'Try a different name or email.' : 'Teachers appear here once they sign up.'
+              }
               size="compact"
             />
           }

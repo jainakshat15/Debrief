@@ -20,9 +20,24 @@ export async function FeaturesPage() {
         info="Turning a feature off hides it everywhere immediately — nav, pages, actions, jobs and the student side. Data is kept, so turning it back on restores everything."
       />
       <StatGrid>
-        <Stat label="On for everyone" value={formatCount(count('on'))} tone="success" info="Features every teacher can choose in Settings → Features." />
-        <Stat label="In beta" value={formatCount(count('beta'))} tone="info" info="Features only allow-listed teachers and workspaces can use." />
-        <Stat label="Off" value={formatCount(count('off'))} tone="neutral" info="Features nobody can use. New features start off." />
+        <Stat
+          label="On for everyone"
+          value={formatCount(count('on'))}
+          tone="success"
+          info="Features every teacher can choose in Settings → Features."
+        />
+        <Stat
+          label="In beta"
+          value={formatCount(count('beta'))}
+          tone="info"
+          info="Features only allow-listed teachers and workspaces can use."
+        />
+        <Stat
+          label="Off"
+          value={formatCount(count('off'))}
+          tone="neutral"
+          info="Features nobody can use. New features start off."
+        />
       </StatGrid>
       <FeaturesBoard features={features} candidates={candidates} />
     </Page>
