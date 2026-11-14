@@ -116,8 +116,50 @@ interface Candidate {
   joinedAt: Date;
 }
 
+/** Classes get a chat automatically (as in the prototype): ready and scheduled classes of the last 60 days. */
+const CLASS_CHAT_STATUSES = ['scheduled', 'ready'] as const;
+const CLASS_CHAT_WINDOW_DAYS = 60;
+
+async function ensureClassChats(
+  filter: { teacherId: string; orgId: string } | { batchIds: string[] },
+  db: Db,
+): Promise<void> {
+  const since = new Date(Date.now() - CLASS_CHAT_WINDOW_DAYS * 86_400_000);
+  const base = and(inArray(classes.status, [...CLASS_CHAT_STATUSES]), gte(classes.startsAt, since), isNull(conversations.id));
+  const rows =
+    'teacherId' in filter
+      ? await db
+          .select({ id: classes.id, orgId: classes.orgId, teacherId: classes.teacherId, createdAt: classes.createdAt })
+          .from(classes)
+          .leftJoin(conversations, eq(conversations.classId, classes.id))
+          .where(and(base, eq(classes.teacherId, filter.teacherId), eq(classes.orgId, filter.orgId)))
+      : filter.batchIds.length
+        ? await db
+            .selectDistinct({ id: classes.id, orgId: classes.orgId, teacherId: classes.teacherId, createdAt: classes.createdAt })
+            .from(classes)
+            .innerJoin(classBatches, eq(classBatches.classId, classes.id))
+            .leftJoin(conversations, eq(conversations.classId, classes.id))
+            .where(and(base, inArray(classBatches.batchId, filter.batchIds)))
+        : [];
+  if (rows.length === 0) return;
+  await db
+    .insert(conversations)
+    .values(
+      rows.map((r) => ({
+        orgId: r.orgId,
+        kind: 'class' as const,
+        classId: r.id,
+        teacherId: r.teacherId,
+        createdById: r.teacherId,
+        createdAt: r.createdAt,
+      })),
+    )
+    .onConflictDoNothing();
+}
+
 async function candidatesFor(ctx: MessagingContext, db: Db): Promise<Candidate[]> {
   if (ctx.kind === 'teacher') {
+    await ensureClassChats({ teacherId: ctx.userId, orgId: ctx.orgId }, db);
     const [memberRows, batchRows, classRows] = await Promise.all([
       db
         .select({ conv: conversations })
@@ -156,6 +198,7 @@ async function candidatesFor(ctx: MessagingContext, db: Db): Promise<Candidate[]
   const orgIds = ctx.rosters.map((r) => r.orgId);
   const batchIds = ctx.rosters.flatMap((r) => r.batchIds);
   if (orgIds.length === 0) return [];
+  await ensureClassChats({ batchIds }, db);
   const [memberRows, batchRows, classRows] = await Promise.all([
     db
       .select({ conv: conversations })

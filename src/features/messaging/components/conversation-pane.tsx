@@ -221,8 +221,10 @@ function Bubble({
     <div
       data-testid="message"
       data-mine={m.mine ? 'true' : 'false'}
+      // Tapping a bubble (phones) or tabbing to it reveals its actions; they are never hover-only.
+      tabIndex={m.canDelete ? 0 : undefined}
       className={cn(
-        'group flex max-w-[min(78%,620px)] items-end gap-2 max-md:max-w-[88%]',
+        'group flex max-w-[min(78%,620px)] items-end gap-2 rounded-md outline-none focus-visible:focus-ring max-md:max-w-[88%]',
         cont ? 'mt-0' : 'mt-1.5',
         m.mine && 'flex-row-reverse self-end',
       )}
@@ -298,7 +300,7 @@ function Bubble({
                 label="Message actions"
                 icon={<MoreHorizontal />}
                 size="sm"
-                className="opacity-100 md:opacity-0 md:group-focus-within:opacity-100 md:group-hover:opacity-100"
+                className="opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 focus-visible:opacity-100"
               />
             </DropdownMenuTrigger>
             <DropdownMenuContent align={m.mine ? 'end' : 'start'}>

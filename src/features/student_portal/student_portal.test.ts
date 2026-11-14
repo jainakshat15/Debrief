@@ -84,7 +84,7 @@ async function world(features: FeatureKey[] = ALL) {
 describe('student home blocks', () => {
   it('show the student’s classes, due work, summaries, marks and batches', async () => {
     const { ctx } = await world();
-    expect((await upcomingClasses(ctx)).map((c) => c.title)).toEqual(['Graphs II']);
+    expect((await upcomingClasses(ctx)).map((c) => [c.title, c.upcoming])).toEqual([['Graphs II', true], ['Graphs I', false]]);
     expect((await dueWork(ctx)).map((d) => d.title)).toEqual(['Graph traversal practice']);
     expect((await latestSummaries(ctx)).map((x) => x.tldr)).toEqual(['BFS and the visited set']);
     expect(await marksSoFar(ctx)).toMatchObject({ earned: 8, possible: 10 });
@@ -94,7 +94,7 @@ describe('student home blocks', () => {
 
   it('each block is empty when its feature is off for the teacher', async () => {
     const { teacher, s, ctx } = await world(['scheduling', 'student_portal', 'messaging']);
-    expect(await upcomingClasses(ctx)).toHaveLength(1);
+    expect(await upcomingClasses(ctx)).toHaveLength(2);
     expect(await dueWork(ctx)).toHaveLength(0);
     expect(await latestSummaries(ctx)).toHaveLength(0);
     expect(await marksSoFar(ctx)).toBeNull();
@@ -115,7 +115,7 @@ describe('student home blocks', () => {
   it('never shows another workspace’s items', async () => {
     const a = await world();
     const b = await world();
-    expect((await upcomingClasses(a.ctx)).length).toBe(1);
+    expect((await upcomingClasses(a.ctx)).length).toBe(2);
     actAs(b.s.user);
     const bctx = await getStudentContext();
     const titles = (await dueWork(bctx)).map((d) => d.id);

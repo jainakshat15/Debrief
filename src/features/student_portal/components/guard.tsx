@@ -2,6 +2,7 @@ import 'server-only';
 import type { ReactNode } from 'react';
 import NextLink from 'next/link';
 import { redirect } from 'next/navigation';
+import { connection } from 'next/server';
 import { Button, EmptyState, FeatureOffState, Page } from '@/components/ui';
 import { isAppError } from '@/lib/errors';
 import { FEATURE_CATALOG } from '@/lib/features/catalog';
@@ -16,6 +17,7 @@ export async function guardPage(
   returnTo: string,
   body: () => Promise<ReactNode>,
 ): Promise<ReactNode> {
+  await connection(); // per-request: never prerender a signed-in page
   try {
     return await body();
   } catch (error) {

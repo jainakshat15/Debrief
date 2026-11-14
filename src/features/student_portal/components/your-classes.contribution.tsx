@@ -14,7 +14,7 @@ export default async function YourClasses(_props: StudentHomeWidgetProps) {
     <Card data-widget="student_portal.your-classes">
       <CardHeader
         title="Your classes"
-        info="Upcoming classes in your batches over the next two weeks. The join link works from a few minutes before the start."
+        info="Classes in your batches: what is coming up in the next two weeks, then the last month. Open a class for its recording, summary and work."
         actions={
           <Button asChild size="sm" variant="ghost">
             <Link href="/learn/calendar" variant="plain">
@@ -27,7 +27,7 @@ export default async function YourClasses(_props: StudentHomeWidgetProps) {
         <EmptyState
           size="compact"
           icon={<CalendarDays />}
-          title="No classes coming up"
+          title="No classes yet"
           description="When your teacher schedules a class for your batch, it shows up here with the join link."
         />
       ) : (
@@ -37,8 +37,10 @@ export default async function YourClasses(_props: StudentHomeWidgetProps) {
             return (
               <li key={c.id} className="grid gap-2 rounded-md border border-line p-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <Badge tone={live ? 'danger' : 'info'} dot={live ? 'pulse' : undefined}>
-                    {live ? 'Live now' : `Upcoming · ${formatDateTime(c.startsAt, { timeZone: ctx.timeZone })}`}
+                  <Badge tone={live ? 'danger' : c.upcoming ? 'info' : 'neutral'} dot={live ? 'pulse' : undefined}>
+                    {live
+                      ? 'Live now'
+                      : `${c.upcoming ? 'Upcoming · ' : ''}${formatDateTime(c.startsAt, { timeZone: ctx.timeZone })}`}
                   </Badge>
                   <span className="text-caption text-ink-3">{c.durationMin} min</span>
                 </div>
@@ -56,7 +58,7 @@ export default async function YourClasses(_props: StudentHomeWidgetProps) {
                     {c.teacherName}
                   </span>
                 </div>
-                {c.meetingUrl && (
+                {c.meetingUrl && c.upcoming && (
                   <Button asChild size="sm" variant={live ? 'primary' : 'secondary'} className="justify-self-start">
                     <a href={c.meetingUrl} target="_blank" rel="noopener noreferrer">
                       <Video aria-hidden /> Join class

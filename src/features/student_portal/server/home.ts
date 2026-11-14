@@ -60,6 +60,8 @@ export interface UpcomingClass {
   status: string;
   /** Started (or the bot is in the class). */
   live: boolean;
+  /** Not held yet (or happening now). */
+  upcoming: boolean;
   meetingUrl: string | null;
   teacherName: string;
   batchNames: string[];
@@ -90,26 +92,34 @@ export async function upcomingClasses(ctx: StudentContext, db: Db = getDb(), now
     .where(
       and(
         inArray(classBatches.batchId, batchIds),
-        inArray(classes.status, ['scheduled', 'bot_joining', 'recording']),
-        gte(classes.startsAt, new Date(now.getTime() - 3 * 3600_000)),
+        inArray(classes.status, ['scheduled', 'bot_joining', 'recording', 'ready']),
+        gte(classes.startsAt, addDays(now, -30)),
         lte(classes.startsAt, addDays(now, 14)),
       ),
     )
     .orderBy(asc(classes.startsAt))
-    .limit(20);
-  const visible = rows.filter((r) => owners.has(ownerKey(r)) && r.startsAt.getTime() + r.durationMin * 60_000 > now.getTime());
+    .limit(40);
+  const mine = rows.filter((r) => owners.has(ownerKey(r)));
+  const isUpcoming = (r: (typeof rows)[number]) =>
+    r.status !== 'ready' && r.startsAt.getTime() + r.durationMin * 60_000 > now.getTime();
+  // Upcoming first (soonest first), then recent classes (newest first) — like the prototype's "Your classes".
+  const visible = [
+    ...mine.filter(isUpcoming),
+    ...mine.filter((r) => r.status === 'ready').reverse(),
+  ];
   const names = await batchNamesFor(
     visible.map((v) => v.id),
     batchIds,
     db,
   );
-  return visible.slice(0, 5).map((r) => ({
+  return visible.slice(0, 6).map((r) => ({
     id: r.id,
     title: r.title,
     startsAt: r.startsAt.toISOString(),
     durationMin: r.durationMin,
     status: r.status,
-    live: r.status !== 'scheduled' || r.startsAt.getTime() <= now.getTime(),
+    live: r.status !== 'ready' && (r.status !== 'scheduled' || r.startsAt.getTime() <= now.getTime()),
+    upcoming: r.status !== 'ready',
     meetingUrl: r.meetingUrl,
     teacherName: r.teacherName,
     batchNames: names.get(r.id) ?? [],

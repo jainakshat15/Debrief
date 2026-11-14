@@ -48,7 +48,7 @@ export async function StudentHomePage() {
           title={`Hi ${first}`}
           description="Everything your teachers shared with you, with deadlines and marks."
         />
-        <div className="grid items-start gap-5 md:grid-cols-2">
+        <div className="grid items-start gap-5 md:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
           {blocks.map((b) => (b ? <Fragment key={b.id}>{b.node}</Fragment> : null))}
         </div>
       </Page>
