@@ -71,8 +71,22 @@ const STATUS_MAP = {
   bot_joining: { label: 'Bot joining', tone: 'info' as const },
 };
 
-export function ClassStatusBadge({ status, upcoming }: { status: string; upcoming?: boolean }) {
-  if (status === 'scheduled' && upcoming === false) return <StatusBadge status="completed" label="Not recorded" />;
+const PREPARING = new Set(['bot_joining', 'recording', 'processing', 'needs_review']);
+
+export function ClassStatusBadge({
+  status,
+  upcoming,
+  audience = 'teacher',
+}: {
+  status: string;
+  upcoming?: boolean;
+  audience?: 'teacher' | 'student';
+}) {
+  if (status === 'scheduled' && upcoming === false)
+    return <StatusBadge status="completed" label={audience === 'student' ? 'Done' : 'Not recorded'} />;
+  // Students never see the teacher's review step.
+  if (audience === 'student' && PREPARING.has(status)) return <StatusBadge status="processing" label="Being prepared" />;
+  if (audience === 'student' && status === 'completed') return <StatusBadge status="completed" label="Done" />;
   return <StatusBadge status={status} map={STATUS_MAP} />;
 }
 

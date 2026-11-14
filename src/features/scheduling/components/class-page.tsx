@@ -81,7 +81,7 @@ export function ClassPage({
                 </span>
               )}
               {audience === 'student' && <span>with {c.teacherName}</span>}
-              <ClassStatusBadge status={c.status} upcoming={upcoming || c.phase !== 'past'} />
+              <ClassStatusBadge status={c.status} upcoming={upcoming || c.phase !== 'past'} audience={audience} />
             </div>
           </div>
         }

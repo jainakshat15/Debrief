@@ -26,7 +26,7 @@ export function StudentClassCard({
           </Badge>
           {upcoming && rsvp === 'accepted' && <Badge tone="success">Going</Badge>}
           {upcoming && rsvp === 'declined' && <Badge tone="danger">Can’t make it</Badge>}
-          {!upcoming && <ClassStatusBadge status={c.status} upcoming={false} />}
+          {!upcoming && <ClassStatusBadge status={c.status} upcoming={false} audience="student" />}
         </div>
         <span className="font-display text-h4 text-ink">{c.title}</span>
         <div className="flex flex-wrap items-center gap-1.5">
