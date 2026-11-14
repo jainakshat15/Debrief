@@ -11,14 +11,14 @@ Updated 2026-11-14.
   then phase 3 (assistant, e2e + parity audit), phase 4 (review, Docker verification).
 
 ## Integration to-dos from phase-2 reports
-1. lib/auth `getSession()`: await `headers()` before `getAuth()` so prerender without prod env works (W used `await connection()` as a workaround).
+1. DONE: getSession reads headers first.
 2. Keep W's rewrite of `src/features/registry.test.ts` ("tools only for effective features, unique names").
 3. Add a recurring-job (cron) registry to `lib/jobs`; W's nightly insights job reschedules itself for now.
 4. Dashboard: drop either class_qa "Open questions" panel or the Q&A part of "Waiting for your reply".
 5. Assignment form: add topic/subject pickers (syllabus), study material (content_library), "Draft with AI" (ai_content) once those APIs merge.
 6. Students page: link batch management to P's `/teach/batches`; add "Not in a batch".
 7. Deadline pickers should use the teacher's time zone, not the device's.
-8. AI budget hard stop: add a pre-call guard hook to `lib/ai` so every call runs `_admin`'s `assertWithinAiBudget` (A's request).
+8. DONE: AI pre-call guard installed via src/features/platform-hooks.ts (test added in lib/ai/ai.test.ts; re-run when machine is idle).
 9. Usage-event names the admin dashboard counts (emit them in R/K/W/P): `recording.completed` (qty=minutes), `attendance.present` (qty=minutes),
    `quizzes.attempt_submitted`, `assignments.submitted`, `class_qa.question_asked`, `platform.signed_in`. See `docs/features/_admin.md`.
 10. Seed sets `assistant` to beta (BrightPath + Elena) — revisit when the assistant ships.
