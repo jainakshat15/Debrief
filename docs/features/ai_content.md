@@ -42,3 +42,7 @@ tools `ai_content_make_quiz`, `ai_content_generate_for_class` are offered only w
 generation through the job with an invalid first answer repaired; unusable output → failed state; notes + refine;
 gating (ai_content off, quizzes off for quiz type, platform off); cross-tenant refine denied. Fake provider fixtures
 only, no network.
+
+## Prototype parity
+
+See the shared checklist in [content_library.md](content_library.md#prototype-parity-content-quizzes-ai-content-difficulty).

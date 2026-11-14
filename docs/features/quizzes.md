@@ -7,14 +7,14 @@ manual grading queue that feeds "Work to grade".
 ## What it does
 
 - **Builder** (`/teach/quizzes/new`, `/teach/quizzes/[itemId]/edit`): title, instructions, class / subject / chapter /
-  topics; questions of kinds *One answer*, *Several answers*, *True or false*, *Short answer* (accepted answers,
-  case/space/punctuation-insensitive), *Number* (answer ± tolerance) and *Long answer* (teacher-marked, model answer in
+  topics; questions of kinds _One answer_, _Several answers_, _True or false_, _Short answer_ (accepted answers,
+  case/space/punctuation-insensitive), _Number_ (answer ± tolerance) and _Long answer_ (teacher-marked, model answer in
   the explanation); marks, explanation, hint, topic, section, per-question seconds, difficulty; reorder / duplicate /
   delete; "Add questions with AI" and "Regenerate" (when `ai_content` is on); summary aside with total marks, time,
   difficulty mix and **Balance difficulty**; Preview as a student (the real runner, local only); Save / Save as draft.
-- **Settings**: timer *none / whole quiz (minutes) / per question (seconds, per-question override) / both*; shuffle
-  questions and options; attempts allowed (1, 2, 3, 5, unlimited — best score counts); show results *immediately /
-  after the quiz closes / never*; pass mark %.
+- **Settings**: timer _none / whole quiz (minutes) / per question (seconds, per-question override) / both_; shuffle
+  questions and options; attempts allowed (1, 2, 3, 5, unlimited — best score counts); show results _immediately /
+  after the quiz closes / never_; pass mark %.
 - **Taking** (`/learn/quizzes/[itemId]` → `/take/[attemptId]` → `/results/[attemptId]`): intro card, start/resume,
   number navigator, answers saved as they go, countdown, auto-submit at time-out, results with review and explanations.
 - **Results** (`/teach/quizzes/[itemId]`): shared-with / submitted / average / pass rate / needs grading, score
@@ -71,3 +71,7 @@ hidden from the library, create menus, filters and class tabs when off (even wit
 `quizzes.integration.test.ts` (full flow, manual grading → gradebook, refresh keeps deadline, late answer/submit
 rejected, auto-submit job, per-question locking, close quiz, hidden results, builder validation, quizzes off with
 content library on, platform off, cross-tenant). E2E: `tests/e2e/content-quiz.spec.ts`.
+
+## Prototype parity
+
+See the shared checklist in [content_library.md](content_library.md#prototype-parity-content-quizzes-ai-content-difficulty).

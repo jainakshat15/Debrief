@@ -21,26 +21,26 @@ deselects dependants.
 
 Keys are fixed in `src/lib/features/keys.ts`. Prices are defaults the admin can change.
 
-| Key | Name | Depends on | Teacher side | Student side |
-|---|---|---|---|---|
-| `scheduling` | Classes and calendar | – | schedule classes with a meeting link, calendar (month/week/agenda), invites | upcoming classes, calendar, join link |
-| `syllabus` | Syllabus with AI | – | subject → chapter → topic tree, AI import from text/PDF, map classes and content to topics | topic tree on class pages |
-| `planner` | Class planner | `scheduling`, `syllabus` | plan a chapter/term across dates, clash detection, schedule the plan | – |
-| `recording` | Recording bot | `scheduling` | Recall.ai bot joins the class link (or record by link / upload), recording + transcript | watch recording |
-| `attendance` | Automatic attendance | `recording` | attendance from the bot's participant data, time in class, talk time, manual overrides | own attendance |
-| `summaries` | AI class summaries | `recording` | quick review (Let AI decide / Check AI's list / My own list), topic summaries, video with topic timeline | summary, topic timeline, key moments |
-| `class_qa` | Questions on the recording | `summaries` | answer timestamped questions | ask about a moment in the recording |
-| `content_library` | Content library | – | notes, files, practice sets, flashcards; folders/topics; share to batches | see shared content |
-| `ai_content` | AI-made content | `content_library` | generate quizzes, notes, flashcards, practice from a class or topic | – |
-| `quizzes` | Quiz builder | `content_library` | build timed quizzes (per-quiz / per-question timers), question types, auto-grading | take quizzes, see results |
-| `difficulty` | Difficulty levels | `content_library` | easy/medium/hard on questions, quizzes, practice, assignments; "balance difficulty" | see level, score by difficulty |
-| `assignments` | Assignments and grading | – | create assignments, share to batches, track submissions, grade with feedback | submit (text + files), see grades |
-| `messaging` | Messages | – | 1:1 and batch conversations | message the teacher |
-| `notifications` | Notifications | – | in-app bell + email digests with one-click actions | in-app + email |
-| `dashboard` | Teacher dashboard | – | counters (work to grade, classes to review, waiting for your reply, students falling behind), today and next 7 days | – |
-| `student_insights` | Student profiles and insights | – | student profile, attendance + marks + weak topics, private notes, falling-behind flags | – |
-| `assistant` | AI assistant | – | chat that answers, plans and takes actions (with confirmation) using tools from enabled features | – |
-| `student_portal` | Student portal | – | – | the `/learn` app itself; when off, students get email-only delivery |
+| Key                | Name                          | Depends on               | Teacher side                                                                                                        | Student side                                                        |
+| ------------------ | ----------------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| `scheduling`       | Classes and calendar          | –                        | schedule classes with a meeting link, calendar (month/week/agenda), invites                                         | upcoming classes, calendar, join link                               |
+| `syllabus`         | Syllabus with AI              | –                        | subject → chapter → topic tree, AI import from text/PDF, map classes and content to topics                          | topic tree on class pages                                           |
+| `planner`          | Class planner                 | `scheduling`, `syllabus` | plan a chapter/term across dates, clash detection, schedule the plan                                                | –                                                                   |
+| `recording`        | Recording bot                 | `scheduling`             | Recall.ai bot joins the class link (or record by link / upload), recording + transcript                             | watch recording                                                     |
+| `attendance`       | Automatic attendance          | `recording`              | attendance from the bot's participant data, time in class, talk time, manual overrides                              | own attendance                                                      |
+| `summaries`        | AI class summaries            | `recording`              | quick review (Let AI decide / Check AI's list / My own list), topic summaries, video with topic timeline            | summary, topic timeline, key moments                                |
+| `class_qa`         | Questions on the recording    | `summaries`              | answer timestamped questions                                                                                        | ask about a moment in the recording                                 |
+| `content_library`  | Content library               | –                        | notes, files, practice sets, flashcards; folders/topics; share to batches                                           | see shared content                                                  |
+| `ai_content`       | AI-made content               | `content_library`        | generate quizzes, notes, flashcards, practice from a class or topic                                                 | –                                                                   |
+| `quizzes`          | Quiz builder                  | `content_library`        | build timed quizzes (per-quiz / per-question timers), question types, auto-grading                                  | take quizzes, see results                                           |
+| `difficulty`       | Difficulty levels             | `content_library`        | easy/medium/hard on questions, quizzes, practice, assignments; "balance difficulty"                                 | see level, score by difficulty                                      |
+| `assignments`      | Assignments and grading       | –                        | create assignments, share to batches, track submissions, grade with feedback                                        | submit (text + files), see grades                                   |
+| `messaging`        | Messages                      | –                        | 1:1 and batch conversations                                                                                         | message the teacher                                                 |
+| `notifications`    | Notifications                 | –                        | in-app bell + email digests with one-click actions                                                                  | in-app + email                                                      |
+| `dashboard`        | Teacher dashboard             | –                        | counters (work to grade, classes to review, waiting for your reply, students falling behind), today and next 7 days | –                                                                   |
+| `student_insights` | Student profiles and insights | –                        | student profile, attendance + marks + weak topics, private notes, falling-behind flags                              | –                                                                   |
+| `assistant`        | AI assistant                  | –                        | chat that answers, plans and takes actions (with confirmation) using tools from enabled features                    | –                                                                   |
+| `student_portal`   | Student portal                | –                        | –                                                                                                                   | the `/learn` app itself; when off, students get email-only delivery |
 
 ## Contract every feature must follow
 

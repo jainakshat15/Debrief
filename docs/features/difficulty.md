@@ -35,3 +35,7 @@ features (students: the owning teacher's student side). Server responses null ou
 
 `lib.test.ts` (mix, overall, spread, balance, shift, score accumulation), `difficulty.integration.test.ts` (on vs off
 across builder, library, taking, results, student lists and profile; stored values kept).
+
+## Prototype parity
+
+See the shared checklist in [content_library.md](content_library.md#prototype-parity-content-quizzes-ai-content-difficulty).

@@ -86,8 +86,8 @@ export function QuizList({
             hideOnMobile: true,
             cell: (r: QuizListRow) =>
               r.mix && r.questionCount ? (
-                <div className="grid w-40 gap-1">
-                  {r.overall ? <DifficultyBadge level={r.overall} compact /> : null}
+                <div className="grid w-40 justify-items-start gap-1">
+                  {r.overall ? <DifficultyBadge level={r.overall} /> : null}
                   <DifficultyMix easy={r.mix.easy} medium={r.mix.medium} hard={r.mix.hard} hideText />
                 </div>
               ) : (

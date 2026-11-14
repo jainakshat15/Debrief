@@ -534,8 +534,8 @@ export function LibraryBrowser({ items, syllabus, classes, batches, flags }: Lib
             aria-label="Browse by syllabus"
           />
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="min-w-[min(100%,260px)] flex-1">
+        <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+          <div className="col-span-2 lg:col-span-1">
             <SearchInput
               value={q}
               onValueChange={setQ}
@@ -543,7 +543,7 @@ export function LibraryBrowser({ items, syllabus, classes, batches, flags }: Lib
               label="Search the library"
             />
           </div>
-          <div className="flex flex-wrap items-center gap-2 max-sm:grid max-sm:w-full max-sm:grid-cols-2">
+          <div className="contents">
             <Select size="sm" value={type} onValueChange={setType} options={typeOptions} aria-label="Type" />
             <Select
               size="sm"
@@ -620,24 +620,26 @@ export function LibraryBrowser({ items, syllabus, classes, batches, flags }: Lib
               ]}
               aria-label="Sort"
             />
-            <SegmentedControl<'grid' | 'list'>
-              aria-label="View"
-              size="sm"
-              value={view}
-              onValueChange={setView}
-              options={[
-                {
-                  value: 'grid',
-                  label: <LayoutGrid aria-hidden className="size-4" />,
-                  'aria-label': 'Grid view',
-                },
-                {
-                  value: 'list',
-                  label: <ListIcon aria-hidden className="size-4" />,
-                  'aria-label': 'List view',
-                },
-              ]}
-            />
+            <div className="flex items-center">
+              <SegmentedControl<'grid' | 'list'>
+                aria-label="View"
+                size="sm"
+                value={view}
+                onValueChange={setView}
+                options={[
+                  {
+                    value: 'grid',
+                    label: <LayoutGrid aria-hidden className="size-4" />,
+                    'aria-label': 'Grid view',
+                  },
+                  {
+                    value: 'list',
+                    label: <ListIcon aria-hidden className="size-4" />,
+                    'aria-label': 'List view',
+                  },
+                ]}
+              />
+            </div>
           </div>
         </div>
         {nodeLabel ? (

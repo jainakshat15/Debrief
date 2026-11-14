@@ -51,11 +51,7 @@ export function closesAt(quiz: Pick<QuizRow, 'closedAt'>, share: { dueAt: Date |
 }
 
 /** Whether a student may see their score and the answers now. */
-export function resultsVisible(
-  showResults: QuizRow['showResults'],
-  closes: Date | null,
-  now: Date,
-): boolean {
+export function resultsVisible(showResults: QuizRow['showResults'], closes: Date | null, now: Date): boolean {
   if (showResults === 'immediately') return true;
   if (showResults === 'never') return false;
   return closes !== null && closes <= now;
@@ -94,15 +90,28 @@ export async function finalizeAttempt(
 ): Promise<QuizAttemptRow> {
   const now = options.now ?? new Date();
   const row = await withTransaction(async (tx) => {
-    const [attempt] = await tx.select().from(quizAttempts).where(eq(quizAttempts.id, attemptId)).for('update');
+    const [attempt] = await tx
+      .select()
+      .from(quizAttempts)
+      .where(eq(quizAttempts.id, attemptId))
+      .for('update');
     if (!attempt) throw notFound('Attempt');
     if (attempt.status !== 'in_progress') return attempt;
     const [item] = await tx
-      .select({ id: contentItems.id, title: contentItems.title, ownerId: contentItems.ownerId, classId: contentItems.classId, topicIds: contentItems.topicIds })
+      .select({
+        id: contentItems.id,
+        title: contentItems.title,
+        ownerId: contentItems.ownerId,
+        classId: contentItems.classId,
+        topicIds: contentItems.topicIds,
+      })
       .from(contentItems)
       .where(eq(contentItems.id, attempt.contentItemId));
     const { quiz, questions } = await loadQuiz(attempt.orgId, attempt.contentItemId, tx);
-    const scored = scoreAttempt(orderedQuestions(questions, attempt.questionOrder).map(gradable), attempt.answers);
+    const scored = scoreAttempt(
+      orderedQuestions(questions, attempt.questionOrder).map(gradable),
+      attempt.answers,
+    );
     const end = attempt.deadlineAt && attempt.deadlineAt < now ? attempt.deadlineAt : now;
     const pctScore = percentOf(scored.score, scored.maxScore);
     const [updated] = await tx
@@ -118,7 +127,10 @@ export async function finalizeAttempt(
         questionCount: scored.questionCount,
         byDifficulty: scored.byDifficulty,
         needsGrading: scored.needsGrading,
-        passed: scored.needsGrading || quiz.passMarkPct === null || pctScore === null ? null : pctScore >= quiz.passMarkPct,
+        passed:
+          scored.needsGrading || quiz.passMarkPct === null || pctScore === null
+            ? null
+            : pctScore >= quiz.passMarkPct,
       })
       .where(eq(quizAttempts.id, attempt.id))
       .returning();
@@ -126,6 +138,20 @@ export async function finalizeAttempt(
     if (!scored.needsGrading && item) await syncGrade(tx, updated, item);
     return updated;
   }, db);
+  // Manual submits are tracked with the student's context in submitAttempt; time-outs and closes are tracked here.
+  if (options.auto && row.submittedAt?.getTime() === now.getTime()) {
+    const [owner] = await db
+      .select({ ownerId: contentItems.ownerId })
+      .from(contentItems)
+      .where(eq(contentItems.id, row.contentItemId))
+      .limit(1);
+    await track(
+      { kind: 'system' },
+      'quizzes.attempt_submitted',
+      { auto: true },
+      { orgId: row.orgId, teacherId: owner?.ownerId ?? null },
+    );
+  }
   return row;
 }
 
@@ -136,7 +162,12 @@ export async function syncGrade(
   item: { id: string; title: string; ownerId: string; classId: string | null; topicIds: string[] },
 ): Promise<void> {
   const finished = await tx
-    .select({ id: quizAttempts.id, score: quizAttempts.score, maxScore: quizAttempts.maxScore, submittedAt: quizAttempts.submittedAt })
+    .select({
+      id: quizAttempts.id,
+      score: quizAttempts.score,
+      maxScore: quizAttempts.maxScore,
+      submittedAt: quizAttempts.submittedAt,
+    })
     .from(quizAttempts)
     .where(
       and(
@@ -179,7 +210,12 @@ async function expireIfDue(attempt: QuizAttemptRow, questions: QuizQuestionRow[]
   if (isPastDeadline(attempt.deadlineAt, now)) return finalizeAttempt(attempt.id, { auto: true, now });
   if (hasQuestionTimer(quiz.timerMode) && attempt.currentStartedAt) {
     const limits = questionLimits(quiz, orderedQuestions(questions, attempt.questionOrder));
-    const pos = resolvePosition(limits, attempt.currentIndex, attempt.currentStartedAt, new Date(now.getTime() - GRACE_MS));
+    const pos = resolvePosition(
+      limits,
+      attempt.currentIndex,
+      attempt.currentStartedAt,
+      new Date(now.getTime() - GRACE_MS),
+    );
     if (pos.finished) return finalizeAttempt(attempt.id, { auto: true, now });
   }
   return attempt;
@@ -187,7 +223,10 @@ async function expireIfDue(attempt: QuizAttemptRow, questions: QuizQuestionRow[]
 
 // ---------------------------------------------------------------- start
 
-export async function startAttempt(ctx: StudentContext, itemId: string): Promise<{ attemptId: string; resumed: boolean }> {
+export async function startAttempt(
+  ctx: StudentContext,
+  itemId: string,
+): Promise<{ attemptId: string; resumed: boolean }> {
   const db = getDb();
   const now = new Date();
   const { shared, quiz, questions } = await loadAccess(ctx, itemId, db);
@@ -205,12 +244,16 @@ export async function startAttempt(ctx: StudentContext, itemId: string): Promise
     const after = await expireIfDue(open, questions, quiz, now);
     if (after.status === 'in_progress') return { attemptId: open.id, resumed: true };
   }
-  const finished = (await db
-    .select({ id: quizAttempts.id })
-    .from(quizAttempts)
-    .where(and(eq(quizAttempts.quizId, quiz.id), eq(quizAttempts.studentId, shared.studentId)))).length;
+  const finished = (
+    await db
+      .select({ id: quizAttempts.id })
+      .from(quizAttempts)
+      .where(and(eq(quizAttempts.quizId, quiz.id), eq(quizAttempts.studentId, shared.studentId)))
+  ).length;
   if (quiz.attemptsAllowed > 0 && finished >= quiz.attemptsAllowed) {
-    throw conflict(quiz.attemptsAllowed === 1 ? 'You have already taken this quiz.' : 'You have used all your attempts.');
+    throw conflict(
+      quiz.attemptsAllowed === 1 ? 'You have already taken this quiz.' : 'You have used all your attempts.',
+    );
   }
 
   const attemptId = newId('qat');
@@ -242,14 +285,23 @@ export async function startAttempt(ctx: StudentContext, itemId: string): Promise
     throw conflict('This quiz was just started in another tab. Refresh the page.');
   }
   if (deadlineAt) {
-    await enqueue('quizzes.auto_submit', { attemptId }, {
-      runAt: new Date(deadlineAt.getTime() + GRACE_MS + 1_000),
-      dedupeKey: `quizzes.auto_submit:${attemptId}`,
-      orgId: shared.item.orgId,
-      teacherId: shared.item.ownerId,
-    });
+    await enqueue(
+      'quizzes.auto_submit',
+      { attemptId },
+      {
+        runAt: new Date(deadlineAt.getTime() + GRACE_MS + 1_000),
+        dedupeKey: `quizzes.auto_submit:${attemptId}`,
+        orgId: shared.item.orgId,
+        teacherId: shared.item.ownerId,
+      },
+    );
   }
-  await track(ctx, 'quizzes.attempt_started', {}, { orgId: shared.item.orgId, teacherId: shared.item.ownerId });
+  await track(
+    ctx,
+    'quizzes.attempt_started',
+    {},
+    { orgId: shared.item.orgId, teacherId: shared.item.ownerId },
+  );
   return { attemptId, resumed: false };
 }
 
@@ -262,7 +314,11 @@ async function loadOwnAttempt(ctx: StudentContext, attemptId: string, db: Db = g
     .where(and(eq(quizAttempts.id, attemptId), inArray(quizAttempts.studentId, ctx.studentIds)))
     .limit(1);
   if (!attempt) throw notFound('Attempt');
-  const [item] = await db.select().from(contentItems).where(eq(contentItems.id, attempt.contentItemId)).limit(1);
+  const [item] = await db
+    .select()
+    .from(contentItems)
+    .where(eq(contentItems.id, attempt.contentItemId))
+    .limit(1);
   if (!item || item.status === 'archived') throw notFound('Quiz');
   await requireStudentFeature(ctx, 'quizzes', { teacherId: item.ownerId, orgId: item.orgId });
   const { quiz, questions } = await loadQuiz(item.orgId, item.id, db);
@@ -320,9 +376,9 @@ export async function getAttemptView(ctx: StudentContext, attemptId: string): Pr
     }
     position = { index: pos.index, endsAt: pos.endsAt?.toISOString() ?? null };
   }
-  const showDifficulty = (await studentFeaturesFor({ teacherId: item.ownerId, orgId: item.orgId })).features.has(
-    'difficulty',
-  );
+  const showDifficulty = (
+    await studentFeaturesFor({ teacherId: item.ownerId, orgId: item.orgId })
+  ).features.has('difficulty');
   return {
     attemptId: attempt.id,
     itemId: item.id,
@@ -371,7 +427,12 @@ export async function saveAnswer(ctx: StudentContext, input: SaveAnswerInput): P
   if (hasQuestionTimer(quiz.timerMode) && attempt.currentStartedAt) {
     const limits = questionLimits(quiz, orderedQuestions(questions, attempt.questionOrder));
     // The grace period lets an answer typed in the last second still count.
-    const pos = resolvePosition(limits, attempt.currentIndex, attempt.currentStartedAt, new Date(now.getTime() - GRACE_MS));
+    const pos = resolvePosition(
+      limits,
+      attempt.currentIndex,
+      attempt.currentStartedAt,
+      new Date(now.getTime() - GRACE_MS),
+    );
     if (pos.finished) {
       await finalizeAttempt(attempt.id, { auto: true, now });
       throw conflict(TIME_UP);
@@ -384,7 +445,8 @@ export async function saveAnswer(ctx: StudentContext, input: SaveAnswerInput): P
     answer.text = (input.text ?? '').slice(0, 20_000);
   } else {
     const selected = [...new Set(input.selected ?? [])];
-    if (selected.some((i) => i >= question.options.length)) throw validation({ selected: ['Pick one of the options'] });
+    if (selected.some((i) => i >= question.options.length))
+      throw validation({ selected: ['Pick one of the options'] });
     if ((question.kind === 'single' || question.kind === 'true_false') && selected.length > 1) {
       throw validation({ selected: ['Pick only one answer'] });
     }
@@ -393,7 +455,11 @@ export async function saveAnswer(ctx: StudentContext, input: SaveAnswerInput): P
   answer.usedSec = Math.round((now.getTime() - attempt.startedAt.getTime()) / 1000);
 
   await withTransaction(async (tx) => {
-    const [locked] = await tx.select().from(quizAttempts).where(eq(quizAttempts.id, attempt.id)).for('update');
+    const [locked] = await tx
+      .select()
+      .from(quizAttempts)
+      .where(eq(quizAttempts.id, attempt.id))
+      .for('update');
     if (!locked || locked.status !== 'in_progress') throw conflict('This attempt is already submitted.');
     const answers = locked.answers.filter((a) => a.questionId !== answer.questionId);
     answers.push(answer);
@@ -409,7 +475,8 @@ export async function advanceQuestion(
 ): Promise<{ index: number; endsAt: string | null; finished: boolean }> {
   const now = new Date();
   const { attempt, quiz, questions } = await loadOwnAttempt(ctx, input.attemptId);
-  if (attempt.status !== 'in_progress') return { index: attempt.questionOrder.length, endsAt: null, finished: true };
+  if (attempt.status !== 'in_progress')
+    return { index: attempt.questionOrder.length, endsAt: null, finished: true };
   if (!hasQuestionTimer(quiz.timerMode) || !attempt.currentStartedAt) {
     throw conflict('This quiz lets you move between questions freely.');
   }
@@ -439,7 +506,10 @@ export async function advanceQuestion(
  * Submits the attempt. After the deadline (plus grace) a submit is refused as late: the attempt is closed as
  * auto-submitted with only the answers saved in time, and CONFLICT is returned.
  */
-export async function submitAttempt(ctx: StudentContext, attemptId: string): Promise<{ attemptId: string; itemId: string }> {
+export async function submitAttempt(
+  ctx: StudentContext,
+  attemptId: string,
+): Promise<{ attemptId: string; itemId: string }> {
   const now = new Date();
   const { attempt, item } = await loadOwnAttempt(ctx, attemptId);
   if (attempt.status !== 'in_progress') return { attemptId, itemId: item.id };
@@ -612,7 +682,9 @@ export async function listStudentQuizzes(ctx: StudentContext): Promise<StudentQu
       if (after.status !== 'in_progress') inProgress = null;
     }
     const finished = attempts.filter((a) => a.id !== inProgress?.id);
-    const percents = finished.map((a) => percentOf(a.score, a.maxScore)).filter((p): p is number => p !== null);
+    const percents = finished
+      .map((a) => percentOf(a.score, a.maxScore))
+      .filter((p): p is number => p !== null);
     const closed = !!closes && closes <= now;
     rows.push({
       itemId: s.item.id,
@@ -633,7 +705,9 @@ export async function listStudentQuizzes(ctx: StudentContext): Promise<StudentQu
   }
   return rows.sort((a, b) => {
     const rank = { in_progress: 0, todo: 1, done: 2, closed: 3 } as const;
-    return rank[a.state] - rank[b.state] || (a.dueAt?.getTime() ?? Infinity) - (b.dueAt?.getTime() ?? Infinity);
+    return (
+      rank[a.state] - rank[b.state] || (a.dueAt?.getTime() ?? Infinity) - (b.dueAt?.getTime() ?? Infinity)
+    );
   });
 }
 
@@ -655,7 +729,14 @@ export interface QuizIntro {
   difficulty: 'easy' | 'medium' | 'hard' | null;
   mix: { easy: number; medium: number; hard: number } | null;
   inProgressAttemptId: string | null;
-  attempts: { id: string; attemptNo: number; submittedAt: Date | null; percent: number | null; status: string; needsGrading: boolean }[];
+  attempts: {
+    id: string;
+    attemptNo: number;
+    submittedAt: Date | null;
+    percent: number | null;
+    status: string;
+    needsGrading: boolean;
+  }[];
   canStart: boolean;
   blockedReason: string | null;
   message: string | null;
@@ -671,7 +752,8 @@ export async function getQuizIntro(ctx: StudentContext, itemId: string): Promise
     .where(and(eq(quizAttempts.quizId, quiz.id), eq(quizAttempts.studentId, shared.studentId)))
     .orderBy(asc(quizAttempts.attemptNo));
   let inProgress = attempts.find((a) => a.status === 'in_progress') ?? null;
-  if (inProgress && (await expireIfDue(inProgress, questions, quiz, now)).status !== 'in_progress') inProgress = null;
+  if (inProgress && (await expireIfDue(inProgress, questions, quiz, now)).status !== 'in_progress')
+    inProgress = null;
   const closes = closesAt(quiz, shared.share);
   const visible = resultsVisible(quiz.showResults, closes, now);
   const used = attempts.filter((a) => a.id !== inProgress?.id).length;
@@ -724,7 +806,10 @@ export async function getQuizIntro(ctx: StudentContext, itemId: string): Promise
 }
 
 /** Auto-submit job body: finalizes the attempt if it is still open after its deadline. */
-export async function autoSubmitIfExpired(attemptId: string, now = new Date()): Promise<'submitted' | 'skipped'> {
+export async function autoSubmitIfExpired(
+  attemptId: string,
+  now = new Date(),
+): Promise<'submitted' | 'skipped'> {
   const db = getDb();
   const [attempt] = await db.select().from(quizAttempts).where(eq(quizAttempts.id, attemptId)).limit(1);
   if (!attempt || attempt.status !== 'in_progress') return 'skipped';
