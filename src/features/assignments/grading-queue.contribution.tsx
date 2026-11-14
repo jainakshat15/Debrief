@@ -14,7 +14,7 @@ import { getTeacherContext } from '@/lib/context';
 import { isEnabled } from '@/lib/features';
 import type { DashboardWidgetProps } from '@/lib/features/types';
 import { plural, shortAgo } from './components/format';
-import { gradingQueue, type GradingQueueItem } from './server/grading';
+import { gradingQueue, queueItemKey, type GradingQueueItem } from './server/grading';
 
 /** Dashboard panel "Work to grade": up to six pieces of work, oldest first, grouped per assignment or quiz. */
 export default async function GradingQueuePanel({ orgId, teacherId }: DashboardWidgetProps) {
@@ -23,7 +23,7 @@ export default async function GradingQueuePanel({ orgId, teacherId }: DashboardW
   const queue = await gradingQueue(ctx);
   const groups = new Map<string, { title: string; kind: GradingQueueItem['kind']; items: GradingQueueItem[] }>();
   for (const q of queue) {
-    const key = q.kind === 'submission' ? `a:${q.assignmentId}` : `q:${q.title}`;
+    const key = queueItemKey(q);
     const g = groups.get(key) ?? { title: q.title, kind: q.kind, items: [] };
     g.items.push(q);
     groups.set(key, g);

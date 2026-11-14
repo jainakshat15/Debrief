@@ -14,7 +14,7 @@ page is a shell with a **tab registry** that other features plug into.
 | `/learn/classes` | student | Upcoming and past classes across all workspaces (cards with RSVP state). |
 | `/learn/classes/[classId]?tab=` | student | Same shell; "Overview" tab with Join button and RSVP; tabs filtered by the class teacher's student-side features. |
 | `/learn/calendar?d=` | student | Same calendar, read-only. |
-| Student home widget | student | `studentHomeWidgets: scheduling.upcoming-classes` ("Your classes"). |
+| Student home widget | student | `studentHomeWidgets: scheduling.upcoming-classes` ("Your classes", order 11) — the home's only classes block: live and upcoming classes first, then the latest past ones (`lib/home-classes.ts`). Only classes of teachers with `scheduling` **and** the student portal on (`portalOwners` from `@/features/student_portal`); hidden when none. |
 
 Every page checks the feature first and renders `FeatureOffState` (teachers get a link to feature settings);
 unknown or other-tenant classes are `notFound()`.
@@ -137,6 +137,6 @@ Actions (confirmed first): `scheduling_schedule_class`, `scheduling_reschedule_c
 | `#scheduled-details` — header, Details & invites (invites with replies, Invite more, joining details, bot note) | `/teach/classes/[id]` | Done. "Pre-class material" / "Assignments for this class" cards belong to content/assignments tabs. "Start class now (demo)" not built (demo only). |
 | Class page tabs (Summary, Action items, Attendance, Content, Q&A, AI context) | tab registry | Shell done; tabs come from other features |
 | `#calendar` — Today ‹ ›, Month / Week / Agenda, batch + subject filters, legend, planned rows, click empty day / hour to schedule | `/teach/calendar` | Done. Assignment deadlines on the calendar: gap (assignments has no calendar contribution point) |
-| Student home "Your classes" | widget | Done |
+| Student home "Your classes" | widget | Done (the only classes block on /learn; "Live now" badge for classes in progress) |
 | Student class page header + overview (join, RSVP) | `/learn/classes/[id]` | Done; progress meter ("n of m done") belongs to assignments/content |
 | Student calendar | `/learn/calendar` | Done |

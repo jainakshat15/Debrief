@@ -24,12 +24,5 @@ export const manifest = {
       },
     ],
   },
-  studentHomeWidgets: [
-    {
-      id: 'quizzes.quizzes-to-take',
-      order: 40,
-      load: () => import('./quizzes-to-take.contribution'),
-    },
-  ],
   assistantTools: () => import('./assistant'),
 } satisfies FeatureManifest;

@@ -9,8 +9,7 @@ test.describe('student home', () => {
     await student.goto('/learn');
     await expect(student.getByRole('heading', { name: 'Hi Sneha', level: 1 })).toBeVisible();
     await expect(student.locator('[data-widget="student_portal.overview"]')).toBeVisible();
-    await expect(student.locator('[data-widget="student_portal.your-classes"]')).toBeVisible();
-    await expect(student.locator('[data-widget="messaging.unread-messages"]')).toBeVisible();
+    await expect(student.locator('[data-widget="scheduling.upcoming-classes"]')).toBeVisible();    await expect(student.locator('[data-widget="messaging.unread-messages"]')).toBeVisible();
     await expect(student.locator('[data-widget="student_portal.your-batches"]')).toContainText('DSA Batch 7');
     // No horizontal scroll at phone width.
     const overflow = await student.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);

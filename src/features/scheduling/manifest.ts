@@ -55,10 +55,11 @@ export const manifest = {
       component: () => import('./details-tab.contribution'),
     },
   ],
+  /** The student home's only "Your classes" block (next to student_portal's "Due next", order 10). */
   studentHomeWidgets: [
     {
       id: 'scheduling.upcoming-classes',
-      order: 10,
+      order: 11,
       load: () => import('./upcoming-classes.contribution'),
     },
   ],

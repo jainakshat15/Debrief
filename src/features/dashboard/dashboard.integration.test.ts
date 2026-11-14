@@ -8,10 +8,11 @@ import {
   conversations,
   messages,
   quizAttempts,
+  quizQuestions,
   quizzes,
   submissions,
 } from '@/db/schema';
-import { workToGradeSummary } from '@/features/assignments';
+import { gradingQueue, workToGradeSummary } from '@/features/assignments';
 import { getContributions } from '@/features/registry';
 import { getTeacherContext } from '@/lib/context';
 import { getDb } from '@/lib/db';
@@ -133,6 +134,14 @@ describe('built-in counters for shared tables', () => {
       .values({ orgId: teacher.orgId, ownerId: teacher.userId, type: 'quiz', title: 'Graphs quiz' })
       .returning({ id: contentItems.id });
     const [quiz] = await db.insert(quizzes).values({ orgId: teacher.orgId, contentItemId: item!.id }).returning({ id: quizzes.id });
+    const longQs = await db
+      .insert(quizQuestions)
+      .values([
+        { orgId: teacher.orgId, quizId: quiz!.id, position: 0, kind: 'long', prompt: 'Explain Dijkstra', marks: 5 },
+        { orgId: teacher.orgId, quizId: quiz!.id, position: 1, kind: 'long', prompt: 'Explain BFS', marks: 3 },
+      ])
+      .returning({ id: quizQuestions.id });
+    // One attempt with two written answers waiting: one piece of work (read via quizzes' listUngradedQuizAnswers).
     await db.insert(quizAttempts).values({
       orgId: teacher.orgId,
       quizId: quiz!.id,
@@ -141,8 +150,30 @@ describe('built-in counters for shared tables', () => {
       status: 'submitted',
       submittedAt: new Date(),
       score: null,
+      needsGrading: true,
+      questionOrder: longQs.map((q) => q.id),
+      answers: longQs.map((q) => ({ questionId: q.id, text: 'Because…', pending: true })),
+    });
+    // A submitted attempt with nothing left to mark is not counted.
+    await db.insert(quizAttempts).values({
+      orgId: teacher.orgId,
+      quizId: quiz!.id,
+      contentItemId: item!.id,
+      studentId: s.studentId,
+      attemptNo: 2,
+      status: 'submitted',
+      submittedAt: new Date(),
+      score: 8,
+      needsGrading: false,
     });
     expect(await workToGradeSummary(await getTeacherContext())).toMatchObject({ count: 2, items: 2 });
+    const queue = await gradingQueue(await getTeacherContext());
+    expect(queue.find((q) => q.kind === 'quiz')).toMatchObject({
+      title: 'Graphs quiz',
+      marks: 8,
+      quizItemId: item!.id,
+      href: expect.stringContaining('/teach/quizzes/grading?attempt='),
+    });
     await setTeacherFeatures(teacher.userId, ['dashboard', 'assignments']);
     expect(await workToGradeSummary(await getTeacherContext())).toMatchObject({ count: 1 });
   });
