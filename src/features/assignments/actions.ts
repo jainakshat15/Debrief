@@ -9,6 +9,7 @@ import {
   extendDeadlineInput,
   gradeInput,
   regradeInput,
+  remindInput,
   returnInput,
   saveAssignmentInput,
   submitWorkInput,
@@ -85,9 +86,9 @@ export const remindStudentsAction = defineAction({
   name: 'assignments.remind',
   feature: 'assignments',
   auth: 'teacher',
-  input: assignmentIdInput,
-  handler: async ({ assignmentId }, ctx) => {
-    const result = await remindStudents(ctx, assignmentId);
+  input: remindInput,
+  handler: async ({ assignmentId, studentIds }, ctx) => {
+    const result = await remindStudents(ctx, assignmentId, studentIds);
     refreshTeacher(assignmentId);
     return result;
   },

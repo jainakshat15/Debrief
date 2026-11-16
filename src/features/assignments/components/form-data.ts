@@ -25,6 +25,7 @@ export async function formOptions(ctx: TeacherContext): Promise<AssignmentFormOp
       label: `${c.title} · ${formatDate(c.startsAt, { timeZone: ctx.timeZone })}`,
     })),
     difficulty: o.difficulty,
+    aiDraft: isEnabled(ctx, 'ai_content'),
     syllabus,
     material: material
       ? material.map((m) => ({ id: m.id, title: m.title, typeLabel: m.typeLabel, draft: m.draft }))

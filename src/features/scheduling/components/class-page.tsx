@@ -1,3 +1,4 @@
+import { after } from 'next/server';
 import { Suspense } from 'react';
 import { CalendarDays, Clock, Link2, Upload, Users } from 'lucide-react';
 import { EmptyState, Page, PageHeader, SkeletonCard } from '@/components/ui';
@@ -5,10 +6,12 @@ import type { FeatureKey } from '@/lib/features/keys';
 import { DETAILS_TAB_SLUG, getClassTabs, pickClassTab } from '../class-tabs';
 import { wallClock } from '../lib/recurrence';
 import type { ClassDetail } from '../server/queries';
+import { recordSummaryRead } from '../server/summary-read';
 import { ClassActions } from './class-actions';
 import { BatchChips, ClassStatusBadge, PLATFORM_LABEL, SyllabusChip, timeRange } from './class-bits';
 import { ClassTabsShell } from './class-tabs-shell';
 import type { SyllabusPickerData } from '@/features/syllabus';
+import { getStudentContext } from '@/lib/context';
 import { formatDateTime } from '@/lib/dates';
 
 type PickerSubject = SyllabusPickerData['subjects'][number];
@@ -153,6 +156,11 @@ export function ClassPage({
           active={active.slug}
           defaultSlug={defaultTab?.slug ?? active.slug}
         >
+          {audience === 'student' && active.slug === 'summary' && (
+            <Suspense fallback={null}>
+              <SummaryRead classId={c.id} orgId={c.orgId} teacherId={c.teacherId} />
+            </Suspense>
+          )}
           <Suspense key={active.slug} fallback={<SkeletonCard label={`Loading ${active.label}`} />}>
             <LazyTab load={Active} classId={c.id} orgId={c.orgId} audience={audience} />
           </Suspense>
@@ -160,6 +168,13 @@ export function ClassPage({
       )}
     </Page>
   );
+}
+
+/** Records (once) that a student opened a published summary — the teacher's Submissions grid shows it as "Read". */
+async function SummaryRead(c: { classId: string; orgId: string; teacherId: string }) {
+  const ctx = await getStudentContext();
+  after(() => recordSummaryRead(ctx, { id: c.classId, orgId: c.orgId, teacherId: c.teacherId }));
+  return null;
 }
 
 async function LazyTab({

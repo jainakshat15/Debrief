@@ -33,6 +33,7 @@ import {
 } from '@/components/ui';
 import { toast } from '@/components/ui/toast';
 import { SUBMISSION_FILE_KINDS, type SubmissionFileKind } from '@/db/schema/assessments';
+import { DraftAssignmentButton } from '@/features/ai_content/client';
 import { DifficultyField } from '@/features/difficulty';
 import { SubjectChapterPicker, TopicPicker, type PickerSubject } from '@/features/syllabus/client';
 import { saveAssignmentAction } from '../actions';
@@ -47,6 +48,8 @@ export interface AssignmentFormOptions {
   classes: { id: string; label: string }[];
   /** `difficulty` is on for the teacher. */
   difficulty: boolean;
+  /** `ai_content` is on: show "Draft with AI". */
+  aiDraft: boolean;
   /** Syllabus picker data; null when `syllabus` is off. */
   syllabus: { subjects: PickerSubject[]; batchSubjects: Record<string, string[]> } | null;
   /** Library items that can be attached as study material; null when `content_library` is off. */
@@ -219,6 +222,31 @@ export function AssignmentForm({ options, initial }: { options: AssignmentFormOp
                 />
               )}
             </FormField>
+          )}
+          {options.aiDraft && (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-small text-ink-3">
+                {v.classId
+                  ? 'The AI drafts from what was covered in this class.'
+                  : 'Pick a class or topics, and the AI drafts the tasks for you to review.'}
+              </span>
+              <DraftAssignmentButton
+                classId={str(v.classId)}
+                topicIds={topicIds}
+                difficulty={v.difficulty ?? null}
+                marks={num(v.marks)}
+                onDraft={(d) => {
+                  if (!str(v.title)) form.setValue('title', d.title, { shouldDirty: true, shouldValidate: true });
+                  form.setValue('instructions', d.instructions, { shouldDirty: true });
+                  form.setValue('marks', d.marks, { shouldDirty: true });
+                  setRubric(
+                    d.rubric.length
+                      ? d.rubric.map((c, i) => ({ id: `ai${Date.now().toString(36)}${i}`, label: c.label, points: c.points }))
+                      : null,
+                  );
+                }}
+              />
+            </div>
           )}
           <FormField control={form.control} name="instructions" label="Description and instructions" optional>
             {(f) => (

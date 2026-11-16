@@ -3,7 +3,7 @@ import { and, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 import { assignments, submissions } from '@/db/schema';
 import { getDb, type Db } from '@/lib/db';
-import { formatDateTime } from '@/lib/dates';
+import { DEFAULT_TIME_ZONE, formatDateTime, toDateKey } from '@/lib/dates';
 import { defineJob, enqueue } from '@/lib/jobs';
 import { notify } from '@/lib/notifications';
 import { zId } from '@/lib/validation';
@@ -41,18 +41,56 @@ export async function studentsStillOwing(orgId: string, assignmentId: string, no
   return { assignment: a, owing };
 }
 
+/** True when the student was already reminded about this assignment today (the day in `timeZone`). */
+export function remindedToday(remindedAt: Date | null | undefined, now: Date, timeZone: string): boolean {
+  return Boolean(remindedAt && toDateKey(remindedAt, timeZone) === toDateKey(now, timeZone));
+}
+
+export interface ReminderResult {
+  /** Students who got the reminder (in-app/email; students without an account can't and aren't counted). */
+  reminded: number;
+  /** Students (of those asked about) who still owe the work. */
+  owing: number;
+  /** Students skipped because they were already reminded today. */
+  alreadyReminded: number;
+}
+
 /**
- * Sends the "work due" reminder to students who haven't handed in. Returns how many students were reminded
- * (students without an account can't get in-app reminders and aren't counted).
+ * Sends the "work due" reminder to students who haven't handed in — all of them, or only `studentIds` (the per-row
+ * "Remind" and the class grid's per-column "Remind N"). At most one reminder per student per assignment per day (the
+ * teacher's day): students already reminded today are skipped and counted in `alreadyReminded`.
  */
 export async function sendReminders(
   orgId: string,
   assignmentId: string,
-  { now = new Date(), timeZone }: { now?: Date; timeZone?: string } = {},
-): Promise<{ reminded: number; owing: number }> {
+  {
+    now = new Date(),
+    timeZone = DEFAULT_TIME_ZONE,
+    studentIds,
+  }: { now?: Date; timeZone?: string; studentIds?: readonly string[] } = {},
+): Promise<ReminderResult> {
   const db = getDb();
-  const { assignment: a, owing } = await studentsStillOwing(orgId, assignmentId, now, db);
-  if (!a || a.status !== 'published') return { reminded: 0, owing: 0 };
+  const { assignment: a, owing: allOwing } = await studentsStillOwing(orgId, assignmentId, now, db);
+  if (!a || a.status !== 'published') return { reminded: 0, owing: 0, alreadyReminded: 0 };
+  const only = studentIds ? new Set(studentIds) : null;
+  const asked = only ? allOwing.filter((s) => only.has(s.id)) : allOwing;
+  const prior = asked.length
+    ? await db
+        .select({ studentId: submissions.studentId, remindedAt: submissions.remindedAt })
+        .from(submissions)
+        .where(
+          and(
+            eq(submissions.assignmentId, a.id),
+            inArray(
+              submissions.studentId,
+              asked.map((s) => s.id),
+            ),
+          ),
+        )
+    : [];
+  const doneToday = new Set(prior.filter((p) => remindedToday(p.remindedAt, now, timeZone)).map((p) => p.studentId));
+  const owing = asked.filter((s) => !doneToday.has(s.id));
+  if (owing.length === 0) return { reminded: 0, owing: asked.length, alreadyReminded: doneToday.size };
   const userIds = owing.flatMap((s) => (s.userId ? [s.userId] : []));
   const due = a.dueAt ? ` It’s due ${formatDateTime(a.dueAt, { timeZone })}.` : '';
   const result = await notify({
@@ -69,21 +107,16 @@ export async function sendReminders(
   });
   const reminded = result.suppressed ? 0 : result.delivered;
   await db.update(assignments).set({ lastRemindedAt: now }).where(eq(assignments.id, a.id));
-  if (owing.length) {
-    await db
-      .update(submissions)
-      .set({ remindedAt: now })
-      .where(
-        and(
-          eq(submissions.assignmentId, a.id),
-          inArray(
-            submissions.studentId,
-            owing.map((s) => s.id),
-          ),
-        ),
-      );
-  }
-  return { reminded, owing: owing.length };
+  // Remember the reminder per student (a row with status `opened` and no `openedAt` means "not started"), so the
+  // same student isn't reminded twice in a day.
+  await db
+    .insert(submissions)
+    .values(owing.map((s) => ({ orgId, assignmentId: a.id, studentId: s.id, status: 'opened' as const, remindedAt: now })))
+    .onConflictDoUpdate({
+      target: [submissions.assignmentId, submissions.studentId],
+      set: { remindedAt: now },
+    });
+  return { reminded, owing: asked.length, alreadyReminded: doneToday.size };
 }
 
 /** The scheduled reminder. Skips when the assignment changed since it was scheduled (new due date, closed, deleted). */

@@ -5,6 +5,7 @@ import type { TeacherContext } from '@/lib/context';
 import { getDb } from '@/lib/db';
 import { isEnabled } from '@/lib/features';
 import { workState, type WorkState } from '../policy';
+import { remindedToday } from './reminders';
 import { assignedStudents, type RosterStudent } from './roster';
 import { countStates } from './teacher';
 
@@ -113,6 +114,8 @@ export interface ClassWorkCell {
   state: WorkState;
   /** Final mark when graded. */
   score: number | null;
+  /** A reminder about this assignment already went to the student today (teacher's day). */
+  remindedToday: boolean;
 }
 
 export interface ClassWorkGrid {
@@ -156,6 +159,7 @@ export async function classWorkGrid(
       (cells[st.id] ??= {})[a.id] = {
         state: workState(a, sub, now),
         score: sub?.status === 'graded' ? sub.score : null,
+        remindedToday: remindedToday(sub?.remindedAt, now, ctx.timeZone),
       };
     }
   });
