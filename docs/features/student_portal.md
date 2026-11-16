@@ -72,7 +72,8 @@ teacher's portal is off). What counts, each only with the class teacher's studen
 | the class summary, once shared | summaries | read ("Mark as read" on Overview) |
 | each class to-do for the student | summaries | ticked off |
 
-Where it shows: `ClassDoneBar` on every student class card (`scheduling/components/student-class-card.tsx`: home
+Components other features render come from `@/features/student_portal/ui` (`index.ts` exports no components: it is
+loaded by jobs, the worker and the seed outside Next.js). Where it shows: `ClassDoneBar` on every student class card (`scheduling/components/student-class-card.tsx`: home
 "Your classes" and `/learn/classes`, "n/m done" + bar, hidden when nothing is shared), `ClassProgressMeter` in the
 student class page header (`studentHeader` slot of scheduling's `ClassPage`, "n of m done in this class") and
 `ClassSharedWithYou` on the Overview tab (the bar, the work list, a "Class summary" row with Mark as read, and

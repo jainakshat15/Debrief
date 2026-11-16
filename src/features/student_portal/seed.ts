@@ -6,7 +6,7 @@ import type { FeatureSeed } from '@/lib/seed/types';
  * Demo progress for the student side (runs after the summaries seed):
  * - the first class to-do of each shared summary gets a due date (one overdue, the rest in the next days) so they
  *   show in "Due next" — the summaries seed writes AI to-dos without dates;
- * - students with an account ticked off some to-dos and read some summaries, so class cards ("n/m done"), the class
+ * - students with an account read some summaries and ticked off other classes' to-dos, so class cards ("n/m done"), the class
  *   header meter and the teacher's student profile ("Action items") show real progress.
  */
 export const seed: FeatureSeed = async ({ db, world, log }) => {
@@ -49,12 +49,12 @@ export const seed: FeatureSeed = async ({ db, world, log }) => {
       const st = world.students.find((x) => x.key === key);
       const studentId = st?.rosterIds[s.orgId];
       if (!st?.userId || !studentId) continue;
-      // Every other student read the summary; the first ticked the second to-do (the first stays due).
+      // Every other student read the summary; the others ticked the class's to-dos off (so both states show).
       if ((si + ci) % 2 === 0)
         rows.push({ orgId: s.orgId, studentId, classId: s.classId, kind: 'summary_read', refId: s.classId, doneAt: new Date(now - day) });
-      const tick = list[1];
-      if (tick && si % 3 !== 2)
-        rows.push({ orgId: s.orgId, studentId, classId: s.classId, kind: 'todo_done', refId: tick.id, doneAt: new Date(now - day / 2) });
+      else
+        for (const tick of list)
+          rows.push({ orgId: s.orgId, studentId, classId: s.classId, kind: 'todo_done', refId: tick.id, doneAt: new Date(now - day / 2) });
     }
   }
   if (rows.length) await db.insert(studentProgress).values(rows).onConflictDoNothing();

@@ -4,7 +4,8 @@ import { getStudentContext, getTeacherContext } from '@/lib/context';
 import { startOfDayInZone } from '@/lib/dates';
 import { featureDisabled } from '@/lib/errors';
 import type { FeatureKey } from '@/lib/features/keys';
-import { guardPage } from '@/features/student_portal';
+// eslint-disable-next-line no-restricted-imports -- student_portal's public UI entry (see src/features/student_portal/ui.ts)
+import { guardPage } from '@/features/student_portal/ui';
 import { typesFor } from '../catalog';
 import { listInbox } from '../server/inbox';
 import { loadPreferences, resolveDelivery } from '../server/preferences';

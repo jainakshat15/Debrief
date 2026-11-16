@@ -18,7 +18,8 @@ import { getStudentContext, getTeacherContext } from '@/lib/context';
 import { formatDate, formatDateTime, formatRelative } from '@/lib/dates';
 import { isEnabled } from '@/lib/features';
 import type { ClassTabProps } from '@/lib/features/types';
-import { ClassGlance, ClassSharedWithYou } from '@/features/student_portal';
+// eslint-disable-next-line no-restricted-imports -- student_portal's public UI entry (see src/features/student_portal/ui.ts)
+import { ClassGlance, ClassSharedWithYou } from '@/features/student_portal/ui';
 import { InviteMoreButton, JoinButton, RsvpButtons } from './components/class-islands';
 import { PLATFORM_LABEL, timeRange } from './components/class-bits';
 import { getClass, scheduleFormOptions, type ClassDetail } from './server/queries';

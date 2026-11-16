@@ -4,7 +4,8 @@ import { getStudentContext, getTeacherContext } from '@/lib/context';
 import { featureDisabled, isAppError } from '@/lib/errors';
 import { requireFeature } from '@/lib/features/engine';
 import { isId } from '@/lib/ids';
-import { guardPage } from '@/features/student_portal';
+// eslint-disable-next-line no-restricted-imports -- student_portal's public UI entry (see src/features/student_portal/ui.ts)
+import { guardPage } from '@/features/student_portal/ui';
 import { newMessageOptions } from '../server/conversations';
 import { pollMessenger } from '../server/poll';
 import { Messenger } from './messenger';
