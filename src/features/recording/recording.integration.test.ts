@@ -2,7 +2,7 @@ import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 // eslint-disable-next-line no-restricted-imports -- the test drives the real webhook route end to end
 import { POST } from '@/app/api/webhooks/recall/route';
-import { attendance, classTopics, classes, jobs, notifications, participants, recordings, transcriptSegments, webhookEvents } from '@/db/schema';
+import { attendance, classInvites, classTopics, classes, jobs, notifications, participants, recordings, transcriptSegments, webhookEvents } from '@/db/schema';
 import { clearAiFixtures, registerAiFixture } from '@/lib/ai';
 import { getTeacherContext } from '@/lib/context';
 import { getDb } from '@/lib/db';
@@ -12,7 +12,7 @@ import { advanceFakeBot, resetFakeRecall } from '@/lib/recall';
 import { putObject, createFileRecord } from '@/lib/storage';
 import { actAs, makeTeacher, platformOn } from '@/lib/testing';
 import { setTeacherFeatures } from '@/lib/tenancy';
-import { recordAdHocAction, sendBotNowAction, attachUploadAction } from './actions';
+import { recordAdHocAction, sendBotNowAction, attachUploadAction, uploadNewClassAction } from './actions';
 import { reconcileScheduledBot } from './server/bot';
 import { syncBot } from './server/lifecycle';
 import { getTeacherRecordingData } from './server/queries';
@@ -244,6 +244,52 @@ describe('polling, record by link and uploads', () => {
     expect((await classRow(cls.id))?.status).toBe('needs_review');
     // uploads have no join times: attendance stays manual
     expect(await getDb().select().from(attendance).where(eq(attendance.classId, cls.id))).toHaveLength(0);
+  });
+
+  it('creates a class for an upload from the classes page (batch roster minus exclusions) and transcribes it', async () => {
+    const { teacher, batchId, aarav, sneha } = await makeClassWorld();
+    actAs(teacher.user, { workspace: teacher.orgId });
+    const created = await createFileRecord({ orgId: teacher.orgId, ownerId: teacher.userId, filename: 'graphs_week_4.mp4', mimeType: 'video/mp4', sizeBytes: 4, purpose: 'recording', feature: 'recording' });
+    await putObject({ key: created.file.storageKey, body: new Uint8Array([1, 2, 3, 4]), contentType: 'video/mp4' });
+    const tomorrow = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10);
+    const future = await uploadNewClassAction({ fileId: created.file.id, date: tomorrow, batchIds: [batchId] });
+    expect(future.ok).toBe(false);
+    if (!future.ok) expect(future.error.fieldErrors?.date).toBeTruthy();
+
+    const today = new Date().toISOString().slice(0, 10);
+    const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+    const res = await uploadNewClassAction({
+      fileId: created.file.id,
+      date: yesterday,
+      batchIds: [batchId],
+      excludedStudentIds: [sneha.studentId],
+    });
+    if (!res.ok) throw new Error(res.error.message);
+    const cls = await classRow(res.data.classId);
+    expect(cls).toMatchObject({ title: 'graphs week 4', recordingSource: 'upload', teacherId: teacher.userId });
+    const invites = await getDb().select().from(classInvites).where(eq(classInvites.classId, res.data.classId));
+    expect(invites.map((i) => i.studentId)).toEqual([aarav.studentId]);
+    await drainAll();
+    expect((await classRow(res.data.classId))?.status).toBe('needs_review');
+
+    const other = await makeTeacher({ features: ALL_RECORDING_FEATURES });
+    actAs(other.user, { workspace: other.orgId });
+    const denied = await uploadNewClassAction({ fileId: created.file.id, date: today, batchIds: [] });
+    expect(denied.ok).toBe(false);
+    if (!denied.ok) expect(denied.error.code).toBe('NOT_FOUND');
+  });
+
+  it('record by link keeps the batch, chapter-less class and expected students', async () => {
+    const { teacher, batchId, aarav } = await makeClassWorld();
+    actAs(teacher.user, { workspace: teacher.orgId });
+    const res = await recordAdHocAction({ meetingUrl: 'https://meet.google.com/rec-link-now', batchIds: [batchId], excludedStudentIds: [aarav.studentId] });
+    if (!res.ok) throw new Error(res.error.message);
+    const cls = await classRow(res.data.classId);
+    expect(cls?.title).toMatch(/^Recorded class · /);
+    expect(cls?.recordingSource).toBe('link');
+    const invites = await getDb().select().from(classInvites).where(eq(classInvites.classId, res.data.classId));
+    expect(invites.map((i) => i.studentId)).not.toContain(aarav.studentId);
+    expect((await recordingOf(res.data.classId)).source).toBe('link');
   });
 });
 

@@ -1,6 +1,6 @@
 import NextLink from 'next/link';
 import { ChevronRight } from 'lucide-react';
-import { AvatarGroup, cn } from '@/components/ui';
+import { AvatarGroup, buttonVariants, cn } from '@/components/ui';
 import type { ClassSummary } from '../server/queries';
 import { BatchChips, ClassStatusBadge, DateBlock, PLATFORM_LABEL, syllabusCrumb } from './class-bits';
 
@@ -19,7 +19,11 @@ export type ClassRowData = Pick<
   | 'studentCount'
   | 'meetingPlatform'
   | 'recordingSource'
-> & { studentNames?: string[] };
+> & {
+  studentNames?: string[];
+  /** "5/6 attended" once attendance was taken (only passed when `attendance` is on). */
+  attendance?: { attended: number; total: number } | null;
+};
 
 const SOURCE_LABEL: Record<string, string> = {
   bot: 'Scheduled in Debrief',
@@ -35,10 +39,25 @@ export function ClassRow({ c, href, timeZone }: { c: ClassRowData; href: string;
     : c.meetingPlatform
       ? PLATFORM_LABEL[c.meetingPlatform]
       : 'Scheduled in Debrief';
+  const who = c.attendance
+    ? `${c.attendance.attended}/${c.attendance.total} attended`
+    : `${c.studentCount} student${c.studentCount === 1 ? '' : 's'}`;
+  const people =
+    c.studentNames && c.studentNames.length > 0 ? (
+      <AvatarGroup people={c.studentNames.map((name) => ({ name }))} size="sm" max={4} />
+    ) : null;
+  const toReview = c.phase === 'to_review';
+  // The whole row is one link, so the call to action looks like a button instead of nesting a second control.
+  const reviewCta = toReview ? (
+    <span aria-hidden className={cn(buttonVariants({ variant: 'primary', size: 'sm' }), 'pointer-events-none')}>
+      Review class <ChevronRight />
+    </span>
+  ) : null;
   return (
     <li className="border-b border-line last:border-b-0">
       <NextLink
         href={href}
+        aria-label={toReview ? `${c.title}: review class` : undefined}
         className={cn(
           'group grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-4 py-3 hover:bg-surface-2 focus-visible:focus-ring-inset',
           'max-sm:grid-cols-[auto_minmax(0,1fr)] max-sm:items-start max-sm:px-3',
@@ -54,27 +73,23 @@ export function ClassRow({ c, href, timeZone }: { c: ClassRowData; href: string;
             {[crumb, source, `${c.durationMin} min`].filter(Boolean).join(' · ')}
           </span>
           <div className="hidden flex-wrap items-center gap-2 max-sm:flex">
-            {c.studentNames && c.studentNames.length > 0 && (
-              <AvatarGroup people={c.studentNames.map((name) => ({ name }))} size="sm" max={4} />
-            )}
-            <span className="text-caption text-ink-3">
-              {c.studentCount} student{c.studentCount === 1 ? '' : 's'}
-            </span>
+            {people}
+            <span className="text-caption text-ink-3">{who}</span>
             <ClassStatusBadge status={c.status} upcoming={c.phase !== 'past'} />
+            {reviewCta}
           </div>
         </div>
         <div className="flex items-center gap-6 max-sm:hidden">
-          <div className="grid justify-items-start gap-1">
-            {c.studentNames && c.studentNames.length > 0 && (
-              <AvatarGroup people={c.studentNames.map((name) => ({ name }))} size="sm" max={4} />
-            )}
-            <span className="text-small text-ink-3">
-              {c.studentCount} student{c.studentCount === 1 ? '' : 's'}
-            </span>
+          <div className="grid w-32 justify-items-start gap-1">
+            {people}
+            <span className="text-small text-ink-3">{who}</span>
           </div>
-          <div className="flex w-40 items-center justify-end gap-2">
-            <ClassStatusBadge status={c.status} upcoming={c.phase !== 'past'} />
-            <ChevronRight aria-hidden className="size-4 text-ink-3" />
+          <div className="flex w-40 flex-col items-end justify-center gap-2">
+            <div className="flex items-center gap-2">
+              <ClassStatusBadge status={c.status} upcoming={c.phase !== 'past'} />
+              {!toReview && <ChevronRight aria-hidden className="size-4 text-ink-3" />}
+            </div>
+            {reviewCta}
           </div>
         </div>
       </NextLink>

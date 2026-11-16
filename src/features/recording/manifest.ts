@@ -19,6 +19,9 @@ export const manifest = {
       component: () => import('./recording-tab.contribution'),
     },
   ],
+  classesHeaderActions: [
+    { id: 'recording.new-recorded-class', order: 10, load: () => import('./new-class.contribution') },
+  ],
   assistantTools: () => import('./assistant'),
   fileAccess: () => import('./file-access'),
 } satisfies FeatureManifest;

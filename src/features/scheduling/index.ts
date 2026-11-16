@@ -42,6 +42,7 @@ export {
   type PreparedClass,
 } from './server/service';
 export { slotsBetween } from './server/service';
+export { createRecordedClass, type RecordedClassInput } from './server/recorded';
 export { CLASS_TRANSITIONS, canTransition, classPhase, joinWindow, type ClassPhase } from './lib/status';
 export { clashesFor, hasBlockingClash, overlaps, type Clash, type ClashKind, type Slot } from './lib/clash';
 export { addDaysToKey, expandWeekly, wallClock, weekdayOf, type Occurrence, type WeeklyRule } from './lib/recurrence';

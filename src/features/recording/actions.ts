@@ -2,11 +2,17 @@
 
 import { enqueue } from '@/lib/jobs';
 import { defineAction } from '@/lib/actions';
-import { recordAdHoc, sendBotToClass } from './server/adhoc';
+import { recordAdHoc, sendBotToClass, uploadNewClass } from './server/adhoc';
 import { stopBot } from './server/bot';
 import { loadTeacherClass } from './server/classes';
 import { attachUpload } from './server/upload';
-import { attachUploadSchema, classRefSchema, recordAdHocSchema, sendBotSchema } from './schemas';
+import {
+  attachUploadSchema,
+  classRefSchema,
+  recordAdHocSchema,
+  sendBotSchema,
+  uploadNewClassSchema,
+} from './schemas';
 
 /** "Send the bot now" / "Try again" for a class. */
 export const sendBotNowAction = defineAction({
@@ -57,4 +63,13 @@ export const recordAdHocAction = defineAction({
   feature: 'recording',
   input: recordAdHocSchema,
   handler: async (input, ctx) => recordAdHoc(ctx, input),
+});
+
+/** "Upload a recording" from the classes page: creates the class for an uploaded file and starts transcription. */
+export const uploadNewClassAction = defineAction({
+  name: 'recording.uploadNewClass',
+  auth: 'teacher',
+  feature: 'recording',
+  input: uploadNewClassSchema,
+  handler: async (input, ctx) => uploadNewClass(ctx, input),
 });

@@ -8,6 +8,7 @@ export { manifest } from './manifest';
 export { computeAttendanceJob } from './jobs';
 export { computeAttendance } from './server/compute';
 export {
+  attendanceByClass,
   batchAttendanceRate,
   getMyAttendance,
   getTeacherAttendance,

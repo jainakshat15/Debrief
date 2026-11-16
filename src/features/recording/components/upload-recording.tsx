@@ -35,6 +35,33 @@ function putWithProgress(
 }
 
 /**
+ * Sends a recording file straight to storage with a presigned URL and confirms it. Returns the file id to attach
+ * (`attachUploadAction` for an existing class, `uploadNewClassAction` for a new one). Throws with a plain message.
+ */
+export async function uploadRecordingFile(orgId: string, file: File, onProgress: (pct: number) => void) {
+  const res = await fetch('/api/files/upload-url', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      orgId,
+      filename: file.name,
+      mimeType: file.type || 'video/mp4',
+      sizeBytes: file.size,
+      purpose: 'recording',
+      feature: 'recording',
+    }),
+  });
+  const json = (await res.json()) as UploadUrlResponse;
+  if (!json.ok || !json.data) throw new Error(json.error?.message ?? 'Could not start the upload.');
+  const { fileId, uploadUrl, method, headers } = json.data;
+  await putWithProgress(uploadUrl, method, headers, file, onProgress);
+  const confirm = await fetch(`/api/files/${fileId}`, { method: 'PATCH' });
+  const confirmed = (await confirm.json()) as { ok: boolean; error?: { message: string } };
+  if (!confirmed.ok) throw new Error(confirmed.error?.message ?? 'The upload did not finish.');
+  return fileId;
+}
+
+/**
  * "Upload a recording": video or audio up to the server's limit, sent straight to storage with a presigned URL,
  * then attached to the class (transcription runs in the background).
  */
@@ -64,25 +91,7 @@ export function UploadRecording({
     setBusy(true);
     update(item.id, { status: 'uploading', progress: 0, error: undefined });
     try {
-      const res = await fetch('/api/files/upload-url', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          orgId,
-          filename: file.name,
-          mimeType: file.type || 'video/mp4',
-          sizeBytes: file.size,
-          purpose: 'recording',
-          feature: 'recording',
-        }),
-      });
-      const json = (await res.json()) as UploadUrlResponse;
-      if (!json.ok || !json.data) throw new Error(json.error?.message ?? 'Could not start the upload.');
-      const { fileId, uploadUrl, method, headers } = json.data;
-      await putWithProgress(uploadUrl, method, headers, file, (progress) => update(item.id, { progress }));
-      const confirm = await fetch(`/api/files/${fileId}`, { method: 'PATCH' });
-      const confirmed = (await confirm.json()) as { ok: boolean; error?: { message: string } };
-      if (!confirmed.ok) throw new Error(confirmed.error?.message ?? 'The upload did not finish.');
+      const fileId = await uploadRecordingFile(orgId, file, (progress) => update(item.id, { progress }));
       const result = await attach.execute({ classId, fileId });
       if (!result.ok) throw new Error(result.error.message);
       update(item.id, { status: 'done', progress: 100 });
