@@ -13,6 +13,7 @@ import { ClassTabsShell } from './class-tabs-shell';
 import type { SyllabusPickerData } from '@/features/syllabus';
 import { getStudentContext } from '@/lib/context';
 import { formatDateTime } from '@/lib/dates';
+import { isSupportedMeetingUrl } from '@/lib/recall/meeting-url';
 
 type PickerSubject = SyllabusPickerData['subjects'][number];
 
@@ -140,6 +141,11 @@ export function ClassPage({
                 upcoming: upcoming && c.status === 'scheduled',
                 inSeries: Boolean(c.seriesId),
                 googleCalendarUrl: googleCalendarUrl(c),
+                canStartNow: c.status === 'scheduled' && c.startsAt.getTime() > Date.now(),
+                botWillJoin:
+                  features.has('recording') &&
+                  c.recordingSource === 'bot' &&
+                  Boolean(c.meetingUrl && isSupportedMeetingUrl(c.meetingUrl)),
               }}
             />
           ) : undefined

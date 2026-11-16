@@ -35,6 +35,8 @@ export {
   inviteMore,
   prepareClass,
   rescheduleClass,
+  startClassNow,
+  type StartClassNowResult,
   respondToInvite,
   updateClass,
   type CreateClassResult,

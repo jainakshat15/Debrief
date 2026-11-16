@@ -9,6 +9,7 @@ import {
   inviteMoreSchema,
   rescheduleClassSchema,
   rsvpSchema,
+  startClassNowSchema,
   updateClassSchema,
 } from './schemas';
 import {
@@ -18,6 +19,7 @@ import {
   inviteMore,
   rescheduleClass,
   respondToInvite,
+  startClassNow,
   updateClass,
 } from './server/service';
 
@@ -105,6 +107,18 @@ export const rsvpAction = defineAction({
   input: rsvpSchema,
   handler: async (input, ctx) => {
     const result = await respondToInvite(ctx, input);
+    refresh();
+    return result;
+  },
+});
+
+export const startClassNowAction = defineAction({
+  name: 'scheduling.startNow',
+  feature: 'scheduling',
+  auth: 'teacher',
+  input: startClassNowSchema,
+  handler: async (input, ctx) => {
+    const result = await startClassNow(ctx, input);
     refresh();
     return result;
   },
