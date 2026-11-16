@@ -341,4 +341,34 @@ describe('action items tab', () => {
     expect(off.ok).toBe(false);
     if (!off.ok) expect(off.error.code).toBe('FEATURE_DISABLED');
   });
+
+  it("shows a student only to-dos for everyone and their own, never another student's", async () => {
+    const { cls, teacher, aarav, sneha } = await processedClass();
+    actAs(teacher.user, { workspace: teacher.orgId });
+    await submitReviewAction({
+      classId: cls.id,
+      mode: 'auto',
+      topics: [],
+      notes: '',
+      sections: { summary: true, recording: true, todos: true, content: false, qa: true },
+      contentTypes: [],
+      difficulty: 'mixed',
+    });
+    await drainAll();
+    actAs(teacher.user, { workspace: teacher.orgId });
+    await getDb()
+      .insert(classInvites)
+      .values([
+        { orgId: teacher.orgId, classId: cls.id, studentId: aarav.studentId },
+        { orgId: teacher.orgId, classId: cls.id, studentId: sneha.studentId },
+      ]);
+    expect((await addActionItemAction({ classId: cls.id, audience: 'student', text: 'Only for Sneha', studentId: sneha.studentId })).ok).toBe(true);
+    expect((await addActionItemAction({ classId: cls.id, audience: 'student', text: 'Only for Aarav', studentId: aarav.studentId })).ok).toBe(true);
+    expect((await publishSummaryAction({ classId: cls.id, batchIds: [] })).ok).toBe(true);
+
+    actAs(aarav.user);
+    const todos = (await getStudentSummary(await getStudentContext(), cls.id)).todos.map((t) => t.text);
+    expect(todos).toContain('Only for Aarav');
+    expect(todos).not.toContain('Only for Sneha');
+  });
 });

@@ -1,5 +1,5 @@
 import 'server-only';
-import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import {
   attendance,
   batches,
@@ -123,7 +123,11 @@ async function moments(classId: string): Promise<MomentView[]> {
   return rows.map((m) => ({ id: m.id, atSec: m.atSeconds, title: m.title, text: m.text }));
 }
 
-async function actionItems(classId: string, audience: 'teacher' | 'student' | 'all') {
+/**
+ * Action items of a class. `forStudentId` limits student to-dos to the ones for everyone (no student) or for that
+ * student, so a to-do assigned to one student is never shown to the others.
+ */
+async function actionItems(classId: string, audience: 'teacher' | 'student' | 'all', forStudentId?: string) {
   const rows = await getDb()
     .select()
     .from(classActionItems)
@@ -131,6 +135,9 @@ async function actionItems(classId: string, audience: 'teacher' | 'student' | 'a
       and(
         eq(classActionItems.classId, classId),
         audience === 'all' ? undefined : eq(classActionItems.audience, audience),
+        forStudentId === undefined
+          ? undefined
+          : or(isNull(classActionItems.studentId), eq(classActionItems.studentId, forStudentId)),
       ),
     )
     .orderBy(asc(classActionItems.position));
@@ -803,7 +810,7 @@ export async function getStudentSummary(ctx: StudentContext, classId: string): P
     })),
     moments: await moments(cls.id),
     todos: sections.todos
-      ? (await actionItems(cls.id, 'student')).map((t) => ({ id: t.id, text: t.text }))
+      ? (await actionItems(cls.id, 'student', studentId)).map((t) => ({ id: t.id, text: t.text }))
       : [],
     recording,
     questions: canAsk ? await classQuestionMarkers(cls.id, { studentId }) : [],
