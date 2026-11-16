@@ -21,6 +21,7 @@ import { notFound } from '@/lib/errors';
 import { studentFeaturesFor } from '@/lib/features/engine';
 import type { FeatureKey } from '@/lib/features/keys';
 import { endEnrollment } from '@/lib/tenancy';
+import { studentTodos } from './todos';
 
 /**
  * Data for the blocks on the student home (/learn). Every query is scoped to the student's own roster ids and
@@ -50,7 +51,8 @@ const allBatchIds = (ctx: StudentContext) => ctx.rosters.flatMap((r) => r.batchI
 
 export interface DueItem {
   id: string;
-  kind: 'assignment' | 'quiz';
+  /** `todo` = a class to-do (student action item from the class summary) with a due date. */
+  kind: 'assignment' | 'quiz' | 'todo';
   title: string;
   dueAt: string | null;
   overdue: boolean;
@@ -74,12 +76,18 @@ const OPEN_WORK: ReadonlySet<WorkState> = new Set<WorkState>(['assigned', 'missi
  * with `quizzes` + the portal on. Cached per request (the overview and the "Due next" block both read it).
  */
 export const dueWork = cache(async (ctx: StudentContext, now: Date = new Date()): Promise<DueItem[]> => {
-  const [asgOwners, quizOwners] = await Promise.all([portalOwners(ctx, 'assignments'), portalOwners(ctx, 'quizzes')]);
+  const [asgOwners, quizOwners, todoOwners] = await Promise.all([
+    portalOwners(ctx, 'assignments'),
+    portalOwners(ctx, 'quizzes'),
+    portalOwners(ctx, 'summaries'),
+  ]);
   const asgOk = new Set(asgOwners.map(ownerKey));
   const quizOk = new Set(quizOwners.map(ownerKey));
-  const [work, quizRows] = await Promise.all([
+  const [work, quizRows, todos] = await Promise.all([
     asgOk.size ? listStudentWork(ctx, now) : Promise.resolve([]),
     quizOk.size ? listStudentQuizzes(ctx) : Promise.resolve([]),
+    // Class to-dos with a due date (studentTodos re-checks summaries + portal per class teacher).
+    todoOwners.length ? studentTodos(ctx) : Promise.resolve([]),
   ]);
   const out: DueItem[] = [];
   for (const { assignment: a, submission, state, teacherName, classTitle } of work) {
@@ -115,6 +123,30 @@ export const dueWork = cache(async (ctx: StudentContext, now: Date = new Date())
         ? `/learn/quizzes/${q.itemId}/take/${q.inProgressAttemptId}`
         : `/learn/quizzes/${q.itemId}`,
       note: q.state === 'in_progress' ? 'in_progress' : null,
+    });
+  }
+  const openTodos = todos.filter((t) => !t.done && t.dueAt);
+  const todoTeachers = [...new Set(openTodos.map((t) => t.teacherId))];
+  const teacherNames = new Map(
+    todoTeachers.length
+      ? (
+          await getDb().select({ id: users.id, name: users.name }).from(users).where(inArray(users.id, todoTeachers))
+        ).map((u) => [u.id, u.name])
+      : [],
+  );
+  for (const t of openTodos) {
+    if (!t.dueAt) continue;
+    out.push({
+      id: t.id,
+      kind: 'todo',
+      title: t.text,
+      dueAt: t.dueAt.toISOString(),
+      overdue: t.dueAt.getTime() < now.getTime(),
+      marks: null,
+      teacherName: teacherNames.get(t.teacherId) ?? '',
+      classTitle: t.classTitle,
+      href: `/learn/classes/${t.classId}?tab=details`,
+      note: null,
     });
   }
   return out.sort((a, b) => (a.dueAt ?? '9999').localeCompare(b.dueAt ?? '9999'));

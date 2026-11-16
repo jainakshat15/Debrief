@@ -98,7 +98,7 @@ export async function studentsOverview(ctx: TeacherContext, now = new Date()) {
 
 export type WorkRowStatus = 'marked' | 'to_mark' | 'overdue' | 'opened' | 'not_started' | 'done';
 
-async function requireMyStudent(ctx: TeacherContext, studentId: string) {
+export async function requireMyStudent(ctx: TeacherContext, studentId: string) {
   const scope = scopeOf(ctx);
   const list = await myStudents(scope);
   const s =

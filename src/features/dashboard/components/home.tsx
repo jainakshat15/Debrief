@@ -24,6 +24,31 @@ import { isEnabled } from '@/lib/features';
 import { greeting, homeStatus } from '../server/home';
 import { renderWidget } from './widget-slot';
 
+/** Panels below the columns that always take the full width (prototype: Usage · last 30 days). */
+const FULL_WIDTH_PANELS = new Set(['dashboard.usage']);
+
+/**
+ * Which of the panels below the columns span both columns: the full-width ones, and any panel that would otherwise
+ * sit alone in its row (e.g. "How your batches are doing" when "Class by class" is hidden). Pairs fill rows in order
+ * (By batch + Class by class, Topics + Syllabus, as in the prototype).
+ */
+export function belowSpans(ids: string[]): boolean[] {
+  const out: boolean[] = [];
+  let i = 0;
+  while (i < ids.length) {
+    const id = ids[i]!;
+    const next = ids[i + 1];
+    if (FULL_WIDTH_PANELS.has(id) || next === undefined || FULL_WIDTH_PANELS.has(next)) {
+      out.push(true);
+      i += 1;
+    } else {
+      out.push(false, false);
+      i += 2;
+    }
+  }
+  return out;
+}
+
 /** Teacher home (/teach): the dashboard when `dashboard` is on, otherwise a plain list of links. */
 export async function TeacherHome() {
   let ctx: TeacherContext;
@@ -149,11 +174,14 @@ async function Dashboard({ ctx }: { ctx: TeacherContext }) {
       ) : null}
       {below.length ? (
         <Grid cols={2} gap="lg" align="start">
-          {below.map((p, i) => (
-            <div key={p.id} className={i === 0 ? 'md:col-span-2' : undefined}>
-              {p.node}
-            </div>
-          ))}
+          {belowSpans(below.map((p) => p.id)).map((full, i) => {
+            const p = below[i]!;
+            return (
+              <div key={p.id} className={full ? 'md:col-span-2' : undefined}>
+                {p.node}
+              </div>
+            );
+          })}
         </Grid>
       ) : null}
       {!tiles.length && !main.length && !side.length && !below.length ? (

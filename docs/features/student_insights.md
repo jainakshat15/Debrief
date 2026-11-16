@@ -24,6 +24,17 @@ the teacher added (`students.addedById`). They are not flagged (flags cover "my 
 | dashboard panel `student_insights.falling-behind-list` | top 6 with reasons, "N more to watch" |
 | settings section `student_insights.thresholds` | the five thresholds, Save (recomputes), Check again now |
 
+### Action items on the profile
+
+`server/action-items.ts` → `studentActionItems(ctx, studentId)`: the student's to-dos from this teacher's classes
+(through their batches or a direct invite) — student action items of the summaries feature for everyone in the class
+or for this student — once the class is ready and its summary is published with the Summary and Action items sections
+on, i.e. what the student can see. Done = the student ticked it off (student_portal's `student_progress`, kind
+`todo_done`), or, for a to-do aimed at this one student, the teacher ticked it on the class's Action items tab.
+Shown as the KPI "Action items" (done / total) and a card (open ones first, 6 shown, links to the class's Action
+items tab). Null (both hidden) when `summaries` is off; `FEATURE_DISABLED` without `student_insights`; another
+teacher's student is `NOT_FOUND`. Tests: `src/features/student_portal/progress.integration.test.ts`.
+
 ## Falling-behind rules (`risk.ts`)
 
 | Rule | Points | Reason text |
@@ -75,7 +86,8 @@ teacher and platform level; cross-workspace NOT_FOUND; not-in-a-batch listing, p
 | Import / Add student / New batch / Add to / Remove from batch / Invite | buttons link to `/teach/batches` | owned by the platform agent (P) |
 | "Not in a batch" card | `/teach/students?batch=none` | done (owners/admins: whole roster; teachers: students they added) |
 | Profile hero, KPIs, Work and marks, Topic understanding, Score by difficulty, Classes | `/teach/students/[id]` | done |
-| Action items KPI/card, Share with <Name> modal | — | gap: action items live on the class page (summaries’ Action items tab); a per-student roll-up and "Share with <Name>" are not built |
+| Action items KPI/card | profile KPI "Action items" (n / m done) + "Action items" card (right column) | done (plan 12, `summaries` on) |
+| Share with <Name> modal | "Share something" → new assignment for the student | changed: per-student sharing of content is not built |
 | Private notes (compose, class link, pin, edit, inline delete, toasts, empty copy) | profile right column | done |
 | Recent activity | profile | done (submissions, quizzes, attendance, joined) |
 | Falling-behind flags, dismiss/snooze, thresholds | profile alert, settings section | new (plan) |

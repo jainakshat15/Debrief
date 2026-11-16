@@ -5,6 +5,7 @@ import {
   CalendarCheck,
   CircleCheck,
   ClipboardCheck,
+  ListTodo,
   Mail,
   MessageSquare,
   Phone,
@@ -33,7 +34,9 @@ import {
 } from '@/components/ui';
 import { AddToBatchButton, InviteStudentButton, RowBatches, type RosterBatch } from '@/features/_platform/client';
 import { listBatches } from '@/features/_platform/server/batches';
+import { ActionItemsCard } from '@/features/student_insights/components/action-items-card';
 import { FlagAlert } from '@/features/student_insights/components/flag-alert';
+import { studentActionItems } from '@/features/student_insights/server/action-items';
 import { NotesPanel } from '@/features/student_insights/components/notes-panel';
 import { insightsPage } from '@/features/student_insights/components/page-guard';
 import {
@@ -81,7 +84,11 @@ async function ProfileContent({ params }: { params: Params }) {
       if (error instanceof Error && 'code' in error && error.code === 'NOT_FOUND') return <NotInSchool />;
       throw error;
     }
-    const [classOpts, manageable] = await Promise.all([noteClassOptions(ctx), listBatches(ctx)]);
+    const [classOpts, manageable, todos] = await Promise.all([
+      noteClassOptions(ctx),
+      listBatches(ctx),
+      studentActionItems(ctx, parsed.data),
+    ]);
     const manageBatches: RosterBatch[] = manageable.map((b) => ({
       id: b.id,
       name: b.name,
@@ -250,6 +257,16 @@ async function ProfileContent({ params }: { params: Params }) {
               hint={`${k.quiz.taken} quiz${k.quiz.taken === 1 ? '' : 'zes'} taken`}
             />
           )}
+          {todos && (
+            <Stat
+              label="Action items"
+              icon={<ListTodo />}
+              info="To-dos from your shared class summaries that this student ticked off."
+              value={todos.done}
+              unit={`/ ${todos.total}`}
+              hint={todos.total ? 'done' : 'None assigned'}
+            />
+          )}
         </StatGrid>
 
         <div className="grid items-start gap-5 md:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
@@ -366,6 +383,7 @@ async function ProfileContent({ params }: { params: Params }) {
                 classTitle,
               }))}
             />
+            {todos && <ActionItemsCard data={todos} firstName={first} timeZone={ctx.timeZone} />}
             <Card>
               <CardHeader title="Recent activity" />
               <CardBody>

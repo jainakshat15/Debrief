@@ -49,8 +49,15 @@ everything in one column.
 | 60 | Open questions | class_qa | `class_qa` on |
 | 70 | Students falling behind (reasons, View student, "N more to watch") | student_insights | `student_insights` on |
 | 100 | How your batches are doing — By batch (work done, average score, attendance; columns hide when their feature is off) | dashboard | always |
+| 105 | Class by class — bar charts for the last 6 recorded classes (`needs_review` / `ready` / `completed`), oldest first: attendance % (`attendance`), average score on quizzes and graded work set from the class (`grades.classId`; `assignments` and/or `quizzes`), questions asked (`class_qa`). A batch picker (All batches + each batch with classes) filters classes and students. Amber bars below 75% attendance / 60% average; every chart has "Show as table" | dashboard | at least one of attendance, assignments/quizzes, class_qa on |
 | 110 | Topics students struggle with (weak/mixed `class_topics`, Make practice when `ai_content`) | dashboard | `summaries` on |
 | 120 | Syllabus covered (topic blocks per chapter with legend) | dashboard | `syllabus` on |
+| 130 | Usage · last 30 days (full width): classes and minutes recorded + minutes per week (`recording`), AI spend in this workspace (`ai_usage`), the teacher's monthly AI budget meter (`checkAiBudget` from `@/features/_admin`, all workspaces, this calendar month; "No monthly cap" when none), active students (`usage_events` with role student attributed to the teacher), content made (`content_library`) | dashboard | always |
+
+Below the two columns, panels pair up two per row in order (By batch + Class by class, Topics + Syllabus); a panel
+left alone in its row and the Usage card span the full width (`belowSpans` in `components/home.tsx`). Data:
+`server/insights.ts` (`classByClass`, `teacherUsage`), panels `components/insight-panels.tsx`, charts
+`components/class-by-class.tsx` (client, design-system `BarChart`).
 
 Overlap with class_qa (status #4): the "Waiting for your reply" panel lists unread chats **and** open class questions
 the teacher hasn't replied to (with `class_qa` on), as in the prototype. `class_qa.open-questions` is still a
@@ -73,6 +80,10 @@ off; dashboard panels gone when `dashboard` is off; fallback counters (classes t
 count correctly, render via `renderWidget` when the owner's placeholder returns null, and disappear when the owner
 feature is off; work to grade counts quiz attempts with written answers waiting (via `listUngradedQuizAnswers`, one per
 attempt, linking to the quiz grading page) only with `quizzes` on; tenant isolation; greeting time zone.
+`insights.integration.test.ts`: Class by class values per class and per batch, each series null when its feature is
+off, panel gone with no series / dashboard off, other teachers' classes never shown; usage counts (recordings in the
+window, AI spend in this workspace, distinct active students, content made) and recording/content parts null when
+off; panel pairing below the columns. E2E: `tests/e2e/parity-a-dashboard.spec.ts`.
 E2E: `tests/e2e/work-assignments.spec.ts` (dashboard counters at 1440 and 390, no horizontal scroll).
 
 ## Prototype parity (`admin.html#dashboard`)
@@ -88,7 +99,7 @@ E2E: `tests/e2e/work-assignments.spec.ts` (dashboard counters at 1440 and 390, n
 | Waiting for your reply card (chats + Class Q&A) | panel | done (fallback until messaging ships) |
 | Students falling behind card (Far behind / Falling behind, reasons, View student, N more to watch) | insights panel | done |
 | By batch table | How your batches are doing | done |
-| Class by class charts | — | gap: needs per-class attendance/score series; planned as a follow-up panel |
+| Class by class charts | Class by class panel | done (plan 12): attendance, average score and questions asked per class, per batch, series gated by feature |
 | Topics students struggle with | panel | done |
 | Syllabus covered | panel | done (ready classes without AI topics count their planned topics) |
-| Usage · last 30 days | — | gap: usage/credits belong to the admin/billing area |
+| Usage · last 30 days | Usage panel | done (plan 12): recordings, minutes per week, AI spend vs the monthly AI budget (instead of credits; there is no credit model), active students, content made. No "Usage details" page and no school-wide limits (those are admin-side) |

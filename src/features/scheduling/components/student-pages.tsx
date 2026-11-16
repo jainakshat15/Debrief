@@ -1,5 +1,8 @@
 import 'server-only';
+import { Suspense } from 'react';
 import { notFound } from 'next/navigation';
+// eslint-disable-next-line no-restricted-imports -- student_portal's public UI entry (see src/features/student_portal/ui.ts)
+import { ClassProgressMeter } from '@/features/student_portal/ui';
 import { CalendarDays } from 'lucide-react';
 import { Card, EmptyState, Grid, Page, PageHeader, Section } from '@/components/ui';
 import { isAppError } from '@/lib/errors';
@@ -84,6 +87,16 @@ export async function StudentClassPage({ classId, tab }: { classId: string; tab:
       requestedTab={tab}
       viewerTimeZone={ctx.timeZone}
       subjects={null}
+      studentHeader={
+        loaded.c.status === 'cancelled' ? undefined : (
+          <Suspense fallback={null}>
+            <ClassProgressMeter
+              ctx={ctx}
+              c={{ classId: loaded.c.id, orgId: loaded.c.orgId, teacherId: loaded.c.teacherId }}
+            />
+          </Suspense>
+        )
+      }
     />
   );
 }

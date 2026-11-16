@@ -1,10 +1,19 @@
+import 'server-only';
+import { Suspense } from 'react';
 import NextLink from 'next/link';
 import { Avatar, Badge, Card } from '@/components/ui';
+// eslint-disable-next-line no-restricted-imports -- student_portal's public UI entry (see src/features/student_portal/ui.ts)
+import { ClassDoneBar } from '@/features/student_portal/ui';
+import { getStudentContext } from '@/lib/context';
 import { formatDateTime } from '@/lib/dates';
 import type { ClassSummary } from '../server/queries';
 import { BatchChips, ClassStatusBadge, syllabusCrumb } from './class-bits';
 
-/** A class card for students ("Your classes"): when, title, batch, subject › chapter, teacher. */
+/**
+ * A class card for students ("Your classes"): when, title, batch, subject › chapter, teacher, and "n/m done" — how
+ * much of what the teacher shared for this class the student has done (student_portal's ClassDoneBar; hidden when
+ * nothing is shared or the teacher's portal is off).
+ */
 export function StudentClassCard({
   c,
   timeZone,
@@ -44,7 +53,17 @@ export function StudentClassCard({
           <Avatar name={c.teacherName} size="xs" decorative />
           <span className="text-small text-ink-2">{c.teacherName}</span>
         </div>
+        {c.status !== 'cancelled' && (
+          <Suspense fallback={null}>
+            <CardDone c={c} />
+          </Suspense>
+        )}
       </NextLink>
     </Card>
   );
+}
+
+async function CardDone({ c }: { c: ClassSummary }) {
+  const ctx = await getStudentContext();
+  return <ClassDoneBar ctx={ctx} c={{ classId: c.id, orgId: c.orgId, teacherId: c.teacherId }} />;
 }

@@ -13,4 +13,5 @@ export * from './schema/content';
 export * from './schema/assessments';
 export * from './schema/messaging';
 export * from './schema/insights';
+export * from './schema/portal';
 export * from './schema/assistant';

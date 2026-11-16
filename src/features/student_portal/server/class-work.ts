@@ -1,4 +1,5 @@
 import 'server-only';
+import { cache } from 'react';
 import { listStudentWork, type WorkState } from '@/features/assignments';
 import { listStudentContent, loadStudentItems } from '@/features/content_library';
 import { listStudentQuizzes } from '@/features/quizzes';
@@ -46,6 +47,12 @@ const ASSIGNMENT_STATE: Record<WorkState, ClassWorkState> = {
   graded: 'graded',
 };
 
+// Student-wide lists, loaded once per request however many classes ask (home cards, class page header + Overview).
+const studentWorkOnce = cache((ctx: StudentContext) => listStudentWork(ctx));
+const sharedItemsOnce = cache((ctx: StudentContext) => loadStudentItems(ctx, { kind: 'all' }));
+const studentQuizzesOnce = cache((ctx: StudentContext) => listStudentQuizzes(ctx));
+const studentContentOnce = cache((ctx: StudentContext) => listStudentContent(ctx));
+
 export async function classWork(
   ctx: StudentContext,
   { classId, orgId, features }: { classId: string; orgId: string; features: ReadonlySet<FeatureKey> },
@@ -54,8 +61,8 @@ export async function classWork(
   const content = features.has('content_library');
   const quizzes = content && features.has('quizzes');
   const [work, shared] = await Promise.all([
-    features.has('assignments') ? listStudentWork(ctx, now) : Promise.resolve([]),
-    content ? loadStudentItems(ctx, { kind: 'all' }) : Promise.resolve([]),
+    features.has('assignments') ? studentWorkOnce(ctx) : Promise.resolve([]),
+    content ? sharedItemsOnce(ctx) : Promise.resolve([]),
   ]);
   const forClass = shared.filter(
     (s) => s.item.orgId === orgId && (s.share.classId === classId || s.item.classId === classId),
@@ -64,8 +71,8 @@ export async function classWork(
   const hasQuiz = quizzes && forClass.some((s) => s.item.type === 'quiz');
   const hasContent = forClass.some((s) => s.item.type !== 'quiz');
   const [quizRows, contentRows] = await Promise.all([
-    hasQuiz ? listStudentQuizzes(ctx) : Promise.resolve([]),
-    hasContent ? listStudentContent(ctx) : Promise.resolve([]),
+    hasQuiz ? studentQuizzesOnce(ctx) : Promise.resolve([]),
+    hasContent ? studentContentOnce(ctx) : Promise.resolve([]),
   ]);
 
   const out: ClassWorkItem[] = [];
@@ -122,7 +129,8 @@ export async function classWork(
       marks: null,
       score: null,
       state: c.progress === 'done' ? 'done' : c.progress === 'opened' ? 'opened' : 'new',
-      done: c.progress === 'done',
+      // Study material counts as done once the student opened it (no marks, nothing to hand in).
+      done: c.progress === 'done' || c.progress === 'opened',
       late: false,
       message: c.message,
       teacherName: c.teacherName,
