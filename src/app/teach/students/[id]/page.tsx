@@ -317,7 +317,7 @@ async function ProfileContent({ params }: { params: Params }) {
                       .map((lvl) => {
                         const pct = Math.round((diff[lvl].right / diff[lvl].total) * 100);
                         return (
-                          <div key={lvl} className="grid grid-cols-[96px_minmax(0,1fr)] items-center gap-3">
+                          <div key={lvl} className="grid grid-cols-[96px_minmax(0,1fr)_auto] items-center gap-3">
                             <DifficultyBadge level={lvl} />
                             <Meter
                               label={`${lvl} questions`}
@@ -327,6 +327,9 @@ async function ProfileContent({ params }: { params: Params }) {
                               high={75}
                               valueText={`${diff[lvl].right}/${diff[lvl].total} · ${pct}%`}
                             />
+                            <span aria-hidden className="font-mono text-small text-ink-2 tabular">
+                              {pct}% <span className="text-ink-3">· {diff[lvl].right}/{diff[lvl].total}</span>
+                            </span>
                           </div>
                         );
                       })}
