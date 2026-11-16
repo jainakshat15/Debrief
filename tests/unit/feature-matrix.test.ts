@@ -375,8 +375,13 @@ describe('feature matrix: off at each level → every gated entry point refuses'
             if (affected.has(tool.feature)) leaks.push(`assistant tool ${tool.name}`);
           }
 
-          // Jobs queued for this teacher complete as `skipped` without running.
-          const featureJobs = [...jobRegistry.values()].filter((j) => j.feature && affected.has(j.feature));
+          // Jobs queued for this teacher complete as `skipped` without running. `alwaysRun` jobs (recording bot
+          // sync/sweep and webhooks) are the exception by design: they must run when the feature is off so they can
+          // REMOVE scheduled bots, and they re-check the feature before creating anything (see
+          // src/features/recording/bot-cleanup.integration.test.ts).
+          const featureJobs = [...jobRegistry.values()].filter(
+            (j) => j.feature && affected.has(j.feature) && !j.alwaysRun,
+          );
           for (const job of featureJobs) {
             const [row] = await getDb()
               .insert(jobs)
