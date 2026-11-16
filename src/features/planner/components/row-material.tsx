@@ -143,7 +143,7 @@ export function RowMaterial({
             iconLeft={<Paperclip aria-hidden />}
             loading={uploading}
             loadingText="Uploading…"
-            aria-label={`Attach pre-class material to ${label}`}
+            aria-label={`Attach PDF to ${label}`}
           >
             Attach PDF
           </Button>

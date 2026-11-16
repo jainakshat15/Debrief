@@ -56,7 +56,7 @@ test('planner: pick the video platform, check the link, attach pre-class materia
 
   await page.getByRole('button', { name: 'Add class' }).click();
   await page.getByLabel('Title of class 1').fill('Pre-read day');
-  await page.getByRole('button', { name: /Attach pre-class material to class 1/ }).click();
+  await page.getByRole('button', { name: /Attach PDF to class 1/ }).click();
   await page.getByRole('menuitem', { name: 'From your library…' }).click();
   const pickDialog = page.getByRole('dialog', { name: 'Pre-class material' });
   await pickDialog.getByRole('combobox').click();
