@@ -35,6 +35,7 @@ export const manifest = {
   studentHomeWidgets: [
     {
       id: 'messaging.unread-messages',
+      column: 'side',
       order: 25,
       load: () => import('./unread-messages.contribution'),
     },

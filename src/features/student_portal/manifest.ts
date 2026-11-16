@@ -22,13 +22,23 @@ export const manifest = {
    * assignments and quizzes is only here, in "Due next".
    */
   studentHomeWidgets: [
-    { id: 'student_portal.overview', order: 0, load: () => import('./components/overview.contribution') },
+    {
+      id: 'student_portal.overview',
+      order: 0,
+      column: 'full',
+      load: () => import('./components/overview.contribution'),
+    },
     { id: 'student_portal.due-next', order: 10, load: () => import('./components/due-next.contribution') },
     {
       id: 'student_portal.latest-summaries',
       order: 30,
       load: () => import('./components/latest-summaries.contribution'),
     },
-    { id: 'student_portal.your-batches', order: 90, load: () => import('./components/your-batches.contribution') },
+    {
+      id: 'student_portal.your-batches',
+      order: 90,
+      column: 'full',
+      load: () => import('./components/your-batches.contribution'),
+    },
   ],
 } satisfies FeatureManifest;
