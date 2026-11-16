@@ -190,9 +190,10 @@ describe('enumeration', () => {
     expect(wrong).toEqual([]);
   });
 
-  it('every feature-folder route is gated by a feature', () => {
+  // The Recall webhook is not listed: it has no caller identity, and the job it queues re-checks the owning teacher.
+  it('every feature route that serves a signed-in user is gated by a feature', () => {
     const ungated = ROUTES.filter(
-      (r) => /\/(messaging|notifications|assistant|webhooks)\//.test(r.file) && !r.info.feature,
+      (r) => /\/(messaging|notifications|assistant)\//.test(r.file) && !r.info.feature,
     );
     expect(ungated).toEqual([]);
   });
