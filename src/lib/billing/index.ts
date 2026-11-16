@@ -27,11 +27,19 @@ export async function loadPricingSettings(db: Db = getDb()): Promise<PricingSett
   };
 }
 
-/** A teacher's current monthly cost from their saved selection. */
+/**
+ * A teacher's current monthly cost from their saved selection — a feature the admin switched off on the platform
+ * isn't billed.
+ */
 export async function teacherMonthlyCost(userId: string, db: Db = getDb()): Promise<PriceBreakdown> {
-  const rows = await db
-    .select({ key: teacherFeatures.featureKey })
-    .from(teacherFeatures)
-    .where(eq(teacherFeatures.userId, userId));
-  return priceFor(rows.map((r) => r.key).filter(isFeatureKey), await loadPricingSettings(db));
+  const [rows, platform] = await Promise.all([
+    db.select({ key: teacherFeatures.featureKey }).from(teacherFeatures).where(eq(teacherFeatures.userId, userId)),
+    db.select().from(platformFeatures),
+  ]);
+  const state = new Map(platform.map((p) => [p.key, p]));
+  const billable = rows
+    .map((r) => r.key)
+    .filter(isFeatureKey)
+    .filter((k) => (state.get(k)?.status ?? 'off') !== 'off');
+  return priceFor(billable, await loadPricingSettings(db));
 }

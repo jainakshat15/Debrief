@@ -420,3 +420,18 @@ describe('admin password reset (review #18)', () => {
     expect(text).not.toMatch(/%2Freset(?!-password)/);
   });
 });
+
+describe('billing consistency (review, low)', () => {
+  it("a feature switched off on the platform isn't in the teacher's monthly cost (same as the admin's figure)", async () => {
+    const { monthlyPriceFor } = await import('./server/pricing');
+    await platformOn();
+    const teacher = await makeTeacher({ features: ['content_library', 'quizzes'] });
+    const before = await teacherMonthlyCost(teacher.userId);
+    expect(before.lines.map((l) => l.key)).toContain('quizzes');
+    await platformOn(['quizzes'], 'off');
+    const after = await teacherMonthlyCost(teacher.userId);
+    expect(after.lines.map((l) => l.key)).not.toContain('quizzes');
+    expect((await monthlyPriceFor([teacher.userId])).get(teacher.userId)).toBe(after.totalPaise);
+    await platformOn(['quizzes'], 'on');
+  });
+});
