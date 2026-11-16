@@ -1,5 +1,5 @@
 import NextLink from 'next/link';
-import { Avatar, Badge, Card, cn } from '@/components/ui';
+import { Avatar, Badge, Card } from '@/components/ui';
 import { formatDateTime } from '@/lib/dates';
 import type { ClassSummary } from '../server/queries';
 import { BatchChips, ClassStatusBadge, syllabusCrumb } from './class-bits';
@@ -19,10 +19,7 @@ export function StudentClassCard({
   const crumb = syllabusCrumb(c);
   return (
     <Card variant="interactive" padding="md" asChild>
-      <NextLink
-        href={`/learn/classes/${c.id}`}
-        className="grid gap-2"
-      >
+      <NextLink href={`/learn/classes/${c.id}`} className="grid gap-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           {live ? (
             <Badge tone="danger" dot="pulse">

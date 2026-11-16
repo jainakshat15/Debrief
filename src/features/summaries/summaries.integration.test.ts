@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { classBatches, classSummaries, classTopics, orgFeaturePolicies, recordings } from '@/db/schema';
+import { classBatches, classInvites, classSummaries, classTopics, orgFeaturePolicies, recordings } from '@/db/schema';
 import { getContributions } from '@/features/registry';
 import { clearAiFixtures, getFakeAiRequests, registerAiFixture } from '@/lib/ai';
 import { getStudentContext, getTeacherContext } from '@/lib/context';
@@ -15,7 +15,17 @@ import { reconcileScheduledBot } from '@/features/recording';
 import { syncBot } from '@/features/recording/server/lifecycle';
 // eslint-disable-next-line no-restricted-imports -- test helpers of the recording family
 import { ALL_RECORDING_FEATURES, WEBHOOK_SECRET, drainAll, makeClass, makeClassWorld } from '@/features/recording/testing';
-import { publishSummaryAction, regenerateAction, restoreVersionAction, submitReviewAction, updateTopicAction } from './actions';
+import {
+  addActionItemAction,
+  deleteActionItemAction,
+  publishSummaryAction,
+  regenerateAction,
+  restoreVersionAction,
+  setActionItemDoneAction,
+  submitReviewAction,
+  updateTopicAction,
+} from './actions';
+import { getActionItems } from './server/action-items';
 import { getStudentSummary, getTeacherSummary } from './server/service';
 
 let t: TestDb;
@@ -211,5 +221,85 @@ describe('gating and tenancy', () => {
     await expect(getStudentSummary(await getStudentContext(), cls.id)).rejects.toMatchObject({ code: 'FEATURE_DISABLED' });
     const [s] = await getDb().select().from(classSummaries).where(eq(classSummaries.classId, cls.id));
     expect(s?.publishedAt).not.toBeNull(); // data is kept
+  });
+});
+
+describe('action items tab', () => {
+  it('lists AI items, adds, ticks and deletes the teacher’s own', async () => {
+    const { cls, teacher, aarav } = await processedClass();
+    actAs(teacher.user, { workspace: teacher.orgId });
+    await submitReviewAction({
+      classId: cls.id,
+      mode: 'auto',
+      topics: [],
+      notes: '',
+      sections: { summary: true, recording: true, todos: true, content: false, qa: true },
+      contentTypes: [],
+      difficulty: 'mixed',
+    });
+    await drainAll();
+    const ctx = await getTeacherContext();
+    expect(getContributions(ctx.features, 'classTabs', { audience: 'teacher' }).map((x) => x.id)).toContain(
+      'summaries.action-items',
+    );
+    const before = await getActionItems(ctx, cls.id);
+    expect(before.mine.map((x) => x.text)).toContain('Recap BFS');
+    expect(before.students.map((x) => x.text)).toContain('Implement BFS');
+    expect(before.sharing).toBe('not_shared');
+    // Scheduling invites the batch's students; the roster of the tab is the class's invites.
+    await getDb()
+      .insert(classInvites)
+      .values({ orgId: teacher.orgId, classId: cls.id, studentId: aarav.studentId });
+
+    const added = await addActionItemAction({
+      classId: cls.id,
+      audience: 'student',
+      text: 'Revise DFS',
+      studentId: aarav.studentId,
+      dueDate: '2026-12-01',
+    });
+    expect(added.ok).toBe(true);
+    const id = added.ok ? (added.data.id as string) : '';
+    expect((await setActionItemDoneAction({ id, done: true })).ok).toBe(true);
+    const after = await getActionItems(ctx, cls.id);
+    const item = after.students.find((x) => x.id === id);
+    expect(item).toMatchObject({
+      text: 'Revise DFS',
+      done: true,
+      source: 'teacher',
+      studentId: aarav.studentId,
+    });
+    expect(item?.dueAt).not.toBeNull();
+    expect((await deleteActionItemAction({ id })).ok).toBe(true);
+    expect((await getActionItems(ctx, cls.id)).students.find((x) => x.id === id)).toBeUndefined();
+  });
+
+  it('rejects a student who is not in the class and blocks other workspaces and a switched-off feature', async () => {
+    const { cls, teacher } = await processedClass();
+    const { teacher: other } = await makeClassWorld();
+    const stranger = await makeStudent({ orgId: other.orgId, teacherId: other.userId });
+    actAs(teacher.user, { workspace: teacher.orgId });
+    const bad = await addActionItemAction({
+      classId: cls.id,
+      audience: 'student',
+      text: 'x',
+      studentId: stranger.studentId,
+    });
+    expect(bad.ok).toBe(false);
+    if (!bad.ok) expect(bad.error.code).toBe('VALIDATION');
+    const mine = await addActionItemAction({ classId: cls.id, audience: 'teacher', text: 'Call parents' });
+    const id = mine.ok ? (mine.data.id as string) : '';
+
+    actAs(other.user, { workspace: other.orgId });
+    const res = await setActionItemDoneAction({ id, done: true });
+    expect(res.ok).toBe(false);
+    if (!res.ok) expect(res.error.code).toBe('NOT_FOUND');
+    expect((await addActionItemAction({ classId: cls.id, audience: 'teacher', text: 'x' })).ok).toBe(false);
+
+    await setTeacherFeatures(teacher.userId, ['scheduling', 'recording', 'student_portal']);
+    actAs(teacher.user, { workspace: teacher.orgId });
+    const off = await deleteActionItemAction({ id });
+    expect(off.ok).toBe(false);
+    if (!off.ok) expect(off.error.code).toBe('FEATURE_DISABLED');
   });
 });

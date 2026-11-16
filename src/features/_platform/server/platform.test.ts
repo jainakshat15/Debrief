@@ -20,9 +20,10 @@ import {
   importCsvAction,
   removeStudentAction,
 } from '../actions/batches';
-import { saveFeaturesAction, saveProfileAction, switchWorkspaceAction } from '../actions/account';
+import { saveAiContextAction, saveFeaturesAction, saveProfileAction, switchWorkspaceAction } from '../actions/account';
 import { addStudentAction, addToBatchAction, inviteStudentAction, removeFromBatchAction } from '../actions/roster';
 import { completeOnboarding, loadTeacherAccount, saveFeatureSelection } from './account';
+import { loadAiContext } from './ai-context';
 import { listBatches, listRoster, requireBatch } from './batches';
 import { setInstitutePolicy } from './institutes';
 import { acceptInvite, getOrCreateLinkInvite, lookupInvite, regenerateLinkInvite } from './invites';
@@ -385,5 +386,48 @@ describe('institutes', () => {
     const ctx = await getStudentContext();
     expect(ctx.portal).toBe(false);
     expect(ctx.features.has('scheduling')).toBe(true);
+  });
+});
+
+describe('Settings → AI context', () => {
+  it('saves the teacher layer; only owners and admins change the notes for all teachers', async () => {
+    const owner = await makeTeacher();
+    const { orgId } = await makeInstitute(owner.userId, 'Context Academy');
+    await addMember(orgId, owner.userId, 'teacher');
+    const teacher = await makeTeacher();
+    await addMember(orgId, teacher.userId, 'teacher');
+
+    actAs(owner.user, { workspace: orgId });
+    const saved = await saveAiContextAction({
+      context: 'JEE aspirants, Class 12',
+      style: ['Exam-focused', 'Exam-focused', 'Problem-solving'],
+      emphasis: ['Formulas and definitions'],
+      tone: 'Concise',
+      language: 'Hinglish',
+      orgNotes: 'Use SI units everywhere.',
+    });
+    expect(saved.ok).toBe(true);
+    const layers = await loadAiContext(await getTeacherContext());
+    expect(layers.mine).toMatchObject({ context: 'JEE aspirants, Class 12', style: ['Exam-focused', 'Problem-solving'], tone: 'Concise', language: 'Hinglish' });
+    expect(layers.orgNotes).toBe('Use SI units everywhere.');
+    expect(layers.canEditOrgNotes).toBe(true);
+    expect(layers.sharedWith).toBe(1);
+
+    actAs(teacher.user, { workspace: orgId });
+    const denied = await saveAiContextAction({ style: [], emphasis: [], tone: 'Neutral', language: 'English', orgNotes: 'Mine now' });
+    expect(denied.ok).toBe(false);
+    if (!denied.ok) expect(denied.error.code).toBe('FORBIDDEN');
+    expect((await saveAiContextAction({ style: [], emphasis: [], tone: 'Neutral', language: 'English' })).ok).toBe(true);
+    const teacherLayers = await loadAiContext(await getTeacherContext());
+    expect(teacherLayers.orgNotes).toBe('Use SI units everywhere.');
+    expect(teacherLayers.canEditOrgNotes).toBe(false);
+  });
+
+  it('rejects signed-out callers and students', async () => {
+    expect((await saveAiContextAction({ style: [], emphasis: [], tone: 'Neutral', language: 'English' })).ok).toBe(false);
+    const owner = await makeTeacher();
+    const student = await makeStudent({ orgId: owner.orgId, teacherId: owner.userId });
+    actAs(student.user);
+    expect((await saveAiContextAction({ style: [], emphasis: [], tone: 'Neutral', language: 'English' })).ok).toBe(false);
   });
 });
