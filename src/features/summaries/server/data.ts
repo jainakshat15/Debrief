@@ -83,7 +83,7 @@ export async function promptContext(cls: Pick<ClassRow, 'orgId' | 'teacherId' | 
   const db = getDb();
   const [org] = await db.select({ settings: organizations.settings, aiMaxTier: organizations.aiMaxTier }).from(organizations).where(eq(organizations.id, cls.orgId)).limit(1);
   const [profile] = await db
-    .select({ language: teacherProfiles.language, tone: teacherProfiles.tone, aiContext: teacherProfiles.aiContext, emphasis: teacherProfiles.emphasis })
+    .select({ language: teacherProfiles.language, tone: teacherProfiles.tone, aiContext: teacherProfiles.aiContext, emphasis: teacherProfiles.emphasis, style: teacherProfiles.teachingStyle })
     .from(teacherProfiles)
     .where(eq(teacherProfiles.userId, cls.teacherId))
     .limit(1);
@@ -92,6 +92,7 @@ export async function promptContext(cls: Pick<ClassRow, 'orgId' | 'teacherId' | 
     org?.settings.orgContext && `School: ${org.settings.orgContext}`,
     profile?.aiContext && `Teacher: ${profile.aiContext}`,
     profile?.emphasis.length ? `The teacher usually wants emphasis on: ${profile.emphasis.join(', ')}.` : null,
+    profile?.style.length ? `Teaching style: ${profile.style.join(', ')}.` : null,
     cls.aiContext && `This class: ${cls.aiContext}`,
   ].filter((x): x is string => !!x);
   return {
