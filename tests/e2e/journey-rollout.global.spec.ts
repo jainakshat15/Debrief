@@ -31,7 +31,9 @@ async function picker(page: Page): Promise<Locator> {
   return page.locator(`#feature-${FEATURE.key}`);
 }
 
-test('admin turns a feature off, into beta for one teacher, then on with a new price', async ({ browser }) => {
+test('admin turns a feature off, into beta for one teacher, then on with a new price', async ({
+  browser,
+}) => {
   // A brand-new teacher, mid-onboarding.
   const teacher = await (await browser.newContext()).newPage();
   await teacher.goto('/sign-up');
@@ -105,7 +107,9 @@ test('admin turns a feature off, into beta for one teacher, then on with a new p
     const card = admin.getByTestId(`feature-${FEATURE.key}`);
     await card.getByRole('button', { name: `Edit price of ${FEATURE.name}` }).click();
     const priceDialog = admin.getByRole('dialog', { name: `Price of ${FEATURE.name}` });
-    const defaultPrice = /Default: ₹([\d,]+)/.exec((await priceDialog.textContent()) ?? '')?.[1]?.replace(/,/g, '');
+    const defaultPrice = /Default: ₹([\d,]+)/
+      .exec((await priceDialog.textContent()) ?? '')?.[1]
+      ?.replace(/,/g, '');
     if (defaultPrice) {
       await priceDialog.getByRole('spinbutton').fill(defaultPrice);
       await priceDialog.getByRole('button', { name: 'Save price' }).click();

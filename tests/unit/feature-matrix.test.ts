@@ -234,7 +234,9 @@ describe('authorization: signed-out and wrong-role callers', () => {
       }
       for (const r of ROUTES.filter((x) => x.info.auth === 'admin')) {
         actAs(who, { workspace: instituteId });
-        const res = (await r.fn(routeRequest(r.method), { params: Promise.resolve(routeParams) })) as Response;
+        const res = (await r.fn(routeRequest(r.method), {
+          params: Promise.resolve(routeParams),
+        })) as Response;
         if (res.status !== 404) leaks.push(`${r.info.name} as ${who.name}: ${res.status}`);
       }
     }
@@ -312,7 +314,8 @@ describe('feature matrix: off at each level → every gated entry point refuses'
             if (!affected.has(f)) continue;
             const perTenant = a.info.auth === 'teacher' || a.info.auth === 'student';
             if (!perTenant && level !== 'platform') continue;
-            if (a.info.auth === 'student' && !FEATURE_CATALOG[f].studentFacing && level !== 'platform') continue;
+            if (a.info.auth === 'student' && !FEATURE_CATALOG[f].studentFacing && level !== 'platform')
+              continue;
             actFor(a.info.auth);
             const code = codeOf(await call(a, probeInput()));
             if (code !== 'FEATURE_DISABLED') leaks.push(`action ${a.info.name}: ${code}`);
@@ -335,7 +338,8 @@ describe('feature matrix: off at each level → every gated entry point refuses'
             // answer with an empty payload for a teacher whose feature is off instead of an error.
             const emptyForTeacher =
               r.info.auth === 'user' && level !== 'platform' && res.ok && isEmptyPayload(body);
-            if (!blocked && !emptyForTeacher) leaks.push(`route ${r.info.name}: ${res.status} ${body?.error?.code ?? ''}`);
+            if (!blocked && !emptyForTeacher)
+              leaks.push(`route ${r.info.name}: ${res.status} ${body?.error?.code ?? ''}`);
           }
 
           // Effective set → shell nav, UI contributions and assistant tools.
@@ -345,10 +349,12 @@ describe('feature matrix: off at each level → every gated entry point refuses'
           const students = studentSide(effective).features;
           const own = (m: { module: string }) => affected.has(m.module as FeatureKey);
           const navIds = new Set(
-            [...affected].flatMap((k) => [
-              ...(featureManifests[k].nav?.teacher ?? []),
-              ...(featureManifests[k].nav?.student ?? []),
-            ]).map((n) => n.id),
+            [...affected]
+              .flatMap((k) => [
+                ...(featureManifests[k].nav?.teacher ?? []),
+                ...(featureManifests[k].nav?.student ?? []),
+              ])
+              .map((n) => n.id),
           );
           for (const item of [...getNav('teacher', effective), ...getNav('student', students)]) {
             if (navIds.has(item.id)) leaks.push(`nav ${item.id}`);
@@ -362,7 +368,8 @@ describe('feature matrix: off at each level → every gated entry point refuses'
             'calendarEvents',
           ] as const) {
             for (const c of getContributions(effective, kind)) if (own(c)) leaks.push(`${kind} ${c.module}`);
-            for (const c of getContributions(students, kind)) if (own(c)) leaks.push(`student ${kind} ${c.module}`);
+            for (const c of getContributions(students, kind))
+              if (own(c)) leaks.push(`student ${kind} ${c.module}`);
           }
           for (const tool of [...assistantToolsFor(effective), ...(await loadAssistantToolsFor(effective))]) {
             if (affected.has(tool.feature)) leaks.push(`assistant tool ${tool.name}`);
@@ -468,7 +475,8 @@ function countMatches(dir: string, re: RegExp, skip: RegExp): number {
     for (const e of fs.readdirSync(d, { withFileTypes: true })) {
       const p = path.join(d, e.name);
       if (e.isDirectory()) walk(p);
-      else if (/\.tsx?$/.test(e.name) && !skip.test(e.name)) n += (fs.readFileSync(p, 'utf8').match(re) ?? []).length;
+      else if (/\.tsx?$/.test(e.name) && !skip.test(e.name))
+        n += (fs.readFileSync(p, 'utf8').match(re) ?? []).length;
     }
   };
   walk(path.join(process.cwd(), dir));

@@ -36,7 +36,11 @@ test('teacher schedules a class and records it with the bot', async ({ browser }
   await dialog.getByRole('button', { name: 'Grade 10-A' }).click();
   await dialog.getByLabel('Class title').fill(title);
   // A slot later today/tomorrow that no other spec uses.
-  await dialog.getByLabel('Start time').fill(`${String(17 + (Date.now() % 5)).padStart(2, '0')}:${String((Date.now() / 60_000) % 12 | 0).padStart(2, '0')}`);
+  await dialog
+    .getByLabel('Start time')
+    .fill(
+      `${String(17 + (Date.now() % 5)).padStart(2, '0')}:${String(((Date.now() / 60_000) % 12) | 0).padStart(2, '0')}`,
+    );
   await dialog.getByRole('textbox', { name: /^Meeting link/ }).fill('https://meet.google.com/jny-defg-hij');
   await submitSchedule(teacher);
   await expect(teacher.getByRole('heading', { level: 1, name: title })).toBeVisible();

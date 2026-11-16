@@ -8,7 +8,9 @@ import { ACCOUNTS, asUser } from './helpers';
  */
 test.describe.configure({ timeout: 240_000 });
 
-test('timed quiz with difficulty: build → share → take → results by difficulty', async ({ browser }, info) => {
+test('timed quiz with difficulty: build → share → take → results by difficulty', async ({
+  browser,
+}, info) => {
   const title = `Difficulty check ${Date.now().toString(36)}${info.project.name.slice(0, 1)}`;
   const teacher = await asUser(browser, ACCOUNTS.elena);
   await teacher.goto('/teach/quizzes/new');
