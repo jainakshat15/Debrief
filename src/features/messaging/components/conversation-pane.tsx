@@ -21,7 +21,7 @@ import {
 import { toast } from '@/components/ui/toast';
 import { useAction } from '@/lib/actions/use-action';
 // Optional integration: class_qa cards in class chats (the server only sends cards when class_qa is on).
-// eslint-disable-next-line no-restricted-imports -- class_qa's public UI entry (src/features/class_qa/ui.ts)
+ 
 import { ClassChatCardView, type ClassChatCard } from '@/features/class_qa/ui';
 import { deleteMessageAction, sendMessageAction } from '../actions';
 import { clock, continuesPrevious, msgDayLabel, msgTime, sameDay } from '../format';
