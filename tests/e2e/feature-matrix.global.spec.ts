@@ -102,20 +102,46 @@ async function setInstitute(owner: Page, key: FeatureKey, allowed: boolean) {
   await expect(toggle).toBeChecked({ checked: allowed });
 }
 
+const featureBox = (teacher: Page, key: FeatureKey) =>
+  teacher.getByRole('checkbox', {
+    name: new RegExp(`^${escapeRe(FEATURE_CATALOG[key].name)} ₹`),
+  });
+
+/** The teacher's selection before a feature was switched off (turning one off also drops its dependants). */
+let teacherSelectionBefore: FeatureKey[] | null = null;
+
 async function setTeacher(teacher: Page, key: FeatureKey, on: boolean) {
-  const name = FEATURE_CATALOG[key].name;
   await teacher.goto('/teach/settings');
   await teacher.getByRole('tab', { name: 'Features and billing' }).click();
-  const box = teacher.getByRole('checkbox', {
-    name: new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} ₹`),
-  });
+  const box = featureBox(teacher, key);
   await expect(box).toBeVisible();
-  if ((await box.isChecked()) === on) return;
-  await box.click();
-  const confirm = teacher.getByRole('alertdialog');
-  if (await confirm.isVisible().catch(() => false)) await confirm.getByRole('button').last().click();
+  // Switching on restores everything that was on before (dependants included), not just this feature.
+  const wanted = on ? [...new Set([...(teacherSelectionBefore ?? []), key])] : [key];
+  if (!on) {
+    teacherSelectionBefore = [];
+    for (const k of FEATURE_KEYS) {
+      const b = featureBox(teacher, k);
+      if ((await b.count()) && (await b.isChecked())) teacherSelectionBefore.push(k);
+    }
+  }
+  let changed = false;
+  for (const k of wanted) {
+    const b = featureBox(teacher, k);
+    if (!(await b.count()) || (await b.isChecked()) === on) continue;
+    await b.click();
+    changed = true;
+    const confirm = teacher.getByRole('alertdialog');
+    if (await confirm.isVisible().catch(() => false)) await confirm.getByRole('button').last().click();
+  }
+  if (on) teacherSelectionBefore = null;
+  if (!changed) return;
   await teacher.getByRole('button', { name: 'Save features' }).click();
-  await expect(teacher.getByText(/^Features saved/).first()).toBeVisible();
+  // Turning features off asks first ("Turn off N features?") when Save is pressed; turning on saves straight away.
+  const saved = teacher.getByText(/^Features saved/).first();
+  const turnOff = teacher.getByRole('alertdialog').getByRole('button', { name: 'Turn off and save' });
+  await expect(saved.or(turnOff)).toBeVisible();
+  if (await turnOff.isVisible()) await turnOff.click();
+  await expect(saved).toBeVisible();
 }
 
 async function teacherNavLabels(teacher: Page, key: FeatureKey) {
