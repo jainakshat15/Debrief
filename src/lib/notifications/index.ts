@@ -3,7 +3,7 @@ import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { memberships, notificationPreferences, notifications, organizations, users } from '@/db/schema';
 import { getDb, type Db } from '@/lib/db';
 import { getEnv } from '@/lib/env';
-import { isFeatureEnabledFor, studentFeaturesFor } from '@/lib/features/engine';
+import { isFeatureEnabledFor, studentFeaturesFor, teacherHasAccess } from '@/lib/features/engine';
 import type { FeatureKey } from '@/lib/features/keys';
 import { randomToken } from '@/lib/ids';
 import { notificationEmailJob } from '@/lib/jobs/platform';
@@ -128,6 +128,8 @@ async function deliveries(
 export async function notify(input: NotifyInput): Promise<NotifyResult> {
   if (new Set(input.userIds).size === 0) return { delivered: 0, emailed: 0, suppressed: true, reason: 'no_recipients' };
   const owner = { teacherId: input.teacherId, orgId: input.orgId };
+  // A teacher who left, was disabled or whose institute is suspended no longer sends anything.
+  if (!(await teacherHasAccess(owner))) return { delivered: 0, emailed: 0, suppressed: true, reason: 'feature_off' };
 
   const studentSide = input.audience === 'student' ? (await studentFeaturesFor(owner)).features : null;
   const featureOn = studentSide ? studentSide.has(input.feature) : await isFeatureEnabledFor(owner, input.feature);

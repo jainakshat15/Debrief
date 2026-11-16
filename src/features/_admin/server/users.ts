@@ -8,6 +8,7 @@ import { getDb, withTransaction, type Db } from '@/lib/db';
 import { getEnv } from '@/lib/env';
 import { conflict, external, notFound } from '@/lib/errors';
 import { setPlatformRole } from '@/lib/tenancy';
+import { sweepAfterAccessChange } from '@/features/_platform';
 import { num, queryRows } from './sql';
 import { toDateOrNull } from './usage';
 
@@ -125,6 +126,7 @@ export async function setUserSuspended(
       { db: tx },
     );
   });
+  if (input.suspended) await sweepAfterAccessChange({ teacherId: input.userId });
 }
 
 /** Grants or revokes platform admin. The last active admin can't be removed. */

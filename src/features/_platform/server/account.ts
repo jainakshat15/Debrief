@@ -12,6 +12,7 @@ import type { FeatureResolution } from '@/lib/features/resolve';
 import { FEATURE_CATALOG } from '@/lib/features/catalog';
 import { track } from '@/lib/usage';
 import { ensureTeacher, setTeacherFeatures } from '@/lib/tenancy';
+import { sweepAfterAccessChange } from './access-cleanup';
 import type { z } from 'zod';
 import type { profileSchema } from '../schemas';
 
@@ -171,6 +172,7 @@ export async function saveFeatureSelection(
   await setTeacherFeatures(scope.userId, selection);
   const removed = before.filter((k) => !selection.includes(k));
   const added = selection.filter((k) => !before.includes(k));
+  if (removed.includes('recording')) await sweepAfterAccessChange({ teacherId: scope.userId });
   await audit(
     { userId: scope.userId, orgId: scope.orgId, requestId: scope.requestId },
     'teacher.features_changed',

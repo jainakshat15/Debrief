@@ -7,6 +7,7 @@ import { getDb, withTransaction, type Db } from '@/lib/db';
 import { notFound, validation } from '@/lib/errors';
 import { FEATURE_KEYS, isFeatureKey, type FeatureKey } from '@/lib/features/keys';
 import { createInstitute as createInstituteRecord, getUsersByEmail } from '@/lib/tenancy';
+import { affectsRecording, sweepAfterAccessChange } from '@/features/_platform';
 import { num, queryRows } from './sql';
 import { toDateOrNull } from './usage';
 
@@ -189,6 +190,7 @@ export async function setInstituteStatus(
       { db: tx },
     );
   });
+  if (input.status === 'suspended') await sweepAfterAccessChange({ orgId: input.orgId });
 }
 
 export async function setInstitutePolicy(
@@ -222,4 +224,5 @@ export async function setInstitutePolicy(
       { db: tx },
     );
   });
+  if (!input.allowed && affectsRecording(input.key)) await sweepAfterAccessChange({ orgId: input.orgId });
 }

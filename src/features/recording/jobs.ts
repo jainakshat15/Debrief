@@ -5,13 +5,15 @@ import { classes, recordings } from '@/db/schema';
 import { getDb } from '@/lib/db';
 import { defineJob, enqueue, type JobDefinition } from '@/lib/jobs';
 import { zId } from '@/lib/validation';
-import { reconcileScheduledBot } from './server/bot';
+import { reconcileScheduledBot, sweepPendingBots } from './server/bot';
 import { importBotRecording, processWebhookEvent, syncBot } from './server/lifecycle';
 import { transcribeUpload } from './server/upload';
 
 /**
  * Recording jobs. All are gated on the `recording` feature for the owning teacher (`defineJob({ feature })`):
- * when the teacher turns recording off, queued jobs complete as `skipped`.
+ * when the teacher turns recording off, queued jobs complete as `skipped` — except bot *removal*:
+ * `recording.schedule-bot` and `recording.sweep-bots` always run (`alwaysRun`) and only gate creating a bot, so a
+ * bot never joins a cancelled class or a class whose teacher turned recording off or lost access.
  */
 
 /** Processes a stored Recall.ai webhook (enqueued by /api/webhooks/recall). */
@@ -31,6 +33,8 @@ export const recordingWebhookJob = defineJob({
 export const scheduleBotJob = defineJob({
   name: 'recording.schedule-bot',
   feature: 'recording',
+  // Removal must run when recording is off or the teacher lost access; `reconcileScheduledBot` gates creation.
+  alwaysRun: true,
   schema: z.object({ classId: zId('cls') }),
   maxAttempts: 6,
   backoff: { baseMs: 30_000, maxMs: 10 * 60_000 },
@@ -116,9 +120,24 @@ export const reconcileJob = defineJob({
     for (const r of stuck) {
       await enqueue(syncBotJob, { recordingId: r.id }, { orgId: r.orgId, teacherId: r.teacherId, dedupeKey: `recording.sync:${r.id}:r${slot}` });
     }
+    const swept = await sweepPendingBots({});
     await ensureReconciler(slot + 1);
-    return { scheduled: upcoming.length, resynced: stuck.length };
+    return { scheduled: upcoming.length, resynced: stuck.length, ...swept };
   },
+});
+
+/**
+ * Removes scheduled (pending) bots that are no longer wanted — recording turned off at any level (platform,
+ * institute, teacher), the teacher lost access, the class was cancelled. Enqueued when a switch turns recording off
+ * (`enqueue('recording.sweep-bots', { orgId?, teacherId? })`) and run by the reconcile job every 15 minutes.
+ */
+export const sweepBotsJob = defineJob({
+  name: 'recording.sweep-bots',
+  feature: 'recording',
+  alwaysRun: true,
+  schema: z.object({ orgId: zId('org').optional(), teacherId: zId('usr').optional() }),
+  maxAttempts: 3,
+  handler: async (scope) => sweepPendingBots(scope),
 });
 
 const RECONCILE_EVERY_MS = 15 * 60_000;
@@ -132,6 +151,7 @@ export async function ensureReconciler(nextSlot?: number): Promise<void> {
 export const jobs: readonly JobDefinition[] = [
   recordingWebhookJob,
   scheduleBotJob,
+  sweepBotsJob,
   syncBotJob,
   importRecordingJob,
   transcribeUploadJob,

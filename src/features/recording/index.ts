@@ -4,14 +4,17 @@ import 'server-only';
  * Public API of the recording feature (server-side). Other features may import only from here (and must list
  * `recording` in manifest.dependsOn or check isEnabled() first). Client components: `@/features/recording/ui`.
  *
- * Integration for the scheduling feature (optional, no import needed): after creating, rescheduling or cancelling a
- * class, `enqueue('recording.schedule-bot', { classId }, { orgId, teacherId })`. A 15-minute reconcile job also
- * catches classes it missed.
+ * Integration for the scheduling feature (optional, no import needed): after creating, rescheduling, editing or
+ * cancelling a class, `enqueue('recording.schedule-bot', { classId }, { orgId, teacherId })` — always on cancel and
+ * reschedule, even when recording is off (the job removes a bot that is no longer wanted). When recording is turned
+ * off at any level, `enqueue('recording.sweep-bots', { orgId?, teacherId? })`. A 15-minute reconcile job also
+ * catches anything missed.
  */
 export { manifest } from './manifest';
 export {
   recordingWebhookJob,
   scheduleBotJob,
+  sweepBotsJob,
   syncBotJob,
   importRecordingJob,
   transcribeUploadJob,
@@ -47,4 +50,4 @@ export {
 } from './server/queries';
 export { recordAdHoc, sendBotToClass } from './server/adhoc';
 export { teacherContextForTab } from './server/context';
-export { reconcileScheduledBot, type RecordingRow } from './server/bot';
+export { reconcileScheduledBot, sweepPendingBots, type RecordingRow } from './server/bot';

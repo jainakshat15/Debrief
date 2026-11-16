@@ -18,6 +18,7 @@ import { notFound, validation } from '@/lib/errors';
 import { dependantsOf, FEATURE_CATALOG } from '@/lib/features/catalog';
 import { FEATURE_KEYS, isFeatureKey, type FeatureKey, type FeatureStatus } from '@/lib/features/keys';
 import { rupeesToPaise } from '@/lib/money';
+import { affectsRecording, sweepAfterAccessChange } from '@/features/_platform';
 import { activeTeacherIds } from './people';
 import { num, queryRows } from './sql';
 
@@ -251,7 +252,7 @@ export async function setFeatureStatus(
   ctx: AdminContext,
   input: { key: FeatureKey; status: FeatureStatus },
 ): Promise<{ status: FeatureStatus }> {
-  return withTransaction(async (tx) => {
+  const result = await withTransaction(async (tx) => {
     const before = await loadRow(tx, input.key);
     if ((before?.status ?? 'off') === input.status) return { status: input.status };
     await upsertFeature(tx, input.key, { status: input.status }, ctx.userId);
@@ -264,9 +265,21 @@ export async function setFeatureStatus(
     );
     return { status: input.status };
   });
+  // Turning recording (or what it depends on) off or into beta: scheduled bots that are no longer wanted leave.
+  if (input.status !== 'on' && affectsRecording(input.key)) await sweepAfterAccessChange({});
+  return result;
 }
 
 export async function setFeatureBeta(
+  ctx: AdminContext,
+  input: { key: FeatureKey; userIds: string[]; orgIds: string[] },
+): Promise<{ userIds: string[]; orgIds: string[] }> {
+  const result = await setBetaRow(ctx, input);
+  if (affectsRecording(input.key)) await sweepAfterAccessChange({});
+  return result;
+}
+
+async function setBetaRow(
   ctx: AdminContext,
   input: { key: FeatureKey; userIds: string[]; orgIds: string[] },
 ): Promise<{ userIds: string[]; orgIds: string[] }> {

@@ -1,11 +1,12 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { jobs } from '@/db/schema';
+import { jobs, organizations } from '@/db/schema';
 import { getDb } from '@/lib/db';
 import { createTestDb, type TestDb } from '@/lib/db/test-db';
 import { AppError, validation } from '@/lib/errors';
-import { makeTeacher, platformOn } from '@/lib/testing';
+import { disableUser, makeInstitute, makeTeacher, platformOn } from '@/lib/testing';
+import { addMember, removeMemberRole } from '@/lib/tenancy';
 import { createJobRegistry, defineJob } from './define';
 import { enqueue } from './queue';
 import { claimJobs, drainJobs, reapStuckJobs, runWorker } from './runner';
@@ -71,7 +72,14 @@ const slow = defineJob({
       });
     }),
 });
-const registry = createJobRegistry([ok, flaky, permanent, gated, slow]);
+const cleanup = defineJob({
+  name: 'test.cleanup',
+  feature: 'summaries',
+  alwaysRun: true,
+  schema: z.object({}),
+  handler: async () => 'cleaned',
+});
+const registry = createJobRegistry([ok, flaky, permanent, gated, slow, cleanup]);
 
 async function row(id: string) {
   const [r] = await getDb().select().from(jobs).where(eq(jobs.id, id));
@@ -135,6 +143,41 @@ describe('job queue', () => {
     const on = await enqueue(gated, {}, { teacherId: entitled.userId, orgId: entitled.orgId });
     await drainJobs(registry);
     expect(await row(on.id)).toMatchObject({ status: 'succeeded', result: 'ran' });
+  });
+
+  it('skips work for teachers who lost access (left, disabled, institute suspended); alwaysRun jobs still run', async () => {
+    await platformOn(['scheduling', 'recording', 'summaries']);
+    const owner = await makeTeacher();
+    const { orgId } = await makeInstitute(owner.userId);
+    const left = await makeTeacher({ features: ['scheduling', 'recording', 'summaries'] });
+    await addMember(orgId, left.userId, 'teacher');
+    const disabled = await makeTeacher({ features: ['scheduling', 'recording', 'summaries'] });
+    await addMember(orgId, disabled.userId, 'teacher');
+    const stays = await makeTeacher({ features: ['scheduling', 'recording', 'summaries'] });
+    await addMember(orgId, stays.userId, 'teacher');
+
+    const before = await enqueue(gated, {}, { teacherId: left.userId, orgId });
+    await drainJobs(registry);
+    expect((await row(before.id))?.status).toBe('succeeded');
+
+    await removeMemberRole(orgId, left.userId, 'teacher');
+    await disableUser(disabled.userId);
+    const a = await enqueue(gated, {}, { teacherId: left.userId, orgId });
+    const b = await enqueue(gated, {}, { teacherId: disabled.userId, orgId });
+    const featureless = await enqueue(ok, { v: 'x' }, { teacherId: left.userId, orgId });
+    const c = await enqueue(gated, {}, { teacherId: stays.userId, orgId });
+    const d = await enqueue(cleanup, {}, { teacherId: left.userId, orgId });
+    await drainJobs(registry);
+    expect(await row(a.id)).toMatchObject({ status: 'skipped', result: { skipped: 'no_access' } });
+    expect((await row(b.id))?.status).toBe('skipped');
+    expect((await row(featureless.id))?.status).toBe('skipped');
+    expect((await row(c.id))?.status).toBe('succeeded');
+    expect(await row(d.id)).toMatchObject({ status: 'succeeded', result: 'cleaned' });
+
+    await getDb().update(organizations).set({ status: 'suspended' }).where(eq(organizations.id, orgId));
+    const e = await enqueue(gated, {}, { teacherId: stays.userId, orgId });
+    await drainJobs(registry);
+    expect(await row(e.id)).toMatchObject({ status: 'skipped', result: { skipped: 'no_access' } });
   });
 
   it('times out long handlers', async () => {

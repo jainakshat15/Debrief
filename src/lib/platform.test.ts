@@ -13,7 +13,7 @@ import { teacherMonthlyCost } from '@/lib/billing';
 import { getDb } from '@/lib/db';
 import { createTestDb, type TestDb } from '@/lib/db/test-db';
 import { notify, unreadCount, markRead } from '@/lib/notifications';
-import { actAs, makeStudent, makeTeacher, makeUser, platformOn } from '@/lib/testing';
+import { actAs, disableUser, makeStudent, makeTeacher, makeUser, platformOn } from '@/lib/testing';
 import {
   createBatch,
   ensureTeacher,
@@ -21,6 +21,7 @@ import {
   enrollStudent,
   createInstitute,
   linkStudentAccount,
+  removeMemberRole,
 } from '@/lib/tenancy';
 import { track } from '@/lib/usage';
 import { dailyActiveUsers, eventsByFeature, usageByTeacher } from '@/lib/usage/query';
@@ -189,6 +190,54 @@ describe('notify', () => {
         title: 'Nobody',
       }),
     ).toMatchObject({ suppressed: true, reason: 'muted' });
+  });
+});
+
+describe('notify: who still gets notifications (review #2, #4)', () => {
+  it('drops recipients who left the workspace or were disabled, and everything once the teacher lost access', async () => {
+    const teacher = await makeTeacher({ features: ['assignments', 'notifications', 'student_portal'] });
+    await platformOn(['assignments', 'notifications', 'student_portal']);
+    const stays = await makeStudent({ orgId: teacher.orgId, teacherId: teacher.userId });
+    const left = await makeStudent({ orgId: teacher.orgId, teacherId: teacher.userId, batchId: stays.batchId });
+    const disabled = await makeStudent({ orgId: teacher.orgId, teacherId: teacher.userId, batchId: stays.batchId });
+    const outsider = await makeUser();
+    await removeMemberRole(teacher.orgId, left.userId, 'student');
+    await disableUser(disabled.userId);
+    const input = {
+      feature: 'assignments' as const,
+      type: 'assignments.graded',
+      orgId: teacher.orgId,
+      teacherId: teacher.userId,
+      audience: 'student' as const,
+      userIds: [stays.userId, left.userId, disabled.userId, outsider.id],
+      title: 'Graded',
+      email: true,
+    };
+    expect(await notify(input)).toMatchObject({ delivered: 1, emailed: 1, suppressed: false });
+    expect(await unreadCount(left.userId)).toBe(0);
+    expect(await unreadCount(outsider.id)).toBe(0);
+    expect(await notify({ ...input, userIds: [left.userId] })).toMatchObject({ suppressed: true, reason: 'no_recipients' });
+
+    await disableUser(teacher.userId);
+    expect(await notify(input)).toMatchObject({ suppressed: true, reason: 'feature_off' });
+  });
+
+  it("student notifications need the teacher's student portal on", async () => {
+    const teacher = await makeTeacher({ features: ['assignments', 'notifications'] });
+    await platformOn(['assignments', 'notifications', 'student_portal']);
+    const s = await makeStudent({ orgId: teacher.orgId, teacherId: teacher.userId });
+    expect(
+      await notify({
+        feature: 'assignments',
+        type: 'assignments.graded',
+        orgId: teacher.orgId,
+        teacherId: teacher.userId,
+        audience: 'student',
+        userIds: [s.userId],
+        title: 'Graded',
+      }),
+    ).toMatchObject({ suppressed: true, reason: 'feature_off' });
+    expect(await unreadCount(s.userId)).toBe(0);
   });
 });
 
