@@ -62,7 +62,9 @@ import {
   savePlanAction,
   schedulePlanAction,
 } from '../actions';
-import type { Holiday, PlanRow, PlanSummary, RowCheck } from '../types';
+import { meetingLinkProblem, platformOption, PLATFORM_OPTIONS } from '../lib/platform';
+import type { Holiday, PlanMaterial, PlanPlatform, PlanRow, PlanSummary, RowCheck } from '../types';
+import { RowMaterial } from './row-material';
 
 const DURATIONS = [30, 45, 60, 75, 90, 120];
 const WEEKDAYS: [number, string][] = [
@@ -95,7 +97,17 @@ function endTime(time: string, minutes: number) {
 
 export interface PlannerData {
   plans: PlanSummary[];
-  plan: { id: string; name: string; meetingUrl: string | null; rows: PlanRow[] } | null;
+  plan: {
+    id: string;
+    name: string;
+    meetingPlatform: PlanPlatform;
+    meetingUrl: string | null;
+    rows: PlanRow[];
+    materials: Record<string, PlanMaterial>;
+  } | null;
+  /** Library items rows can carry as pre-class material; null when `content_library` is off (no attach UI). */
+  materials: PlanMaterial[] | null;
+  orgId: string;
   checks: RowCheck[];
   batches: { id: string; name: string; studentIds: string[] }[];
   students: { id: string; name: string }[];
@@ -112,6 +124,14 @@ export function PlannerEditor({ data }: { data: PlannerData }) {
   const [planId, setPlanId] = useState(data.plan?.id ?? null);
   const [name, setName] = useState(data.plan?.name ?? '');
   const [meetingUrl, setMeetingUrl] = useState(data.plan?.meetingUrl ?? '');
+  const [platform, setPlatform] = useState<PlanPlatform>(data.plan?.meetingPlatform ?? 'google_meet');
+  // Links typed per platform, so switching back and forth keeps each one.
+  const [links, setLinks] = useState<Partial<Record<PlanPlatform, string>>>({});
+  const [materialInfo, setMaterialInfo] = useState<Record<string, PlanMaterial>>(() => ({
+    ...Object.fromEntries((data.materials ?? []).map((m) => [m.id, m])),
+    ...(data.plan?.materials ?? {}),
+  }));
+  const linkError = meetingLinkProblem(platform, meetingUrl) ?? undefined;
   const [rows, setRows] = useState<PlanRow[]>(data.plan?.rows ?? []);
   const [checks, setChecks] = useState<Map<string, RowCheck>>(new Map(data.checks.map((c) => [c.key, c])));
   const [selected, setSelected] = useState<string[]>([]);
@@ -132,6 +152,9 @@ export function PlannerEditor({ data }: { data: PlannerData }) {
     setPlanId(data.plan?.id ?? null);
     setName(data.plan?.name ?? '');
     setMeetingUrl(data.plan?.meetingUrl ?? '');
+    setPlatform(data.plan?.meetingPlatform ?? 'google_meet');
+    setLinks({});
+    setMaterialInfo((cur) => ({ ...cur, ...(data.plan?.materials ?? {}) }));
     setRows(data.plan?.rows ?? []);
     setChecks(new Map(data.checks.map((c) => [c.key, c])));
     setEditing(Boolean(data.plan));
@@ -162,10 +185,18 @@ export function PlannerEditor({ data }: { data: PlannerData }) {
         if (!quiet) toast.error('Name the plan before saving it.');
         return null;
       }
+      if (meetingLinkProblem(platform, meetingUrl)) {
+        if (!quiet) toast.error('Fix the meeting link before saving.');
+        return null;
+      }
       setSaving(true);
-      const r = await savePlanAction({ planId: planId ?? undefined, name, meetingUrl, rows }).catch(
-        () => null,
-      );
+      const r = await savePlanAction({
+        planId: planId ?? undefined,
+        name,
+        meetingPlatform: platform,
+        meetingUrl,
+        rows,
+      }).catch(() => null);
       setSaving(false);
       if (!r) {
         if (!quiet) toast.error("Couldn't reach Debrief. Your plan is still here; try again.");
@@ -190,7 +221,7 @@ export function PlannerEditor({ data }: { data: PlannerData }) {
       if (!quiet) toast.success('Draft saved');
       return { ...r.data, rows: withIds };
     },
-    [name, meetingUrl, rows, planId, router],
+    [name, platform, meetingUrl, rows, planId, router],
   );
 
   // Autosave drafts of saved plans.
@@ -242,6 +273,8 @@ export function PlannerEditor({ data }: { data: PlannerData }) {
     setPlanId(null);
     setName('');
     setMeetingUrl('');
+    setPlatform('google_meet');
+    setLinks({});
     setRows([]);
     setChecks(new Map());
     setEditing(true);
@@ -310,21 +343,42 @@ export function PlannerEditor({ data }: { data: PlannerData }) {
                   maxLength={120}
                 />
               </Field>
-              <Field
-                label="Meeting link"
-                optional
-                info="Used for every class scheduled from this plan. You can change it per class later."
-              >
-                <Input
-                  value={meetingUrl}
-                  onChange={(e) => {
-                    setMeetingUrl(e.target.value);
-                    setDirty(true);
-                  }}
-                  placeholder="https://meet.google.com/…"
-                  inputMode="url"
-                />
-              </Field>
+              <div className="grid grid-cols-[minmax(0,10rem)_minmax(0,1fr)] gap-3 max-sm:grid-cols-1">
+                <Field label="Video platform">
+                  <Select
+                    aria-label="Video platform"
+                    value={platform}
+                    onValueChange={(v) => {
+                      const next = PLATFORM_OPTIONS.find((o) => o.value === v)?.value ?? 'other';
+                      setLinks((cur) => ({ ...cur, [platform]: meetingUrl }));
+                      setPlatform(next);
+                      setMeetingUrl(links[next] ?? (next === 'other' ? meetingUrl : ''));
+                      setDirty(true);
+                    }}
+                    options={PLATFORM_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
+                  />
+                </Field>
+                <Field
+                  label={platform === 'other' ? 'Meeting link' : `${platformOption(platform).label} link`}
+                  optional
+                  error={linkError}
+                  info={
+                    platform === 'other'
+                      ? 'Any https link students open to join. The recording bot only joins Google Meet, Zoom, Microsoft Teams and Webex links.'
+                      : `Used for every class scheduled from this plan. Paste your ${platformOption(platform).label} meeting link; you can change it per class later.`
+                  }
+                >
+                  <Input
+                    value={meetingUrl}
+                    onChange={(e) => {
+                      setMeetingUrl(e.target.value);
+                      setDirty(true);
+                    }}
+                    placeholder={platformOption(platform).placeholder}
+                    inputMode="url"
+                  />
+                </Field>
+              </div>
               <div className="flex flex-wrap gap-2">
                 <Button iconLeft={<Layers aria-hidden />} onClick={() => setFillOpen(true)}>
                   Fill from chapter
@@ -399,6 +453,8 @@ export function PlannerEditor({ data }: { data: PlannerData }) {
                     check={checks.get(r.key)}
                     data={data}
                     selected={selected.includes(r.key)}
+                    materialInfo={materialInfo}
+                    onMaterialAdded={(m) => setMaterialInfo((cur) => ({ ...cur, [m.id]: m }))}
                     onSelect={(on) =>
                       setSelected(on ? [...selected, r.key] : selected.filter((x) => x !== r.key))
                     }
@@ -477,7 +533,11 @@ export function PlannerEditor({ data }: { data: PlannerData }) {
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
         title={`Schedule ${target.length} class${target.length === 1 ? '' : 'es'}?`}
-        description={`Each class is created${meetingUrl ? ' with the meeting link' : ''} and invites go to every student in its batches. Rows with problems are skipped and stay editable.`}
+        description={`Each class is created${meetingUrl ? ` with the ${platformOption(platform).label === 'Other link' ? 'meeting' : platformOption(platform).label} link` : ''} and invites go to every student in its batches.${
+          target.some((r) => r.materialItemId) && data.materials
+            ? ` ${target.filter((r) => r.materialItemId).length} attached file${target.filter((r) => r.materialItemId).length === 1 ? '' : 's'} become${target.filter((r) => r.materialItemId).length === 1 ? 's' : ''} pre-class material.`
+            : ''
+        } Rows with problems are skipped and stay editable.`}
         confirmLabel={`Schedule ${target.length} class${target.length === 1 ? '' : 'es'}`}
         onConfirm={scheduleNow}
       />
@@ -507,6 +567,8 @@ function PlanRowEditor({
   check,
   data,
   selected,
+  materialInfo,
+  onMaterialAdded,
   onSelect,
   onChange,
   onMove,
@@ -519,6 +581,8 @@ function PlanRowEditor({
   check: RowCheck | undefined;
   data: PlannerData;
   selected: boolean;
+  materialInfo: Record<string, PlanMaterial>;
+  onMaterialAdded: (m: PlanMaterial) => void;
   onSelect: (on: boolean) => void;
   onChange: (p: Partial<PlanRow>) => void;
   onMove: (by: number) => void;
@@ -631,15 +695,29 @@ function PlanRowEditor({
             </Button>
           )}
         </div>
-        <Textarea
-          aria-label={`Note for ${label}`}
-          disabled={done}
-          value={row.note ?? ''}
-          minRows={2}
-          maxRows={4}
-          placeholder="Note for the class (the AI uses it too)"
-          onChange={(e) => onChange({ note: e.target.value || null })}
-        />
+        <div className="grid gap-2">
+          <Textarea
+            aria-label={`Note for ${label}`}
+            disabled={done}
+            value={row.note ?? ''}
+            minRows={2}
+            maxRows={4}
+            placeholder="Note for the class (the AI uses it too)"
+            onChange={(e) => onChange({ note: e.target.value || null })}
+          />
+          {data.materials && (
+            <RowMaterial
+              label={label}
+              row={row}
+              done={done}
+              orgId={data.orgId}
+              options={data.materials}
+              info={materialInfo}
+              onPick={(id) => onChange({ materialItemId: id })}
+              onAdded={onMaterialAdded}
+            />
+          )}
+        </div>
         <div className="flex flex-col items-end gap-1 max-lg:col-span-full max-lg:flex-row max-lg:justify-between">
           {done ? (
             <Button asChild size="sm" variant="ghost">

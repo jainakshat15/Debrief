@@ -264,6 +264,12 @@ export const planItems = pgTable(
       .default(sql`'{}'::text[]`),
     note: text(),
     fileId: text(),
+    /**
+     * Pre-class material (a content library item, picked or uploaded): shared with the row's batches/students as
+     * this class's content when the row is scheduled. No FK so the schema files stay independent; the planner checks
+     * ownership on save.
+     */
+    contentItemId: text(),
     /** Set once the row has been scheduled into a real class. */
     classId: text().references((): AnyPgColumn => classes.id, { onDelete: 'set null' }),
     ...timestamps(),
