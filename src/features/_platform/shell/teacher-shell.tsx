@@ -7,6 +7,7 @@ import type { ReactNode } from 'react';
 import { AppShell, SIDEBAR_COOKIE, type AccountItem, type Workspace } from '@/components/shell';
 import { ViewerLocaleProvider } from '@/components/ui';
 import { organizations } from '@/db/schema';
+import { teacherNavBadges, withNavBadges } from '@/features/dashboard';
 import { getNav } from '@/features/registry';
 import { getOptionalViewer, getTeacherContext, teachingWorkspaces, type Viewer } from '@/lib/context';
 import { getDb } from '@/lib/db';
@@ -100,11 +101,15 @@ export async function TeacherShell({ children }: { children: ReactNode }) {
   }
 
   const ctx = await getTeacherContext();
-  const [org] = await getDb()
-    .select({ settings: organizations.settings, logoFileId: organizations.logoFileId })
-    .from(organizations)
-    .where(eq(organizations.id, ctx.orgId))
-    .limit(1);
+  const [[org], navBadges] = await Promise.all([
+    getDb()
+      .select({ settings: organizations.settings, logoFileId: organizations.logoFileId })
+      .from(organizations)
+      .where(eq(organizations.id, ctx.orgId))
+      .limit(1),
+    // Counts next to nav items ("Messages 11", "Assignments 1 to grade"); each gated on its own feature.
+    teacherNavBadges(ctx),
+  ]);
   const cookieStore = await cookies();
   const features = [...ctx.features];
   const workspaces = workspacesOf(viewer).map((w) =>
@@ -116,7 +121,7 @@ export async function TeacherShell({ children }: { children: ReactNode }) {
   const shell = (
     <AppShell
       variant="teacher"
-      nav={toShellNav(getNav('teacher', ctx.features))}
+      nav={withNavBadges(toShellNav(getNav('teacher', ctx.features)), navBadges)}
       user={{ name: viewer.name, email: viewer.email, avatarUrl: viewer.image }}
       workspace={active}
       workspaces={workspaces}

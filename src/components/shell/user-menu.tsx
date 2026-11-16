@@ -52,17 +52,20 @@ export function UserMenu({ user, items = [], onSignOut, signOutHref, showTheme =
     <DropdownMenu>
       <DropdownMenuTrigger
         data-slot="user-menu"
-        aria-label={`Account menu for ${user.name}`}
+        // Compact (avatar only) has no visible text, so it is labelled; the full button is named by its visible
+        // first name plus screen-reader text, so the name contains what people see (WCAG 2.5.3).
+        aria-label={appearance === "compact" ? `Account menu for ${user.name}` : undefined}
         className={cn(
           "inline-flex h-(--control-h) items-center gap-2 rounded-full border border-line bg-surface pr-2.5 pl-1 text-small font-semibold text-ink transition-colors hover:bg-surface-2 focus-visible:focus-ring",
           appearance === "compact" && "size-(--control-h) justify-center border-transparent p-0 pr-0 pl-0",
           className,
         )}
       >
-        <Avatar name={user.name} src={user.avatarUrl ?? undefined} size="sm" />
+        <Avatar name={user.name} src={user.avatarUrl ?? undefined} size="sm" decorative />
         {appearance === "full" && (
           <>
             <span className="max-w-[10rem] truncate">{firstName}</span>
+            <span className="sr-only">, account menu for {user.name}</span>
             <ChevronDown aria-hidden className="size-3.5 text-ink-3" />
           </>
         )}

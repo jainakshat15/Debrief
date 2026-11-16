@@ -133,3 +133,40 @@ export const accountSchema = z.object({
   name: zText(120, 'Your name'),
   timeZone: zTimeZone,
 });
+
+// ---------------------------------------------------------------- AI context (Settings → AI context)
+
+export const TEACHING_STYLES = [
+  'Concept-first',
+  'Problem-solving',
+  'Exam-focused',
+  'Discussion-led',
+  'Visual and diagrams',
+  'Socratic questioning',
+  'Flipped classroom',
+  'Project-based',
+] as const;
+
+export const AI_EMPHASIS = [
+  'Misconceptions students voiced',
+  'Exam tips and previous-year questions',
+  'Formulas and definitions',
+  'One practice problem per topic',
+  'Real-world examples',
+  'Doubts students raised',
+  'Step-by-step derivations',
+  'Vocabulary and key terms',
+] as const;
+
+export const AI_TONES = ['Encouraging', 'Neutral', 'Concise'] as const;
+export const AI_LANGUAGES = ['English', 'British English', 'Hinglish', 'Hindi'] as const;
+
+export const aiContextSchema = z.object({
+  context: zOptionalText(2000),
+  style: z.array(z.string().trim().min(1).max(60)).max(12).default([]),
+  emphasis: z.array(z.string().trim().min(1).max(80)).max(12).default([]),
+  tone: z.enum(AI_TONES).default('Encouraging'),
+  language: z.string().trim().min(1, 'Pick a language').max(40),
+  /** Notes for all teachers in the workspace (owners/admins only); leave out to keep them as they are. */
+  orgNotes: z.string().trim().max(4000, 'Too long (max 4000)').optional(),
+});

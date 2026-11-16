@@ -1,7 +1,12 @@
 'use server';
 
 import { defineAction } from '@/lib/actions';
+import { fromZonedDateTime } from '@/lib/dates';
+import { addActionItem, deleteActionItem, setActionItemDone } from './server/action-items';
 import {
+  actionItemDoneSchema,
+  actionItemRefSchema,
+  addActionItemSchema,
   classRefSchema,
   publishSchema,
   regenerateSchema,
@@ -75,6 +80,31 @@ export const getVersionAction = defineAction({
   feature: 'summaries',
   input: versionRefSchema,
   handler: async (input, ctx) => getVersion(ctx, input),
+});
+
+export const addActionItemAction = defineAction({
+  name: 'summaries.addActionItem',
+  auth: 'teacher',
+  feature: 'summaries',
+  input: addActionItemSchema,
+  handler: async ({ dueDate, ...input }, ctx) =>
+    addActionItem(ctx, { ...input, dueAt: dueDate ? fromZonedDateTime(dueDate, '23:59', ctx.timeZone) : null }),
+});
+
+export const setActionItemDoneAction = defineAction({
+  name: 'summaries.setActionItemDone',
+  auth: 'teacher',
+  feature: 'summaries',
+  input: actionItemDoneSchema,
+  handler: async (input, ctx) => setActionItemDone(ctx, input),
+});
+
+export const deleteActionItemAction = defineAction({
+  name: 'summaries.deleteActionItem',
+  auth: 'teacher',
+  feature: 'summaries',
+  input: actionItemRefSchema,
+  handler: async (input, ctx) => deleteActionItem(ctx, input),
 });
 
 export const restoreVersionAction = defineAction({

@@ -21,7 +21,12 @@ export interface NotificationsCenterProps {
 }
 
 /** The notifications page: filter tabs with counts, Today / Earlier groups, dismiss and restore. */
-export function NotificationsCenter({ audience, items: initial, dismissed: initialDismissed, todayStart }: NotificationsCenterProps) {
+export function NotificationsCenter({
+  audience,
+  items: initial,
+  dismissed: initialDismissed,
+  todayStart,
+}: NotificationsCenterProps) {
   const [items, setItems] = useState(initial);
   const [dismissed, setDismissed] = useState(initialDismissed);
   const [filter, setFilter] = useState<string>('all');
@@ -35,7 +40,10 @@ export function NotificationsCenter({ audience, items: initial, dismissed: initi
     return [
       { value: 'all', label: 'All' },
       { value: 'unread', label: 'Unread' },
-      ...(Object.entries(cats) as [NotificationCategory, string][]).map(([value, label]) => ({ value, label })),
+      ...(Object.entries(cats) as [NotificationCategory, string][]).map(([value, label]) => ({
+        value,
+        label,
+      })),
     ];
   }, [audience]);
   const count = (f: string) => items.filter((i) => matchesFilterClient(i, f)).length;
@@ -94,35 +102,50 @@ export function NotificationsCenter({ audience, items: initial, dismissed: initi
       <Tabs value={filter} onValueChange={setFilter}>
         <TabsList aria-label="Filter notifications">
           {tabs.map((t) => (
-            <TabsTrigger key={t.value} value={t.value} count={count(t.value)}>
+            // The tabs filter one list (no separate panels): point them at it so aria-controls is valid.
+            <TabsTrigger
+              key={t.value}
+              value={t.value}
+              count={count(t.value)}
+              aria-controls="notification-list"
+            >
               {t.label}
             </TabsTrigger>
           ))}
         </TabsList>
       </Tabs>
-      {groups.length ? (
-        groups.map((g) => (
-          <section key={g.label} className="grid gap-2" aria-label={g.label}>
-            <span className="eyebrow">{g.label}</span>
-            <Card padding="none" className="px-4.5 py-1">
-              {g.items.map((n) => (
-                <NotificationItem key={n.id} item={n} now={now} page onRead={onRead} onDismiss={onDismiss} />
-              ))}
-            </Card>
-          </section>
-        ))
-      ) : (
-        <Card className="grid justify-items-center gap-2 py-10 text-center text-ink-3">
-          <Check aria-hidden className="size-6" />
-          <p className="text-small">
-            {filter === 'unread'
-              ? 'You’re all caught up.'
-              : items.length === 0
-                ? 'No notifications yet. They show up here when something changes in your classes.'
-                : 'No notifications here.'}
-          </p>
-        </Card>
-      )}
+      <div id="notification-list" className="contents">
+        {groups.length ? (
+          groups.map((g) => (
+            <section key={g.label} className="grid gap-2" aria-label={g.label}>
+              <span className="eyebrow">{g.label}</span>
+              <Card padding="none" className="px-4.5 py-1">
+                {g.items.map((n) => (
+                  <NotificationItem
+                    key={n.id}
+                    item={n}
+                    now={now}
+                    page
+                    onRead={onRead}
+                    onDismiss={onDismiss}
+                  />
+                ))}
+              </Card>
+            </section>
+          ))
+        ) : (
+          <Card className="grid justify-items-center gap-2 py-10 text-center text-ink-3">
+            <Check aria-hidden className="size-6" />
+            <p className="text-small">
+              {filter === 'unread'
+                ? 'You’re all caught up.'
+                : items.length === 0
+                  ? 'No notifications yet. They show up here when something changes in your classes.'
+                  : 'No notifications here.'}
+            </p>
+          </Card>
+        )}
+      </div>
       {dismissed > 0 && (
         <p className="text-small text-ink-3">
           {dismissed} dismissed ·{' '}

@@ -50,7 +50,7 @@ import {
 import { toast } from '@/components/ui/toast';
 import { useAction } from '@/lib/actions/use-action';
 import { deleteItemsAction, duplicateItemAction } from '../actions';
-import { CONTENT_SOURCE_LABELS, CONTENT_TYPE_META, LIBRARY_STATUS, visibleTypes } from '../lib/content-types';
+import { CONTENT_SOURCE_LABELS, CONTENT_TYPE_META, visibleTypes } from '../lib/content-types';
 import {
   ALL,
   DEFAULT_LIBRARY_QUERY,
@@ -61,8 +61,15 @@ import {
   type LibraryQuery,
   type LibrarySort,
 } from '../lib/library-query';
-import { ContentTypeBadge } from './content-type-badge';
 import { CreateMenu } from './create-menu';
+import {
+  isAssignment,
+  RowStatus,
+  RowTypeBadge,
+  rowEditHref,
+  rowHref,
+  typeLabel,
+} from './library-row';
 import { MoveDialog } from './move-dialog';
 import { ShareDialog } from './share-dialog';
 import {
@@ -97,41 +104,6 @@ function nodeContext(node: Node): CreateContext {
   if (k === 'ch') return { chapterId: id };
   if (k === 'tp') return { topicId: id };
   return {};
-}
-
-function StatusPill({ status }: { status: LibraryItemDTO['status'] }) {
-  const s = LIBRARY_STATUS[status];
-  return (
-    <Badge tone={s.tone} title={s.tip}>
-      {s.label}
-    </Badge>
-  );
-}
-
-const isAssignment = (r: LibraryRowDTO): r is LibraryAssignmentDTO => r.type === 'assignment';
-const typeLabel = (r: LibraryRowDTO) => (isAssignment(r) ? 'Assignment' : CONTENT_TYPE_META[r.type].label);
-const rowHref = (r: LibraryRowDTO) => (isAssignment(r) ? `/teach/assignments/${r.id}` : itemHref(r));
-const rowEditHref = (r: LibraryRowDTO) => (isAssignment(r) ? `/teach/assignments/${r.id}/edit` : editHref(r));
-
-/** Type chip for a row: the content type, or "Assignment". */
-function RowTypeBadge({ r }: { r: LibraryRowDTO }) {
-  if (!isAssignment(r)) return <ContentTypeBadge type={r.type} />;
-  return (
-    <Badge tone="warning" icon={<FileText aria-hidden className="size-3.5" />}>
-      Assignment
-    </Badge>
-  );
-}
-
-/** Status chip for a row; a closed assignment says so. */
-function RowStatus({ r }: { r: LibraryRowDTO }) {
-  if (isAssignment(r) && r.closed)
-    return (
-      <Badge tone="neutral" title="Closed: students can’t hand in any more.">
-        Closed
-      </Badge>
-    );
-  return <StatusPill status={r.status} />;
 }
 
 function GenBadge({ g }: { g: LibraryItemDTO['generating'] }) {

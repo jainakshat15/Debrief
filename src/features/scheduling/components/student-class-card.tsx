@@ -21,7 +21,7 @@ export function StudentClassCard({
     <Card variant="interactive" padding="md" asChild>
       <NextLink
         href={`/learn/classes/${c.id}`}
-        className={cn('grid gap-2', c.status === 'cancelled' && 'opacity-75')}
+        className="grid gap-2"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           {live ? (

@@ -3,7 +3,7 @@
 import { ArrowLeft, Check, Play, Plus, Save, Sparkles } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   Badge,
@@ -14,7 +14,11 @@ import {
   Checkbox,
   Chip,
   Dialog,
+  DialogBody,
   DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
   DialogTitle,
   DifficultyBadge,
   DifficultyMix,
@@ -122,6 +126,8 @@ export interface QuizBuilderProps {
   draftQuestions?: DraftFn;
   regenerateQuestion?: RegenerateFn;
   backHref: string;
+  /** Open "Preview as a student" straight away (the library's drawer links here with `?preview=1`). */
+  initialPreview?: boolean;
 }
 
 const TIMER_OPTIONS = [
@@ -154,6 +160,7 @@ export function QuizBuilder({
   draftQuestions,
   regenerateQuestion,
   backHref,
+  initialPreview = false,
 }: QuizBuilderProps) {
   const router = useRouter();
   const [title, setTitle] = useState(initial.title);
@@ -174,6 +181,8 @@ export function QuizBuilder({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [preview, setPreview] = useState<ReturnType<typeof previewAttempt> | null>(null);
+  /** The intro card students see before Start (prototype `qz-preview`). */
+  const [previewIntro, setPreviewIntro] = useState(false);
   const [regenerating, setRegenerating] = useState<string | null>(null);
 
   const allTopics = useMemo(() => {
@@ -399,8 +408,18 @@ export function QuizBuilder({
       toast.warning('Add a question to preview the quiz');
       return;
     }
+    setPreviewIntro(true);
+  };
+  const startPreview = () => {
+    setPreviewIntro(false);
     setPreview(previewAttempt(title, instructions.trim() || null, settings, questions, difficultyOn));
   };
+  const autoPreviewed = useRef(false);
+  useEffect(() => {
+    if (!initialPreview || autoPreviewed.current || !questions.length) return;
+    autoPreviewed.current = true;
+    setPreviewIntro(true);
+  }, [initialPreview, questions.length]);
 
   // ---------------------------------------------------------------- summary
   const totalMarks = questions.reduce((s, q) => s + (Number.isFinite(q.marks) ? q.marks : 0), 0);
@@ -890,6 +909,60 @@ export function QuizBuilder({
           Save quiz
         </Button>
       </div>
+
+      <Dialog open={previewIntro} onOpenChange={setPreviewIntro}>
+        <DialogContent size="lg">
+          <DialogHeader>
+            <DialogTitle>Preview · {title.trim() || 'Untitled quiz'}</DialogTitle>
+            <DialogDescription>This is what students see. Answers aren’t saved.</DialogDescription>
+          </DialogHeader>
+          <DialogBody className="grid gap-4">
+            {instructions.trim() ? (
+              <p className="text-body whitespace-pre-wrap text-ink-2">{instructions.trim()}</p>
+            ) : null}
+            <div className="flex flex-wrap gap-1.5">
+              <Badge tone="neutral">
+                {questions.length} question{questions.length === 1 ? '' : 's'}
+              </Badge>
+              <Badge tone="neutral">
+                {totalMarks} mark{totalMarks === 1 ? '' : 's'}
+              </Badge>
+              <Badge tone="neutral">
+                {timeLabel(
+                  settings,
+                  questions.map((q) => ({ timeLimitSec: q.timeLimitSec ?? null })),
+                )}
+              </Badge>
+              <Badge tone="neutral">
+                {settings.attemptsAllowed === 0
+                  ? 'Unlimited attempts'
+                  : `${settings.attemptsAllowed} attempt${settings.attemptsAllowed === 1 ? '' : 's'}`}
+              </Badge>
+              {difficultyOn && level ? (
+                <>
+                  <span className="inline-flex items-center gap-1 text-small text-ink-2">
+                    Overall <DifficultyBadge level={level} />
+                  </span>
+                  <Badge tone="neutral">{mixText(mix)}</Badge>
+                </>
+              ) : null}
+            </div>
+            {settings.timerMode !== 'none' ? (
+              <Alert tone="warning">
+                {settings.timerMode === 'question'
+                  ? 'Each question has its own timer. When it runs out, the quiz moves on and that answer is locked.'
+                  : `The ${settings.quizMinutes}-minute timer starts when you press Start and keeps running if you leave this page. When it reaches zero, your answers are submitted automatically.`}
+              </Alert>
+            ) : null}
+          </DialogBody>
+          <DialogFooter>
+            <Button onClick={() => setPreviewIntro(false)}>Close</Button>
+            <Button variant="primary" iconLeft={<Play />} onClick={startPreview}>
+              Start
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={!!preview} onOpenChange={(o) => !o && setPreview(null)}>
         <DialogContent size="xl" className="max-h-[92dvh] overflow-y-auto">

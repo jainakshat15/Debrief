@@ -60,7 +60,7 @@ export function WorkspaceSwitcher({ workspaces, activeId, onSwitch, links = [], 
   const trigger =
     appearance === "sidebar" ? (
       <span className="flex min-w-0 flex-1 items-center gap-2.5 text-left">
-        <Avatar name={active.name} src={active.logoUrl ?? undefined} size="md" className="rounded-sm" />
+        <Avatar name={active.name} src={active.logoUrl ?? undefined} size="md" className="rounded-sm" decorative />
         <span className="grid min-w-0 flex-1">
           <span className="truncate text-[0.9rem] font-semibold text-ink">{active.name}</span>
           <span className="truncate text-caption text-ink-3">{active.subtitle ?? workspaceRoleLabel(active)}</span>
@@ -109,8 +109,10 @@ export function WorkspaceSwitcher({ workspaces, activeId, onSwitch, links = [], 
 
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger data-slot="workspace-switcher" className={triggerClass} aria-label={`Workspace: ${active.name}. Switch workspace`} disabled={pending}>
+      {/* The accessible name starts with the visible text (WCAG 2.5.3 label in name): "<name> <role>, switch workspace". */}
+      <DropdownMenuTrigger data-slot="workspace-switcher" className={triggerClass} disabled={pending}>
         {trigger}
+        <span className="sr-only">, switch workspace</span>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-72 max-w-[calc(100vw-16px)]">
         {personal.length > 0 && (

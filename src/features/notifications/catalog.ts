@@ -27,6 +27,8 @@ export interface NotificationTypeInfo {
   tone: NotificationTone;
   /** Email a copy straight away by default (otherwise it waits for the daily digest). */
   defaultEmail: boolean;
+  /** A second one-click action next to the primary one ("Open calendar"), per audience. */
+  secondary?: { label: string; teacherHref: string; studentHref: string };
 }
 
 export const NOTIFICATION_TYPES: readonly NotificationTypeInfo[] = [
@@ -75,13 +77,26 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeInfo[] = [
     defaultEmail: true,
   },
   {
-    type: 'scheduling.class_starting',
+    // Emitted by scheduling's reminder job (`scheduling.reminder_<kind>`), 15 minutes and a day before a class.
+    type: 'scheduling.reminder_15m',
     feature: 'scheduling',
     label: 'A class starts soon',
     audience: 'both',
     category: 'class',
     actionLabel: 'Start class',
     icon: 'Clock',
+    tone: 'blue',
+    defaultEmail: false,
+    secondary: { label: 'Open calendar', teacherHref: '/teach/calendar', studentHref: '/learn/calendar' },
+  },
+  {
+    type: 'scheduling.reminder_24h',
+    feature: 'scheduling',
+    label: 'A class is tomorrow',
+    audience: 'both',
+    category: 'class',
+    actionLabel: 'Open class',
+    icon: 'CalendarDays',
     tone: 'blue',
     defaultEmail: false,
   },

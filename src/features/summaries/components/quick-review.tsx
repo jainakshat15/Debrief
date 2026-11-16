@@ -179,7 +179,8 @@ export function QuickReview({ data, onCancel }: { data: TeacherSummaryData; onCa
               >
                 {m.icon}
                 <b className="text-small text-ink">{m.label}</b>
-                <span className="text-caption text-ink-3">{m.hint}</span>
+                {/* ink-3 is too faint on the selected card's accent-soft background (contrast). */}
+                <span className={cn('text-caption', mode === m.id ? 'text-ink-2' : 'text-ink-3')}>{m.hint}</span>
               </button>
             ))}
           </div>
