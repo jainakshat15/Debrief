@@ -2,7 +2,7 @@ import 'server-only';
 
 /**
  * Public API of class_qa (server-side). Other features may import only from here and must list `class_qa` in
- * manifest.dependsOn or check isEnabled() first. Client components: `@/features/class_qa/client`.
+ * manifest.dependsOn or check isEnabled() first. Client components: `@/features/class_qa/ui`.
  */
 export { manifest } from './manifest';
 export {

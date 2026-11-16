@@ -1,31 +1,44 @@
 'use server';
 
 import { defineAction } from '@/lib/actions';
-import { getStudentContext, getTeacherContext } from '@/lib/context';
 import { addCommentSchema, answerSchema, askSchema, deleteCommentSchema, questionRefSchema, visibilitySchema } from './schemas';
 import { addStudentComment, addTeacherComment, deleteComment } from './server/comments';
 import { answerQuestion, askQuestion, resolveQuestion, setQuestionVisibility, suggestAnswer } from './server/service';
 
 /**
- * Comment on a transcript line. The same thread UI runs in /teach and /learn, so it says which side (`as`); the
- * services re-check class_qa for the class's teacher (student side for students) and the student's access.
+ * Comments on a transcript line, one action per side (the thread UI picks by `as`). Teacher actions check class_qa in
+ * the active workspace; student actions re-check the class's teacher (student side) and the student's access.
  */
-export const addCommentAction = defineAction({
+export const addTeacherCommentAction = defineAction({
   name: 'class_qa.comment',
-  auth: 'user',
+  auth: 'teacher',
   feature: 'class_qa',
   input: addCommentSchema,
-  handler: async ({ as, ...input }) =>
-    as === 'teacher' ? addTeacherComment(await getTeacherContext(), input) : addStudentComment(await getStudentContext(), input),
+  handler: async (input, ctx) => addTeacherComment(ctx, input),
 });
 
-export const deleteCommentAction = defineAction({
+export const addStudentCommentAction = defineAction({
+  name: 'class_qa.studentComment',
+  auth: 'student',
+  feature: 'class_qa',
+  input: addCommentSchema,
+  handler: async (input, ctx) => addStudentComment(ctx, input),
+});
+
+export const deleteTeacherCommentAction = defineAction({
   name: 'class_qa.deleteComment',
-  auth: 'user',
+  auth: 'teacher',
   feature: 'class_qa',
   input: deleteCommentSchema,
-  handler: async ({ as, commentId }) =>
-    deleteComment(as === 'teacher' ? await getTeacherContext() : await getStudentContext(), commentId),
+  handler: async ({ commentId }, ctx) => deleteComment(ctx, commentId),
+});
+
+export const deleteStudentCommentAction = defineAction({
+  name: 'class_qa.deleteStudentComment',
+  auth: 'student',
+  feature: 'class_qa',
+  input: deleteCommentSchema,
+  handler: async ({ commentId }, ctx) => deleteComment(ctx, commentId),
 });
 
 /** Student: ask about a moment (per-resource feature check inside: the class's teacher must have class_qa on). */

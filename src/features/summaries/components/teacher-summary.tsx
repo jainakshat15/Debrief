@@ -37,7 +37,8 @@ import { getVersionAction, publishSummaryAction, regenerateAction, restoreVersio
 import type { TeacherSummaryData } from '../server/service';
 import { QuickReview } from './quick-review';
 import { SummaryWorkspace } from './summary-workspace';
-import type { CommentThreads } from '@/features/class_qa/client';
+// eslint-disable-next-line no-restricted-imports -- class_qa's public UI entry (src/features/class_qa/ui.ts)
+import type { CommentThreads } from '@/features/class_qa/ui';
 
 const REASON: Record<string, string> = {
   generated: 'Written by AI',

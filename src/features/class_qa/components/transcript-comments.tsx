@@ -6,7 +6,7 @@ import { useCallback, useState, type KeyboardEvent, type ReactNode } from 'react
 import { Avatar, Badge, Button, IconButton, Input, cn } from '@/components/ui';
 import { toast } from '@/components/ui/toast';
 import { formatRelative } from '@/lib/dates';
-import { addCommentAction, deleteCommentAction } from '../actions';
+import { addComment, deleteCommentAs } from '../comment-actions';
 import type { CommentThreads, CommentView } from '../server/comments';
 
 export type { CommentThreads, CommentView };
@@ -38,7 +38,7 @@ export function CommentThread({
   const send = async () => {
     if (!text.trim()) return setError('Write a comment first.');
     setBusy(true);
-    const res = await addCommentAction({ as, classId, segmentId, body: text });
+    const res = await addComment(as, { classId, segmentId, body: text });
     setBusy(false);
     if (!res.ok) {
       setError(res.error.fieldErrors?.body?.[0] ?? res.error.message);
@@ -66,7 +66,7 @@ export function CommentThread({
   };
 
   const remove = async (id: string) => {
-    const res = await deleteCommentAction({ as, commentId: id });
+    const res = await deleteCommentAs(as, id);
     if (!res.ok) return void toast.error(res.error.message);
     onChanged(comments.filter((c) => c.id !== id));
     toast.success('Comment deleted');

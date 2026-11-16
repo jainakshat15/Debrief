@@ -15,8 +15,9 @@ import {
   Textarea,
 } from '@/components/ui';
 import { toast } from '@/components/ui/toast';
-// Optional integration: class_qa's client entry, rendered only when class_qa is on for the class's teacher.
-import { AskComposer, useTranscriptComments, type CommentThreads } from '@/features/class_qa/client';
+// Optional integration: class_qa's public UI entry, rendered only when class_qa is on for the class's teacher.
+// eslint-disable-next-line no-restricted-imports -- class_qa's public UI entry (src/features/class_qa/ui.ts)
+import { AskComposer, useTranscriptComments, type CommentThreads } from '@/features/class_qa/ui';
 // eslint-disable-next-line no-restricted-imports -- recording's public UI entry (see src/features/recording/ui.ts)
 import {
   MediaPlayer,

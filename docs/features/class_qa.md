@@ -34,15 +34,15 @@ share good answers with the whole class. Depends on `summaries`.
 `class_questions` (+ `classTopicId`, `aiSuggestion`, `answeredAt`; `visibleToClass` is set to false on ask and is the
 "public" switch), `class_question_replies`, `transcript_comments` (new, in `messaging.ts`: class, transcript line
 `segmentId`, `atSec`, author + role, roster `studentId`, body; `tcm_` ids). Client entry for other features:
-`@/features/class_qa/client` (`AskComposer`, `useTranscriptComments`, `CommentThread`, `ClassChatCardView`).
+`@/features/class_qa/ui` (`AskComposer`, `useTranscriptComments`, `CommentThread`, `ClassChatCardView`).
 
 ## Gating
 
 Nav (teacher "Questions", student "Questions"), tabs and the dashboard panel from the manifest (panel re-checks);
 pages and tabs re-check; actions `feature: 'class_qa'` (student actions re-check the class's teacher with
 `requireStudentFeature`); the summaries student view only offers "Ask" when `class_qa` is on for that teacher; AI
-calls and notifications `feature: 'class_qa'`; assistant tools; comment actions `addCommentAction` /
-`deleteCommentAction` (`auth: user` + `as`, services re-check class_qa for the class's teacher and the student's
+calls and notifications `feature: 'class_qa'`; assistant tools; comment actions `class_qa.comment` / `class_qa.studentComment` /
+`class_qa.deleteComment` / `class_qa.deleteStudentComment` (teacher and student actions; student services re-check the class's teacher and the student's
 access); the summaries tab and the messaging class chat load threads / cards only when class_qa is on. Usage:
 `class_qa.question_asked`, `class_qa.answered`, `class_qa.commented`.
 
