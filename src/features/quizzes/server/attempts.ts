@@ -375,6 +375,36 @@ export interface TakingQuestion {
   hint: string | null;
   section: string | null;
   timeLimitSec: number;
+  /**
+   * Per-question timers: a question the student hasn't reached yet is sent without its prompt, options and hint
+   * (`advanceQuestion` returns it when its turn comes), so the whole quiz can't be read ahead.
+   */
+  hidden?: boolean;
+}
+
+function takingQuestion(
+  q: QuizQuestionRow,
+  attempt: Pick<QuizAttemptRow, 'optionOrders'>,
+  timeLimitSec: number,
+  showDifficulty: boolean,
+  hidden = false,
+): TakingQuestion {
+  return {
+    id: q.id,
+    kind: q.kind,
+    prompt: hidden ? '' : q.prompt,
+    options: hidden
+      ? []
+      : (attempt.optionOrders[q.id] ?? q.options.map((_, k) => k)).flatMap((index) =>
+          q.options[index] === undefined ? [] : [{ index, label: q.options[index] }],
+        ),
+    marks: q.marks,
+    difficulty: showDifficulty ? levelOf(q.difficulty) : null,
+    hint: hidden ? null : q.hint,
+    section: q.section,
+    timeLimitSec,
+    ...(hidden ? { hidden: true } : {}),
+  };
 }
 
 export interface AttemptView {
@@ -429,19 +459,15 @@ export async function getAttemptView(ctx: StudentContext, attemptId: string): Pr
     startedAt: attempt.startedAt.toISOString(),
     deadlineAt: attempt.deadlineAt?.toISOString() ?? null,
     position,
-    questions: ordered.map((q, i) => ({
-      id: q.id,
-      kind: q.kind,
-      prompt: q.prompt,
-      options: (attempt.optionOrders[q.id] ?? q.options.map((_, k) => k)).flatMap((index) =>
-        q.options[index] === undefined ? [] : [{ index, label: q.options[index] }],
+    questions: ordered.map((q, i) =>
+      takingQuestion(
+        q,
+        attempt,
+        limits[i] ?? quiz.perQuestionSec,
+        showDifficulty,
+        position !== null && i > position.index,
       ),
-      marks: q.marks,
-      difficulty: showDifficulty ? levelOf(q.difficulty) : null,
-      hint: q.hint,
-      section: q.section,
-      timeLimitSec: limits[i] ?? quiz.perQuestionSec,
-    })),
+    ),
     answers: attempt.answers.map((a) => ({ questionId: a.questionId, selected: a.selected, text: a.text })),
     showDifficulty,
   };
@@ -511,15 +537,16 @@ export async function saveAnswer(ctx: StudentContext, input: SaveAnswerInput): P
 export async function advanceQuestion(
   ctx: StudentContext,
   input: { attemptId: string; fromIndex: number },
-): Promise<{ index: number; endsAt: string | null; finished: boolean }> {
+): Promise<{ index: number; endsAt: string | null; finished: boolean; question?: TakingQuestion }> {
   const now = new Date();
-  const { attempt, quiz, questions } = await loadOwnAttempt(ctx, input.attemptId);
+  const { attempt, quiz, questions, item } = await loadOwnAttempt(ctx, input.attemptId);
   if (attempt.status !== 'in_progress')
     return { index: attempt.questionOrder.length, endsAt: null, finished: true };
   if (!hasQuestionTimer(quiz.timerMode) || !attempt.currentStartedAt) {
     throw conflict('This quiz lets you move between questions freely.');
   }
-  const limits = questionLimits(quiz, orderedQuestions(questions, attempt.questionOrder));
+  const ordered = orderedQuestions(questions, attempt.questionOrder);
+  const limits = questionLimits(quiz, ordered);
   let pos = resolvePosition(limits, attempt.currentIndex, attempt.currentStartedAt, now);
   if (!pos.finished && pos.index === input.fromIndex) {
     const next = input.fromIndex + 1;
@@ -538,7 +565,18 @@ export async function advanceQuestion(
     .update(quizAttempts)
     .set({ currentIndex: pos.index, currentStartedAt: pos.startedAt })
     .where(and(eq(quizAttempts.id, attempt.id), eq(quizAttempts.status, 'in_progress')));
-  return { index: pos.index, endsAt: pos.endsAt?.toISOString() ?? null, finished: false };
+  const current = ordered[pos.index];
+  const showDifficulty = (
+    await studentFeaturesFor({ teacherId: item.ownerId, orgId: item.orgId })
+  ).features.has('difficulty');
+  return {
+    index: pos.index,
+    endsAt: pos.endsAt?.toISOString() ?? null,
+    finished: false,
+    ...(current
+      ? { question: takingQuestion(current, attempt, limits[pos.index] ?? quiz.perQuestionSec, showDifficulty) }
+      : {}),
+  };
 }
 
 /**

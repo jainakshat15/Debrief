@@ -59,7 +59,9 @@ export function QuizRunner({ mode, view, previewKey, onExit }: QuizRunnerProps) 
   const preview = mode === 'preview';
   const perQuestion = hasQuestionTimer(view.timerMode);
   const resultsHref = `/learn/quizzes/${view.itemId}/results/${view.attemptId}`;
-  const total = view.questions.length;
+  // Per-question timers: questions not reached yet arrive without content and are filled in as the student advances.
+  const [questions, setQuestions] = useState(view.questions);
+  const total = questions.length;
 
   const [offset] = useState(() => Date.parse(view.serverNow) - Date.now());
   const [now, setNow] = useState(() => Date.parse(view.serverNow));
@@ -177,7 +179,7 @@ export function QuizRunner({ mode, view, previewKey, onExit }: QuizRunnerProps) 
   const advance = async (fromIndex: number) => {
     if (advancingRef.current || doneRef.current) return;
     advancingRef.current = true;
-    const q = view.questions[fromIndex];
+    const q = questions[fromIndex];
     if (q) await flushText(q.id);
     if (preview) {
       const next = fromIndex + 1;
@@ -188,7 +190,7 @@ export function QuizRunner({ mode, view, previewKey, onExit }: QuizRunnerProps) 
       }
       setCur(next);
       setLockedUpTo(next);
-      setQEndsAt(Date.now() + offset + (view.questions[next]?.timeLimitSec ?? 30) * 1000);
+      setQEndsAt(Date.now() + offset + (questions[next]?.timeLimitSec ?? 30) * 1000);
       advancingRef.current = false;
       return;
     }
@@ -205,6 +207,8 @@ export function QuizRunner({ mode, view, previewKey, onExit }: QuizRunnerProps) 
       goToResults();
       return;
     }
+    const reached = res.data.question;
+    if (reached) setQuestions((prev) => prev.map((x, i) => (i === res.data.index ? reached : x)));
     setCur(res.data.index);
     setLockedUpTo(res.data.index);
     setQEndsAt(res.data.endsAt ? Date.parse(res.data.endsAt) : null);
@@ -244,9 +248,9 @@ export function QuizRunner({ mode, view, previewKey, onExit }: QuizRunnerProps) 
   }, []);
 
   // ---------------------------------------------------------------- answering
-  const q = view.questions[cur];
+  const q = questions[cur];
   const locked = perQuestion && cur < lockedUpTo;
-  const unanswered = view.questions.filter(
+  const unanswered = questions.filter(
     (x) => !isAnswered(x.kind, { questionId: x.id, ...answers[x.id] }),
   ).length;
 
@@ -307,7 +311,7 @@ export function QuizRunner({ mode, view, previewKey, onExit }: QuizRunnerProps) 
           setCur(0);
           setLockedUpTo(0);
           setQEndsAt(
-            perQuestion ? Date.now() + offset + (view.questions[0]?.timeLimitSec ?? 30) * 1000 : null,
+            perQuestion ? Date.now() + offset + (questions[0]?.timeLimitSec ?? 30) * 1000 : null,
           );
         }}
       />
@@ -368,7 +372,7 @@ export function QuizRunner({ mode, view, previewKey, onExit }: QuizRunnerProps) 
       </p>
 
       <nav aria-label="Questions" className="flex flex-wrap gap-1.5">
-        {view.questions.map((x, i) => {
+        {questions.map((x, i) => {
           const done = isAnswered(x.kind, { questionId: x.id, ...answers[x.id] });
           const isCur = i === cur;
           const isLocked = perQuestion && i < lockedUpTo;

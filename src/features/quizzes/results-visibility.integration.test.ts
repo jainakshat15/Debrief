@@ -11,7 +11,7 @@ import { studentMarks } from '@/features/assignments';
 import { marksSoFar } from '@/features/student_portal/server/home';
 import { actAs, makeStudent, makeTeacher, platformOn } from '@/lib/testing';
 import type { QuestionInput, QuizSettingsInput } from './schemas';
-import { getAttemptResult, startAttempt, submitAttempt } from './server/attempts';
+import { advanceQuestion, getAttemptResult, getAttemptView, startAttempt, submitAttempt } from './server/attempts';
 import { saveQuiz } from './server/builder';
 
 const ALL: FeatureKey[] = ['content_library', 'quizzes', 'assignments', 'student_portal'];
@@ -91,5 +91,36 @@ describe('quiz results stay hidden (review #6, #13)', () => {
     sctx = await getStudentContext();
     expect((await getAttemptResult(sctx, attemptId)).visible).toBe(true);
     expect((await studentMarks(sctx)).filter((g) => g.sourceId === itemId)).toHaveLength(1);
+  });
+});
+
+describe('per-question timers (review #13)', () => {
+  it("sends a question's content only when the student reaches it", async () => {
+    const teacher = await makeTeacher({ features: ALL });
+    const a = await makeStudent({ orgId: teacher.orgId, teacherId: teacher.userId });
+    actAs(teacher.user);
+    const tctx = await getTeacherContext();
+    const { itemId } = await saveQuiz(tctx, {
+      title: 'Timed',
+      status: 'ready',
+      topicIds: [],
+      settings: { timerMode: 'question', perQuestionSec: 30 },
+      questions: [
+        { kind: 'single', prompt: 'First?', options: ['x', 'y'], correctIndexes: [0], marks: 1 },
+        { kind: 'single', prompt: 'Second secret?', options: ['p', 'q'], correctIndexes: [1], marks: 1, hint: 'psst' },
+      ],
+    });
+    await shareItems(tctx, { itemIds: [itemId], batchIds: [a.batchId], studentIds: [] });
+    actAs(a.user);
+    const sctx = await getStudentContext();
+    const { attemptId } = await startAttempt(sctx, itemId);
+    const view = await getAttemptView(sctx, attemptId);
+    expect(view.questions[0]).toMatchObject({ prompt: 'First?' });
+    expect(view.questions[1]).toMatchObject({ prompt: '', options: [], hint: null, hidden: true });
+    expect(JSON.stringify(view)).not.toContain('Second secret');
+
+    const moved = await advanceQuestion(sctx, { attemptId, fromIndex: 0 });
+    expect(moved.question).toMatchObject({ prompt: 'Second secret?', hint: 'psst' });
+    expect((await getAttemptView(sctx, attemptId)).questions[1]).toMatchObject({ prompt: 'Second secret?' });
   });
 });
