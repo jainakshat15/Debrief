@@ -4,7 +4,7 @@ import { chapters, classes, contentItems, quizAttempts, quizQuestions, quizzes, 
 import type { TeacherContext } from '@/lib/context';
 import { getDb, withTransaction, type Db, type Tx } from '@/lib/db';
 import { notFound, validation } from '@/lib/errors';
-import { requireFeature } from '@/lib/features';
+import { isEnabled, requireFeature } from '@/lib/features';
 import { track } from '@/lib/usage';
 import { overallLevel } from '@/features/difficulty';
 import { getOwnedItem } from '@/features/content_library';
@@ -167,7 +167,20 @@ export async function saveQuiz(
 ): Promise<{ itemId: string }> {
   requireFeature(ctx, 'quizzes');
   const input = saveQuizSchema.parse(raw);
-  const questions = input.questions.map(normalizeQuestion);
+  let questions = input.questions.map(normalizeQuestion);
+  if (!isEnabled(ctx, 'difficulty')) {
+    // Difficulty is off: levels can't be set or changed (existing questions keep theirs for when it comes back).
+    const known = new Map<string, (typeof questions)[number]['difficulty']>();
+    const ids = questions.flatMap((q) => (q.id ? [q.id] : []));
+    if (ids.length) {
+      const rows = await getDb()
+        .select({ id: quizQuestions.id, difficulty: quizQuestions.difficulty })
+        .from(quizQuestions)
+        .where(and(eq(quizQuestions.orgId, ctx.orgId), inArray(quizQuestions.id, ids)));
+      for (const r of rows) known.set(r.id, r.difficulty as (typeof questions)[number]['difficulty']);
+    }
+    questions = questions.map((q) => ({ ...q, difficulty: (q.id ? known.get(q.id) : null) ?? null }));
+  }
   const title = input.title.trim() || 'Untitled quiz';
   const level = overallLevel(questions);
 

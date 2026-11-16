@@ -23,6 +23,7 @@ import { workState, type WorkState } from '../policy';
 import type { AssignmentFields } from '../schemas';
 import { assertMaterialOwned, shareMaterial } from './material';
 import { scheduleReminder, sendReminders } from './reminders';
+import { withVisibleIntegrations } from './visible';
 import {
   assertBatchesTaught,
   assertStudentsTaught,
@@ -372,11 +373,13 @@ export function countStates(states: readonly WorkState[]): AssignmentCounts {
 export async function listAssignments(ctx: TeacherContext, now = new Date()) {
   requireFeature(ctx, 'assignments');
   const db = getDb();
-  const rows = await db
-    .select()
-    .from(assignments)
-    .where(and(eq(assignments.orgId, ctx.orgId), eq(assignments.teacherId, ctx.userId)))
-    .orderBy(desc(assignments.createdAt));
+  const rows = (
+    await db
+      .select()
+      .from(assignments)
+      .where(and(eq(assignments.orgId, ctx.orgId), eq(assignments.teacherId, ctx.userId)))
+      .orderBy(desc(assignments.createdAt))
+  ).map((a) => withVisibleIntegrations(a, ctx.features));
   if (!rows.length) return [];
   const ids = rows.map((r) => r.id);
   const [audience, subs, batchRows] = await Promise.all([
@@ -410,7 +413,7 @@ export async function listAssignments(ctx: TeacherContext, now = new Date()) {
 export async function getAssignmentDetail(ctx: TeacherContext, id: string, now = new Date()) {
   requireFeature(ctx, 'assignments');
   const db = getDb();
-  const a = await loadOwnAssignment(ctx, id, db);
+  const a = withVisibleIntegrations(await loadOwnAssignment(ctx, id, db), ctx.features);
   const [roster, subs, audience, attachments] = await Promise.all([
     assignedStudents(ctx.orgId, id, db),
     db.select().from(submissions).where(eq(submissions.assignmentId, id)),

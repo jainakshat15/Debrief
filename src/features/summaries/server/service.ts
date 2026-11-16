@@ -38,7 +38,14 @@ import { isEnabled, requireFeature, studentFeaturesFor } from '@/lib/features/en
 import { enqueue } from '@/lib/jobs';
 import { notify } from '@/lib/notifications';
 import { track } from '@/lib/usage';
-import { ensureSummary, saveVersion, summaryOf, syllabusCandidates, topicsOf, type ClassTopicRow } from './data';
+import {
+  ensureSummary,
+  saveVersion,
+  summaryOf,
+  syllabusCandidates,
+  topicsOf,
+  type ClassTopicRow,
+} from './data';
 import { matchSyllabusTopic } from './heuristics';
 
 // ---------------------------------------------------------------- views
@@ -74,7 +81,11 @@ export interface QuestionMarker {
   answered: boolean;
 }
 
-function topicView(t: ClassTopicRow, names: Map<string, string>, concepts: { classTopicId: string | null; term: string; definition: string }[]): TopicView {
+function topicView(
+  t: ClassTopicRow,
+  names: Map<string, string>,
+  concepts: { classTopicId: string | null; term: string; definition: string }[],
+): TopicView {
   return {
     id: t.id,
     title: t.title,
@@ -85,16 +96,19 @@ function topicView(t: ClassTopicRow, names: Map<string, string>, concepts: { cla
     examples: t.examples,
     signal: t.signal,
     teacherNote: t.teacherNote,
-    syllabusTopicId: t.topicId,
+    syllabusTopicId: names.size ? t.topicId : null,
     syllabusTopicName: t.topicId ? (names.get(t.topicId) ?? null) : null,
     source: t.source,
-    concepts: concepts.filter((c) => c.classTopicId === t.id).map((c) => ({ term: c.term, definition: c.definition })),
+    concepts: concepts
+      .filter((c) => c.classTopicId === t.id)
+      .map((c) => ({ term: c.term, definition: c.definition })),
   };
 }
 
-async function topicViews(cls: ClassRow, includedOnly: boolean): Promise<TopicView[]> {
+/** `syllabusOn`: the viewer's side of `syllabus` (teacher's own, or the owner's student side) — names hidden when off. */
+async function topicViews(cls: ClassRow, includedOnly: boolean, syllabusOn: boolean): Promise<TopicView[]> {
   const rows = (await topicsOf(cls.id)).filter((t) => !includedOnly || t.included);
-  const candidates = await syllabusCandidates(cls);
+  const candidates = syllabusOn ? await syllabusCandidates(cls) : [];
   const names = new Map(candidates.map((c) => [c.id, c.name]));
   const concepts = await getDb().select().from(classConcepts).where(eq(classConcepts.classId, cls.id));
   return rows.map((t) => topicView(t, names, concepts));
@@ -113,7 +127,12 @@ async function actionItems(classId: string, audience: 'teacher' | 'student' | 'a
   const rows = await getDb()
     .select()
     .from(classActionItems)
-    .where(and(eq(classActionItems.classId, classId), audience === 'all' ? undefined : eq(classActionItems.audience, audience)))
+    .where(
+      and(
+        eq(classActionItems.classId, classId),
+        audience === 'all' ? undefined : eq(classActionItems.audience, audience),
+      ),
+    )
     .orderBy(asc(classActionItems.position));
   return rows.map((r) => ({ id: r.id, audience: r.audience, text: r.text, done: !!r.doneAt }));
 }
@@ -165,7 +184,12 @@ export interface TeacherSummaryData {
   actionItems: { id: string; audience: 'teacher' | 'student'; text: string; done: boolean }[];
   versions: { id: string; version: number; reason: string; createdAt: string }[];
   batches: { id: string; name: string }[];
-  recording: { segments: SegmentView[]; playback: PlaybackSource; durationSec: number; source: 'bot' | 'link' | 'upload' } | null;
+  recording: {
+    segments: SegmentView[];
+    playback: PlaybackSource;
+    durationSec: number;
+    source: 'bot' | 'link' | 'upload';
+  } | null;
   capture: ReviewCapture | null;
   questions: QuestionMarker[];
   features: { aiContent: boolean; difficulty: boolean; classQa: boolean; syllabus: boolean };
@@ -181,7 +205,10 @@ export function sectionsOf(s: ClassSections | null): Required<ClassSections> {
   };
 }
 
-async function classQuestionMarkers(classId: string, onlyFor?: { studentId: string }): Promise<QuestionMarker[]> {
+async function classQuestionMarkers(
+  classId: string,
+  onlyFor?: { studentId: string },
+): Promise<QuestionMarker[]> {
   const rows = await getDb()
     .select({
       id: classQuestions.id,
@@ -199,7 +226,13 @@ async function classQuestionMarkers(classId: string, onlyFor?: { studentId: stri
   return rows
     .filter((r) => r.atSec !== null)
     .filter((r) => !onlyFor || r.studentId === onlyFor.studentId || (r.visible && r.status !== 'open'))
-    .map((r) => ({ id: r.id, atSec: r.atSec ?? 0, text: r.text, author: r.author ?? 'Student', answered: r.status !== 'open' }));
+    .map((r) => ({
+      id: r.id,
+      atSec: r.atSec ?? 0,
+      text: r.text,
+      author: r.author ?? 'Student',
+      answered: r.status !== 'open',
+    }));
 }
 
 export async function getTeacherSummary(ctx: TeacherContext, classId: string): Promise<TeacherSummaryData> {
@@ -212,21 +245,33 @@ export async function getTeacherSummary(ctx: TeacherContext, classId: string): P
   const [segments, playback, topics, syllabus, momentRows, items, versions, batchIds] = await Promise.all([
     done && rec ? loadSegments(rec.id) : Promise.resolve([]),
     done && rec ? playbackFor(rec) : Promise.resolve({ src: null, mimeType: null, downloadUrl: null }),
-    topicViews(cls, false),
-    syllabusCandidates(cls),
+    topicViews(cls, false, isEnabled(ctx, 'syllabus')),
+    isEnabled(ctx, 'syllabus') ? syllabusCandidates(cls) : Promise.resolve([]),
     moments(cls.id),
     actionItems(cls.id, 'all'),
-    db.select().from(classSummaryVersions).where(eq(classSummaryVersions.classId, cls.id)).orderBy(desc(classSummaryVersions.version)),
+    db
+      .select()
+      .from(classSummaryVersions)
+      .where(eq(classSummaryVersions.classId, cls.id))
+      .orderBy(desc(classSummaryVersions.version)),
     classBatchIds(cls.id),
   ]);
-  const batchRows = batchIds.length ? await db.select({ id: batches.id, name: batches.name }).from(batches).where(inArray(batches.id, batchIds)) : [];
+  const batchRows = batchIds.length
+    ? await db
+        .select({ id: batches.id, name: batches.name })
+        .from(batches)
+        .where(inArray(batches.id, batchIds))
+    : [];
   let capture: ReviewCapture | null = null;
   if (done && rec) {
     const people = await db.select().from(participants).where(eq(participants.recordingId, rec.id));
     capture = {
       durationSec: rec.durationSec ?? 0,
       lines: segments.length,
-      speakers: people.filter((p) => p.talkSec > 0).sort((a, b) => b.talkSec - a.talkSec).map((p) => ({ name: p.name ?? 'Guest', talkSec: p.talkSec })),
+      speakers: people
+        .filter((p) => p.talkSec > 0)
+        .sort((a, b) => b.talkSec - a.talkSec)
+        .map((p) => ({ name: p.name ?? 'Guest', talkSec: p.talkSec })),
       silent: people.filter((p) => p.talkSec === 0 && !p.isHost).map((p) => p.name ?? 'Guest'),
       questions: segments.filter((s, i) => i > 0 && s.text.includes('?')).length,
       source: rec.source,
@@ -236,7 +281,10 @@ export async function getTeacherSummary(ctx: TeacherContext, classId: string): P
     };
     if (isEnabled(ctx, 'attendance')) {
       // Read-only peek at the attendance table (shared data) for "What we captured".
-      const att = await db.select({ status: attendance.status }).from(attendance).where(eq(attendance.classId, cls.id));
+      const att = await db
+        .select({ status: attendance.status })
+        .from(attendance)
+        .where(eq(attendance.classId, cls.id));
       if (att.length) {
         const c = { present: 0, late: 0, absent: 0, excused: 0 };
         for (const a of att) c[a.status] += 1;
@@ -276,9 +324,15 @@ export async function getTeacherSummary(ctx: TeacherContext, classId: string): P
     plannedTopicIds: cls.plannedTopicIds,
     moments: momentRows,
     actionItems: items,
-    versions: versions.map((v) => ({ id: v.id, version: v.version, reason: v.reason, createdAt: v.createdAt.toISOString() })),
+    versions: versions.map((v) => ({
+      id: v.id,
+      version: v.version,
+      reason: v.reason,
+      createdAt: v.createdAt.toISOString(),
+    })),
     batches: batchRows,
-    recording: done && rec ? { segments, playback, durationSec: rec.durationSec ?? 0, source: rec.source } : null,
+    recording:
+      done && rec ? { segments, playback, durationSec: rec.durationSec ?? 0, source: rec.source } : null,
     capture,
     questions: isEnabled(ctx, 'class_qa') ? await classQuestionMarkers(cls.id) : [],
     features: {
@@ -293,7 +347,13 @@ export async function getTeacherSummary(ctx: TeacherContext, classId: string): P
 export interface ReviewInput {
   classId: string;
   mode: ReviewMode;
-  topics: { id?: string | undefined; title: string; startSec?: number | null | undefined; endSec?: number | null | undefined; syllabusTopicId?: string | null | undefined }[];
+  topics: {
+    id?: string | undefined;
+    title: string;
+    startSec?: number | null | undefined;
+    endSec?: number | null | undefined;
+    syllabusTopicId?: string | null | undefined;
+  }[];
   notes: string;
   sections: Required<ClassSections>;
   contentTypes: string[];
@@ -301,10 +361,9 @@ export interface ReviewInput {
 }
 
 /** Fills missing topic times: untimed topics are spread evenly over the recording, in order (prototype rule). */
-export function fillTopicTimes<T extends { startSec?: number | null | undefined; endSec?: number | null | undefined }>(
-  items: readonly T[],
-  durationSec: number,
-): (T & { startSec: number; endSec: number })[] {
+export function fillTopicTimes<
+  T extends { startSec?: number | null | undefined; endSec?: number | null | undefined },
+>(items: readonly T[], durationSec: number): (T & { startSec: number; endSec: number })[] {
   const n = items.length;
   const dur = Math.max(60, durationSec);
   return items
@@ -312,7 +371,8 @@ export function fillTopicTimes<T extends { startSec?: number | null | undefined;
       let start = t.startSec ?? Math.round((dur * i) / n);
       let end = t.endSec ?? null;
       start = Math.max(0, Math.min(start, dur - 1));
-      if (end === null || end <= start) end = Math.min(dur, Math.max(start + 60, Math.round((dur * (i + 1)) / n)));
+      if (end === null || end <= start)
+        end = Math.min(dur, Math.max(start + 60, Math.round((dur * (i + 1)) / n)));
       return { ...t, startSec: start, endSec: Math.min(dur, end) };
     })
     .sort((a, b) => a.startSec - b.startSec);
@@ -323,14 +383,19 @@ export async function submitReview(ctx: TeacherContext, input: ReviewInput) {
   requireFeature(ctx, 'summaries');
   const cls = await loadTeacherClass(ctx, input.classId);
   const rec = await currentRecording(cls.orgId, cls.id);
-  if (!rec || rec.status !== 'done') throw new AppError('CONFLICT', { message: 'The recording is still being processed.' });
+  if (!rec || rec.status !== 'done')
+    throw new AppError('CONFLICT', { message: 'The recording is still being processed.' });
   const named = input.topics.filter((t) => t.title.trim());
   if (input.mode !== 'auto' && named.length === 0) {
-    const msg = input.mode === 'manual' ? 'Tick or add at least one topic.' : 'Keep at least one topic with a name.';
+    const msg =
+      input.mode === 'manual' ? 'Tick or add at least one topic.' : 'Keep at least one topic with a name.';
     throw new AppError('VALIDATION', { message: msg, fieldErrors: { topics: [msg] } });
   }
   if (!Object.values(input.sections).some(Boolean)) {
-    throw new AppError('VALIDATION', { message: 'Keep at least one section.', fieldErrors: { sections: ['Keep at least one section.'] } });
+    throw new AppError('VALIDATION', {
+      message: 'Keep at least one section.',
+      fieldErrors: { sections: ['Keep at least one section.'] },
+    });
   }
   const canContent = isEnabled(ctx, 'ai_content') && input.sections.content;
   const contentTypes = canContent ? input.contentTypes : [];
@@ -343,7 +408,13 @@ export async function submitReview(ctx: TeacherContext, input: ReviewInput) {
       .update(classes)
       .set({
         reviewMode: input.mode,
-        reviewSetup: { mode: input.mode, notes: input.notes.trim(), contentTypes, difficulty: input.difficulty, submittedAt },
+        reviewSetup: {
+          mode: input.mode,
+          notes: input.notes.trim(),
+          contentTypes,
+          difficulty: input.difficulty,
+          submittedAt,
+        },
         sections: input.sections,
         autoContentTypes: contentTypes,
         difficulty: input.difficulty,
@@ -355,7 +426,10 @@ export async function submitReview(ctx: TeacherContext, input: ReviewInput) {
       await tx.insert(classTopics).values(
         timed.map((t, i) => {
           const prior = t.id ? existing.find((e) => e.id === t.id) : undefined;
-          const syllabusId = t.syllabusTopicId && validSyllabus.has(t.syllabusTopicId) ? t.syllabusTopicId : matchSyllabusTopic(t.title, candidates);
+          const syllabusId =
+            t.syllabusTopicId && validSyllabus.has(t.syllabusTopicId)
+              ? t.syllabusTopicId
+              : matchSyllabusTopic(t.title, candidates);
           return {
             orgId: cls.orgId,
             classId: cls.id,
@@ -369,7 +443,10 @@ export async function submitReview(ctx: TeacherContext, input: ReviewInput) {
         }),
       );
     }
-    await tx.insert(classSummaries).values({ orgId: cls.orgId, classId: cls.id }).onConflictDoNothing({ target: classSummaries.classId });
+    await tx
+      .insert(classSummaries)
+      .values({ orgId: cls.orgId, classId: cls.id })
+      .onConflictDoNothing({ target: classSummaries.classId });
     await tx
       .update(classSummaries)
       .set({ status: 'generating', generatingSection: 'all', error: null })
@@ -392,20 +469,32 @@ export async function regenerate(ctx: TeacherContext, input: { classId: string; 
   if (!summary || (summary.status !== 'ready' && summary.status !== 'failed')) {
     throw new AppError('CONFLICT', { message: 'The summary is being written. Try again in a moment.' });
   }
-  if (input.section !== 'all' && input.section !== 'tldr' && !(await topicsOf(cls.id)).some((t) => t.id === input.section)) throw notFound('Topic');
+  if (
+    input.section !== 'all' &&
+    input.section !== 'tldr' &&
+    !(await topicsOf(cls.id)).some((t) => t.id === input.section)
+  )
+    throw notFound('Topic');
   // Compare-and-set: two clicks (or two teachers) can't start two runs.
   const claimed = await getDb()
     .update(classSummaries)
     .set({ status: 'generating', generatingSection: input.section, error: null })
     .where(and(eq(classSummaries.classId, cls.id), inArray(classSummaries.status, ['ready', 'failed'])))
     .returning({ id: classSummaries.classId });
-  if (!claimed.length) throw new AppError('CONFLICT', { message: 'The summary is being written. Try again in a moment.' });
+  if (!claimed.length)
+    throw new AppError('CONFLICT', { message: 'The summary is being written. Try again in a moment.' });
   await enqueue(
     'summaries.generate',
     { classId: cls.id, section: input.section, requestedBy: ctx.userId },
-    { orgId: cls.orgId, teacherId: cls.teacherId, dedupeKey: `summaries.generate:${cls.id}:${input.section}:${summary.version}:${Date.now()}` },
+    {
+      orgId: cls.orgId,
+      teacherId: cls.teacherId,
+      dedupeKey: `summaries.generate:${cls.id}:${input.section}:${summary.version}:${Date.now()}`,
+    },
   );
-  await track(ctx, 'summaries.regenerated', { section: input.section === 'all' || input.section === 'tldr' ? input.section : 'topic' });
+  await track(ctx, 'summaries.regenerated', {
+    section: input.section === 'all' || input.section === 'tldr' ? input.section : 'topic',
+  });
   return { queued: true };
 }
 
@@ -419,7 +508,13 @@ async function versionBeforeEdit(cls: ClassRow, userId: string) {
   const summary = await summaryOf(cls.id);
   if (!summary?.tldr) return;
   // One "edited" version per editing session (15 minutes) instead of one per keystroke-save.
-  if (last && last.reason === 'edited' && last.version === summary.version - 1 && Date.now() - last.createdAt.getTime() < 15 * 60_000) return;
+  if (
+    last &&
+    last.reason === 'edited' &&
+    last.version === summary.version - 1 &&
+    Date.now() - last.createdAt.getTime() < 15 * 60_000
+  )
+    return;
   await saveVersion(cls, 'edited', userId);
   await getDb()
     .update(classSummaries)
@@ -427,17 +522,23 @@ async function versionBeforeEdit(cls: ClassRow, userId: string) {
     .where(eq(classSummaries.classId, cls.id));
 }
 
-export async function updateSummaryText(ctx: TeacherContext, input: { classId: string; tldr?: string | undefined; followUps?: string[] | undefined }) {
+export async function updateSummaryText(
+  ctx: TeacherContext,
+  input: { classId: string; tldr?: string | undefined; followUps?: string[] | undefined },
+) {
   requireFeature(ctx, 'summaries');
   const cls = await loadTeacherClass(ctx, input.classId);
   const summary = await ensureSummary(cls);
-  if (summary.status === 'generating') throw new AppError('CONFLICT', { message: 'The summary is being written. Try again in a moment.' });
+  if (summary.status === 'generating')
+    throw new AppError('CONFLICT', { message: 'The summary is being written. Try again in a moment.' });
   await versionBeforeEdit(cls, ctx.userId);
   await getDb()
     .update(classSummaries)
     .set({
       ...(input.tldr !== undefined ? { tldr: input.tldr.trim() } : {}),
-      ...(input.followUps !== undefined ? { nextPrep: input.followUps.map((f) => f.trim()).filter(Boolean) } : {}),
+      ...(input.followUps !== undefined
+        ? { nextPrep: input.followUps.map((f) => f.trim()).filter(Boolean) }
+        : {}),
       editedAt: new Date(),
     })
     .where(eq(classSummaries.classId, cls.id));
@@ -446,7 +547,14 @@ export async function updateSummaryText(ctx: TeacherContext, input: { classId: s
 
 export async function updateTopic(
   ctx: TeacherContext,
-  input: { classId: string; topicId: string; title?: string | undefined; summary?: string | undefined; points?: string[] | undefined; examples?: string[] | undefined },
+  input: {
+    classId: string;
+    topicId: string;
+    title?: string | undefined;
+    summary?: string | undefined;
+    points?: string[] | undefined;
+    examples?: string[] | undefined;
+  },
 ) {
   requireFeature(ctx, 'summaries');
   const cls = await loadTeacherClass(ctx, input.classId);
@@ -457,12 +565,17 @@ export async function updateTopic(
       ...(input.title !== undefined ? { title: input.title.trim() } : {}),
       ...(input.summary !== undefined ? { summary: input.summary.trim() } : {}),
       ...(input.points !== undefined ? { points: input.points.map((p) => p.trim()).filter(Boolean) } : {}),
-      ...(input.examples !== undefined ? { examples: input.examples.map((p) => p.trim()).filter(Boolean) } : {}),
+      ...(input.examples !== undefined
+        ? { examples: input.examples.map((p) => p.trim()).filter(Boolean) }
+        : {}),
     })
     .where(inOrg(classTopics, cls.orgId, eq(classTopics.id, input.topicId), eq(classTopics.classId, cls.id)))
     .returning({ id: classTopics.id });
   if (!row) throw notFound('Topic');
-  await getDb().update(classSummaries).set({ editedAt: new Date() }).where(eq(classSummaries.classId, cls.id));
+  await getDb()
+    .update(classSummaries)
+    .set({ editedAt: new Date() })
+    .where(eq(classSummaries.classId, cls.id));
   return { ok: true };
 }
 
@@ -471,11 +584,15 @@ export async function publishSummary(ctx: TeacherContext, input: { classId: stri
   requireFeature(ctx, 'summaries');
   const cls = await loadTeacherClass(ctx, input.classId);
   const summary = await summaryOf(cls.id);
-  if (!summary || summary.status !== 'ready') throw new AppError('CONFLICT', { message: 'Write the summary before sharing it.' });
+  if (!summary || summary.status !== 'ready')
+    throw new AppError('CONFLICT', { message: 'Write the summary before sharing it.' });
   const classBatches = await classBatchIds(cls.id);
   const audience = input.batchIds.filter((b) => classBatches.includes(b));
   if (input.batchIds.length && audience.length === 0) {
-    throw new AppError('VALIDATION', { message: 'Pick at least one batch of this class.', fieldErrors: { batchIds: ['Pick at least one batch of this class.'] } });
+    throw new AppError('VALIDATION', {
+      message: 'Pick at least one batch of this class.',
+      fieldErrors: { batchIds: ['Pick at least one batch of this class.'] },
+    });
   }
   const all = audience.length === 0 || audience.length === classBatches.length;
   await getDb()
@@ -488,7 +605,13 @@ export async function publishSummary(ctx: TeacherContext, input: { classId: stri
         .selectDistinct({ userId: students.userId })
         .from(enrollments)
         .innerJoin(students, eq(students.id, enrollments.studentId))
-        .where(and(inArray(enrollments.batchId, target), eq(enrollments.status, 'active'), isNull(students.archivedAt)))
+        .where(
+          and(
+            inArray(enrollments.batchId, target),
+            eq(enrollments.status, 'active'),
+            isNull(students.archivedAt),
+          ),
+        )
     : [];
   await notify({
     feature: 'summaries',
@@ -519,7 +642,14 @@ export async function getVersion(ctx: TeacherContext, input: { classId: string; 
   const [v] = await getDb()
     .select()
     .from(classSummaryVersions)
-    .where(inOrg(classSummaryVersions, cls.orgId, eq(classSummaryVersions.id, input.versionId), eq(classSummaryVersions.classId, cls.id)))
+    .where(
+      inOrg(
+        classSummaryVersions,
+        cls.orgId,
+        eq(classSummaryVersions.id, input.versionId),
+        eq(classSummaryVersions.classId, cls.id),
+      ),
+    )
     .limit(1);
   if (!v) throw notFound('Version');
   return { version: v.version, reason: v.reason, createdAt: v.createdAt.toISOString(), snapshot: v.snapshot };
@@ -554,13 +684,29 @@ export async function restoreVersion(ctx: TeacherContext, input: { classId: stri
     }
     await tx.delete(classMoments).where(and(eq(classMoments.classId, cls.id), eq(classMoments.kind, 'key')));
     if (snapshot.moments.length) {
-      await tx.insert(classMoments).values(
-        snapshot.moments.map((m) => ({ orgId: cls.orgId, classId: cls.id, kind: 'key' as const, atSeconds: m.atSeconds, title: m.title, text: m.text, source: 'teacher' as const })),
-      );
+      await tx
+        .insert(classMoments)
+        .values(
+          snapshot.moments.map((m) => ({
+            orgId: cls.orgId,
+            classId: cls.id,
+            kind: 'key' as const,
+            atSeconds: m.atSeconds,
+            title: m.title,
+            text: m.text,
+            source: 'teacher' as const,
+          })),
+        );
     }
     await tx
       .update(classSummaries)
-      .set({ tldr: snapshot.tldr, nextPrep: snapshot.nextPrep, version: (summary?.version ?? 1) + 1, status: 'ready', editedAt: new Date() })
+      .set({
+        tldr: snapshot.tldr,
+        nextPrep: snapshot.nextPrep,
+        version: (summary?.version ?? 1) + 1,
+        status: 'ready',
+        editedAt: new Date(),
+      })
       .where(eq(classSummaries.classId, cls.id));
   });
   return { ok: true };
@@ -571,7 +717,13 @@ export async function classesToReview(ctx: { orgId: string; teacherId: string })
   const rows = await getDb()
     .select({ id: classes.id, title: classes.title, endedAt: classes.endedAt, startsAt: classes.startsAt })
     .from(classes)
-    .where(and(eq(classes.orgId, ctx.orgId), eq(classes.teacherId, ctx.teacherId), eq(classes.status, 'needs_review')))
+    .where(
+      and(
+        eq(classes.orgId, ctx.orgId),
+        eq(classes.teacherId, ctx.teacherId),
+        eq(classes.status, 'needs_review'),
+      ),
+    )
     .orderBy(asc(classes.startsAt));
   return rows;
 }
@@ -606,17 +758,37 @@ export async function getStudentSummary(ctx: StudentContext, classId: string): P
     cls.status === 'ready' &&
     sections.summary &&
     (summary.audienceBatchIds.length === 0 || summary.audienceBatchIds.some((b) => batchIds.includes(b)));
-  const [teacher] = await getDb().select({ name: users.name }).from(users).where(eq(users.id, cls.teacherId)).limit(1);
+  const [teacher] = await getDb()
+    .select({ name: users.name })
+    .from(users)
+    .where(eq(users.id, cls.teacherId))
+    .limit(1);
   const teacherName = teacher?.name ?? 'your teacher';
-  const base = { classId: cls.id, title: cls.title, teacherFirstName: teacherName.split(' ')[0] ?? teacherName };
+  const base = {
+    classId: cls.id,
+    title: cls.title,
+    teacherFirstName: teacherName.split(' ')[0] ?? teacherName,
+  };
   if (!published || !summary) {
-    return { ...base, status: 'not_shared', tldr: null, followUps: [], topics: [], moments: [], todos: [], recording: null, questions: [], canAsk: false };
+    return {
+      ...base,
+      status: 'not_shared',
+      tldr: null,
+      followUps: [],
+      topics: [],
+      moments: [],
+      todos: [],
+      recording: null,
+      questions: [],
+      canAsk: false,
+    };
   }
   const features = (await studentFeaturesFor({ teacherId: cls.teacherId, orgId: cls.orgId })).features;
   let recording: StudentSummaryData['recording'] = null;
   if (features.has('recording') && sections.recording && (await isRecordingSharedWith(cls, batchIds))) {
     const rec = await getStudentRecordingData(ctx, cls.id).catch(() => null);
-    if (rec?.recording) recording = { segments: rec.segments, playback: rec.playback, durationSec: rec.recording.durationSec };
+    if (rec?.recording)
+      recording = { segments: rec.segments, playback: rec.playback, durationSec: rec.recording.durationSec };
   }
   const canAsk = features.has('class_qa') && sections.qa;
   return {
@@ -624,9 +796,15 @@ export async function getStudentSummary(ctx: StudentContext, classId: string): P
     status: 'ready',
     tldr: summary.tldr,
     followUps: summary.nextPrep,
-    topics: (await topicViews(cls, true)).map((t) => ({ ...t, signal: null, teacherNote: null })),
+    topics: (await topicViews(cls, true, features.has('syllabus'))).map((t) => ({
+      ...t,
+      signal: null,
+      teacherNote: null,
+    })),
     moments: await moments(cls.id),
-    todos: sections.todos ? (await actionItems(cls.id, 'student')).map((t) => ({ id: t.id, text: t.text })) : [],
+    todos: sections.todos
+      ? (await actionItems(cls.id, 'student')).map((t) => ({ id: t.id, text: t.text }))
+      : [],
     recording,
     questions: canAsk ? await classQuestionMarkers(cls.id, { studentId }) : [],
     canAsk,

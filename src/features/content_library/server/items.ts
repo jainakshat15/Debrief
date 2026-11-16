@@ -62,7 +62,9 @@ export interface SyllabusTree {
   }[];
 }
 
+/** The teacher's syllabus for pickers and folders; empty (no picker, no names) while `syllabus` is off. */
 export async function loadSyllabusTree(ctx: TeacherContext, db: Db = getDb()): Promise<SyllabusTree> {
+  if (!isEnabled(ctx, 'syllabus')) return { subjects: [] };
   const subs = await db
     .select({ id: subjects.id, name: subjects.name })
     .from(subjects)
@@ -267,7 +269,8 @@ export async function listLibrary(
         ),
       ),
     (() => {
-      const topicIds = [...new Set(items.flatMap((i) => i.topicIds))];
+      // Syllabus topic names only while the teacher has `syllabus` on.
+      const topicIds = isEnabled(ctx, 'syllabus') ? [...new Set(items.flatMap((i) => i.topicIds))] : [];
       return topicIds.length
         ? db
             .select({ id: topics.id, name: topics.name })
@@ -486,12 +489,13 @@ export async function getItemDetail(ctx: TeacherContext, itemId: string, db: Db 
         .where(and(eq(classes.orgId, ctx.orgId), eq(classes.id, item.classId)))
         .limit(1)
     : [];
-  const topicRows = item.topicIds.length
-    ? await db
-        .select({ id: topics.id, name: topics.name })
-        .from(topics)
-        .where(and(eq(topics.orgId, ctx.orgId), inArray(topics.id, item.topicIds)))
-    : [];
+  const topicRows =
+    item.topicIds.length && isEnabled(ctx, 'syllabus')
+      ? await db
+          .select({ id: topics.id, name: topics.name })
+          .from(topics)
+          .where(and(eq(topics.orgId, ctx.orgId), inArray(topics.id, item.topicIds)))
+      : [];
   const [file] = item.fileId
     ? await db
         .select({ filename: files.filename })
