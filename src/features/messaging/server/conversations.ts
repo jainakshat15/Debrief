@@ -25,6 +25,7 @@ import { logger } from '@/lib/logger';
 import { track } from '@/lib/usage';
 import { markReadByKey, notifyUsers } from '@/features/notifications';
 import { deliverToStudents } from '@/features/student_portal';
+import { clock } from '../format';
 import {
   assertConversationFeature,
   loadConversationFor,
@@ -64,6 +65,8 @@ export interface ConversationSummary {
   announcementOnly: boolean;
   /** Text searched by the list filter (title + recent message text). */
   searchText: string;
+  /** Start of the class (class chats only), so classes of a series can be told apart. */
+  classStartsAt: string | null;
 }
 
 export interface MessageAttachment {
@@ -292,6 +295,7 @@ export async function listConversations(
     )
     .onConflictDoNothing();
 
+  const classDates = new Map<string, Date>();
   const [members, unreadRows, lastRows, titles, orgRows, recent] = await Promise.all([
     db
       .select()
@@ -317,6 +321,7 @@ export async function listConversations(
       cands.map((c) => c.conv),
       ctx.userId,
       db,
+      classDates,
     ),
     db
       .select({ id: organizations.id, name: organizations.name })
@@ -351,7 +356,7 @@ export async function listConversations(
         last.authorId === ctx.userId ? 'You' : conv.kind === 'direct' ? '' : firstName(last.authorName ?? 'Someone');
       const text = last.deletedAt
         ? 'Message deleted'
-        : `${last.atSeconds !== null ? '▶ ' : ''}${last.body || (last.fileCount ? 'Sent a file' : '')}`;
+        : `${last.atSeconds !== null ? `▶ ${clock(last.atSeconds)} ` : ''}${last.body || (last.fileCount ? 'Sent a file' : '')}`;
       preview = `${who ? `${who}: ` : ''}${text}`;
     }
     return {
@@ -367,6 +372,7 @@ export async function listConversations(
       archived: Boolean(m?.archivedAt),
       announcementOnly: conv.announcementOnly,
       searchText: `${title} ${preview ?? ''}`.toLowerCase(),
+      classStartsAt: classDates.get(conv.id)?.toISOString() ?? null,
       sortAt: (conv.lastMessageAt ?? (conv.kind === 'class' ? new Date(0) : conv.createdAt)).getTime(),
     };
   });
@@ -406,13 +412,21 @@ async function unreadByConversation(userId: string, ids: readonly string[], db: 
 }
 
 /** Display names of conversations from the viewer's point of view. */
-async function titlesFor(convs: readonly ConversationRow[], viewerId: string, db: Db): Promise<Map<string, string>> {
+async function titlesFor(
+  convs: readonly ConversationRow[],
+  viewerId: string,
+  db: Db,
+  /** Filled with the start of each class chat's class when given. */
+  classDates?: Map<string, Date>,
+): Promise<Map<string, string>> {
   const out = new Map<string, string>();
   const named = convs.filter((c) => c.name);
   for (const c of named) out.set(c.id, c.name as string);
   const people = convs.filter((c) => !c.name && (c.kind === 'direct' || c.kind === 'group')).map((c) => c.id);
   const batchIds = convs.filter((c) => !c.name && c.kind === 'batch' && c.batchId).map((c) => c.batchId as string);
-  const classIds = convs.filter((c) => !c.name && c.kind === 'class' && c.classId).map((c) => c.classId as string);
+  const classIds = convs
+    .filter((c) => (!c.name || classDates) && c.kind === 'class' && c.classId)
+    .map((c) => c.classId as string);
   const [memberRows, batchRows, classRows] = await Promise.all([
     people.length
       ? db
@@ -426,9 +440,18 @@ async function titlesFor(convs: readonly ConversationRow[], viewerId: string, db
       ? db.select({ id: batches.id, name: batches.name }).from(batches).where(inArray(batches.id, batchIds))
       : Promise.resolve([]),
     classIds.length
-      ? db.select({ id: classes.id, title: classes.title }).from(classes).where(inArray(classes.id, classIds))
+      ? db
+          .select({ id: classes.id, title: classes.title, startsAt: classes.startsAt })
+          .from(classes)
+          .where(inArray(classes.id, classIds))
       : Promise.resolve([]),
   ]);
+  if (classDates) {
+    for (const c of convs) {
+      const k = c.kind === 'class' ? classRows.find((r) => r.id === c.classId) : undefined;
+      if (k) classDates.set(c.id, k.startsAt);
+    }
+  }
   for (const c of convs) {
     if (out.has(c.id)) continue;
     if (c.kind === 'direct' || c.kind === 'group') {
@@ -487,7 +510,13 @@ export async function getConversation(
       .where(eq(classes.id, conv.classId));
     if (c) {
       cls = { id: c.id, title: c.title, startsAt: c.startsAt.toISOString(), href: `${base}/classes/${c.id}` };
-      subtitle = `Class chat · ${n} people`;
+      const day = new Intl.DateTimeFormat('en-IN', {
+        timeZone: ctx.timeZone,
+        weekday: 'short',
+        day: 'numeric',
+        month: 'short',
+      }).format(c.startsAt);
+      subtitle = `Class chat · ${day} · ${n} people`;
     }
   } else if (conv.kind === 'direct') {
     const other = participants.find((p) => p.userId !== ctx.userId);

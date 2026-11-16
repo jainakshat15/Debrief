@@ -10,7 +10,7 @@ import { markReadAction } from '../actions';
 import type { ConversationDetail, ConversationSummary, MessageView } from '../server/conversations';
 import type { NewMessageOptions } from '../server/conversations';
 import type { PollResult } from '../server/poll';
-import { KIND_LABEL, KIND_TIP, msgWhen } from '../format';
+import { KIND_LABEL, KIND_TIP, msgDayLabel, msgWhen } from '../format';
 import { ChatIcon, type MessengerAs } from './chat-icon';
 import { ChatInfo } from './chat-info';
 import { ConversationPane } from './conversation-pane';
@@ -386,7 +386,10 @@ function ChatRow({
               </span>
             )}
             {showOrg && <span className="text-ink-3">{c.orgName} · </span>}
-            {c.preview ?? (c.kind === 'class' ? 'Questions about the class' : 'No messages yet')}
+            {c.preview ??
+              (c.kind === 'class'
+                ? `${c.classStartsAt ? `${msgDayLabel(c.classStartsAt, timeZone, now)} · ` : ''}Questions about the class`
+                : 'No messages yet')}
           </span>
           {c.muted && (
             <span className="text-[0.7rem] text-ink-3" title="Muted: new messages don’t add to your unread count">
