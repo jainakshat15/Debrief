@@ -1,7 +1,6 @@
 import 'server-only';
 import { AlertTriangle, Sparkles } from 'lucide-react';
 import { Alert, Card, CardBody, CardHeader, EmptyState, Spinner } from '@/components/ui';
-// eslint-disable-next-line no-restricted-imports -- recording's public UI entry (see src/features/recording/ui.ts)
 import { AutoRefresh, FeatureOff, LiveStatusCard, platformLabel, tabErrorState } from '@/features/recording/ui';
 import { teacherContextForTab } from '@/features/recording';
 import { getStudentContext } from '@/lib/context';

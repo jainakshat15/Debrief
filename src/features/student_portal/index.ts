@@ -10,5 +10,3 @@
 export { manifest } from './manifest';
 export { deliverToStudents, type DeliverToStudentsInput, type DeliverToStudentsResult } from './server/deliver';
 export { portalOwners, type Owner } from './server/home';
-export { guardPage, FeatureOff } from './components/guard';
-export { ClassGlance, ClassSharedWithYou } from './components/class-overview';

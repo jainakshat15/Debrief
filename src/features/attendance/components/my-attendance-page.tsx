@@ -12,7 +12,6 @@ import {
   StatGrid,
   StatusBadge,
 } from '@/components/ui';
-// eslint-disable-next-line no-restricted-imports -- recording's public UI entry (see src/features/recording/ui.ts)
 import { FeatureOff } from '@/features/recording/ui';
 import { getStudentContext } from '@/lib/context';
 import { getMyAttendance } from '../server/service';

@@ -24,7 +24,8 @@ import {
 } from '@/components/ui';
 import { toast } from '@/components/ui/toast';
 import { useAction } from '@/lib/actions/use-action';
-import { DifficultyField, type DifficultyChoice } from '@/features/difficulty';
+import { type DifficultyChoice } from '@/features/difficulty';
+import { DifficultyField } from '@/features/difficulty/ui';
 import { startGenerationAction } from '../actions';
 import { distribute } from '../lib/sanitize';
 import { TONES, type GeneratableType, type Tone } from '../schemas';

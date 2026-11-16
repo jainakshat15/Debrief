@@ -31,7 +31,6 @@ import {
   Spinner,
 } from '@/components/ui';
 import { toast } from '@/components/ui/toast';
-// eslint-disable-next-line no-restricted-imports -- recording's public UI entry (see src/features/recording/ui.ts)
 import { fmtClock, platformLabel } from '@/features/recording/ui';
 import { getVersionAction, publishSummaryAction, regenerateAction, restoreVersionAction, unpublishSummaryAction } from '../actions';
 import type { TeacherSummaryData } from '../server/service';

@@ -4,7 +4,7 @@ import { Suspense } from 'react';
 import { Page, PageHeader, SkeletonPage } from '@/components/ui';
 import { formatDateTime } from '@/lib/dates';
 import { isAppError } from '@/lib/errors';
-import { ScoreByDifficulty } from '@/features/difficulty';
+import { ScoreByDifficulty } from '@/features/difficulty/ui';
 import { loadOr, studentPage } from '@/features/content_library/page-guards';
 import { QuizResultView } from '@/features/quizzes/components/quiz-result-view';
 import { getAttemptResult, type AttemptResult } from '@/features/quizzes/server/attempts';

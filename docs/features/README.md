@@ -56,6 +56,8 @@ A feature folder `src/features/<key>/` contains:
   only return contributions of effective features. See `docs/platform-api.md#feature-registry-and-module-contract`.
 - `seed.ts` — `seed: FeatureSeed`, the feature's demo data (called by `npm run db:seed` with the core world).
 - `index.ts` — the public API other features may import (types and server functions only).
+- `ui.ts` (optional) — the public UI entry: components other features or routes render. Never export components
+  from `index.ts` (it is loaded by jobs, the worker and scripts outside Next.js).
 - `server/` — services and queries. **Every exported server function receives a context and calls
   `requireFeature(ctx, '<key>')` (or is only reachable through `defineAction({ feature })`).**
 - `actions.ts` — server actions via `defineAction({ feature: '<key>', ... })`.

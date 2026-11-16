@@ -16,7 +16,7 @@ import {
   SkeletonPage,
   StatusBadge,
 } from '@/components/ui';
-import { GenerationProgress, RefineMenu } from '@/features/ai_content';
+import { GenerationProgress, RefineMenu } from '@/features/ai_content/ui';
 import { ContentBodyView } from '@/features/content_library/components/content-body-view';
 import { ContentTypeBadge } from '@/features/content_library/components/content-type-badge';
 import { ItemActions } from '@/features/content_library/components/item-detail';

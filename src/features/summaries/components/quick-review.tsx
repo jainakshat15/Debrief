@@ -21,7 +21,6 @@ import {
   cn,
 } from '@/components/ui';
 import { toast } from '@/components/ui/toast';
-// eslint-disable-next-line no-restricted-imports -- recording's public UI entry (see src/features/recording/ui.ts)
 import { fmtClock, fmtMinutes, parseClock } from '@/features/recording/ui';
 import { submitReviewAction } from '../actions';
 import { CONTENT_TYPE_OPTIONS, EMPHASIS_CHIPS, SECTION_OPTIONS } from '../schemas';

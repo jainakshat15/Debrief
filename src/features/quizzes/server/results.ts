@@ -6,15 +6,7 @@ import { getDb, withTransaction } from '@/lib/db';
 import { notFound } from '@/lib/errors';
 import { isEnabled, requireFeature } from '@/lib/features';
 import { track } from '@/lib/usage';
-import {
-  addToScores,
-  hasScores,
-  levelOf,
-  mergeScores,
-  mixOf,
-  overallLevel,
-  type ScoresByDifficulty,
-} from '@/features/difficulty';
+import { addToScores, hasScores, levelOf, mergeScores, mixOf, overallLevel, type ScoresByDifficulty } from '@/features/difficulty';
 import { getOwnedItem, resolveAudience } from '@/features/content_library';
 import { isAnswered, percentOf } from '../lib/grading';
 import { timeLabel } from '../lib/timer';

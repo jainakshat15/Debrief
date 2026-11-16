@@ -1,7 +1,6 @@
 import 'server-only';
 import { CalendarCheck } from 'lucide-react';
 import { Card, CardBody, CardHeader, DescriptionList, EmptyState, StatusBadge } from '@/components/ui';
-// eslint-disable-next-line no-restricted-imports -- recording's public UI entry (see src/features/recording/ui.ts)
 import { FeatureOff, fmtMinutes, platformLabel, tabErrorState } from '@/features/recording/ui';
 import { teacherContextForTab } from '@/features/recording';
 import { getStudentContext } from '@/lib/context';

@@ -1,5 +1,4 @@
 import 'server-only';
-// eslint-disable-next-line no-restricted-imports -- recording's public UI entry (see src/features/recording/ui.ts)
 import { FeatureOff, tabErrorState } from '@/features/recording/ui';
 import { teacherContextForTab } from '@/features/recording';
 import { isEnabled } from '@/lib/features/engine';

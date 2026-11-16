@@ -13,7 +13,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui';
 import type { ContentType } from '@/db/schema/content';
-import { GenerateDialog } from '@/features/ai_content';
+import { GenerateDialog } from '@/features/ai_content/ui';
 import { CONTENT_TYPE_META } from '../lib/content-types';
 import { CONTENT_TYPE_ICONS } from './content-type-badge';
 import {

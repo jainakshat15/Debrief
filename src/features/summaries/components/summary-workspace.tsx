@@ -15,9 +15,7 @@ import {
   Textarea,
 } from '@/components/ui';
 import { toast } from '@/components/ui/toast';
-// eslint-disable-next-line no-restricted-imports -- optional integration: class_qa's public UI entry, rendered only when class_qa is on
 import { AskComposer } from '@/features/class_qa/ui';
-// eslint-disable-next-line no-restricted-imports -- recording's public UI entry (see src/features/recording/ui.ts)
 import { MediaPlayer, PlayerProvider, TranscriptPanel, fmtClock, useOptionalPlayer, type PlayerMarker } from '@/features/recording/ui';
 import { regenerateAction, updateSummaryAction } from '../actions';
 import type { MomentView, QuestionMarker, TopicView } from '../server/service';

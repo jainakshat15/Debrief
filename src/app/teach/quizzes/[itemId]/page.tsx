@@ -30,7 +30,7 @@ import {
 } from '@/components/ui';
 import { formatDateTime, formatSeconds } from '@/lib/dates';
 import { loadOr, teacherPage } from '@/features/content_library/page-guards';
-import { ScoreByDifficulty } from '@/features/difficulty';
+import { ScoreByDifficulty } from '@/features/difficulty/ui';
 import { QuizCloseButton } from '@/features/quizzes/components/quiz-close-button';
 import { getQuizResults } from '@/features/quizzes/server/results';
 

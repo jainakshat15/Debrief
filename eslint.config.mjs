@@ -49,7 +49,7 @@ const featureBoundaryBlocks = featureDirs.map((key) => ({
       {
         patterns: [
           {
-            group: ['@/features/*/*', `!@/features/${key}/*`, '!@/features/*/client'],
+            group: ['@/features/*/*', `!@/features/${key}/*`, '!@/features/*/client', '!@/features/*/ui'],
             message:
               'Import another feature only through its public API (`@/features/<key>`), and declare it in manifest.dependsOn.',
           },
@@ -125,6 +125,25 @@ const eslintConfig = defineConfig([
     },
   },
   ...featureBoundaryBlocks,
+  {
+    // A feature's index.ts is its server-safe public API: jobs, the worker, seeds and scripts import it outside
+    // Next.js, where React components can't load. Components go through `<feature>/ui.ts` (or `client.ts`).
+    files: ['src/features/*/index.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['./components/*', './components', '*.tsx'],
+              allowTypeImports: true,
+              message: 'Export components from the feature ui.ts (or client.ts), not from index.ts.',
+            },
+          ],
+        },
+      ],
+    },
+  },
   {
     files: ['scripts/**/*.ts', 'src/worker/**/*.ts', '**/*.test.ts', '**/*.test.tsx', 'tests/**/*.ts'],
     rules: { 'no-console': 'off' },

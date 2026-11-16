@@ -33,7 +33,7 @@ import {
 } from '@/components/ui';
 import { toast } from '@/components/ui/toast';
 import { SUBMISSION_FILE_KINDS, type SubmissionFileKind } from '@/db/schema/assessments';
-import { DifficultyField } from '@/features/difficulty';
+import { DifficultyField } from '@/features/difficulty/ui';
 import { SubjectChapterPicker, TopicPicker, type PickerSubject } from '@/features/syllabus/client';
 import { saveAssignmentAction } from '../actions';
 import { FILE_KIND_LABELS } from '../policy';

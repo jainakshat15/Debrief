@@ -5,7 +5,6 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Avatar, Badge, Button, Card, CardBody, Checkbox, Link, Switch, Textarea, cn } from '@/components/ui';
 import { toast } from '@/components/ui/toast';
-// eslint-disable-next-line no-restricted-imports -- recording's public UI entry (see src/features/recording/ui.ts)
 import { fmtClock } from '@/features/recording/ui';
 import { answerQuestionAction, resolveQuestionAction, setVisibilityAction, suggestAnswerAction } from '../actions';
 import type { QuestionView } from '../server/service';

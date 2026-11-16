@@ -2,7 +2,7 @@ import 'server-only';
 import { Suspense, type ComponentType } from 'react';
 import { AssistantLauncher } from '@/components/shell';
 import { EmptyState } from '@/components/ui';
-import { NotificationsBell } from '@/features/notifications';
+import { NotificationsBell } from '@/features/notifications/ui';
 
 /**
  * Shell slots that other features fill. The shells render a slot only when its feature is effective

@@ -23,6 +23,5 @@ export {
 } from './server/grading';
 export { getStudentScoreByDifficulty, listTeacherQuizzes, type TeacherQuizRow } from './server/results';
 export { listStudentQuizzes, quizItemsWithVisibleResults, type StudentQuizRow } from './server/attempts';
-export { StudentScoreByDifficulty } from './components/student-score-by-difficulty';
 export { createQuizShell, loadQuiz, questionOf, setQuizQuestions } from './server/builder';
 export { QUESTION_KIND_LABELS, type QuestionData } from './schemas';

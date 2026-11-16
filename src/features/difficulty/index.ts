@@ -6,7 +6,4 @@
  * - Pure helpers: mix, overall level, balance, score accumulation.
  * Per-student data comes from `@/features/quizzes` (`getStudentScoreByDifficulty`, `<StudentScoreByDifficulty>`).
  */
-export { DifficultyField, type DifficultyFieldProps } from './components/difficulty-field';
-export { ScoreByDifficulty, type ScoreByDifficultyProps } from './components/score-by-difficulty';
-export { DifficultyBadgeIf } from './components/difficulty-badge-if';
 export * from './lib';

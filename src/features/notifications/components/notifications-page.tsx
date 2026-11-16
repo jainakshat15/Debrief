@@ -4,7 +4,7 @@ import { getStudentContext, getTeacherContext } from '@/lib/context';
 import { startOfDayInZone } from '@/lib/dates';
 import { featureDisabled } from '@/lib/errors';
 import type { FeatureKey } from '@/lib/features/keys';
-import { guardPage } from '@/features/student_portal';
+import { guardPage } from '@/features/student_portal/ui';
 import { typesFor } from '../catalog';
 import { listInbox } from '../server/inbox';
 import { loadPreferences, resolveDelivery } from '../server/preferences';

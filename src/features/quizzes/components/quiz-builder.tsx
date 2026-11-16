@@ -33,15 +33,8 @@ import {
   Textarea,
 } from '@/components/ui';
 import { toast } from '@/components/ui/toast';
-import {
-  balanceLevels,
-  DifficultyField,
-  isBalanced,
-  mixOf,
-  mixText,
-  overallLevel,
-  type DifficultyChoice,
-} from '@/features/difficulty';
+import { balanceLevels, isBalanced, mixOf, mixText, overallLevel, type DifficultyChoice } from '@/features/difficulty';
+import { DifficultyField } from '@/features/difficulty/ui';
 import { useAction } from '@/lib/actions/use-action';
 import type { ActionResult } from '@/lib/result';
 import { saveQuizAction } from '../actions';

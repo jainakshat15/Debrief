@@ -1,7 +1,7 @@
 import 'server-only';
 import type { TeacherContext } from '@/lib/context';
 import { isEnabled } from '@/lib/features';
-import { ScoreByDifficulty } from '@/features/difficulty';
+import { ScoreByDifficulty } from '@/features/difficulty/ui';
 import { getStudentScoreByDifficulty } from '../server/results';
 
 /**

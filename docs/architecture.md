@@ -94,7 +94,8 @@ debrief/
 - `components/ui` imports nothing from `lib/*` server code, `features/*` or `db/*`.
 - `lib/*` never imports from `features/*` (the registry is the only bridge, and lives in `features/`).
 - A feature may import another feature only through that feature's `index.ts` public API (server) or its
-  `client.ts` entry (client components and pure helpers), and only if it
+  `client.ts` / `ui.ts` entries (React components and client helpers). `index.ts` must never export
+  components: jobs, the worker, seeds and scripts load it outside Next.js (lint rule + `npm run check:server-entries`), and only if it
   declares it in `manifest.dependsOn` (or checks `isEnabled()` before using it — optional integrations).
 - `app/*` route files stay thin: resolve context, call a feature query, render feature components.
 - Anything that touches the database, secrets or the AI gateway carries `import 'server-only'`.

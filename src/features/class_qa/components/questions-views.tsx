@@ -1,7 +1,6 @@
 import 'server-only';
 import { MessageCircleQuestion } from 'lucide-react';
 import { Button, Card, CardBody, CardHeader, EmptyState, Link, Page, PageHeader, cn } from '@/components/ui';
-// eslint-disable-next-line no-restricted-imports -- recording's public UI entry (see src/features/recording/ui.ts)
 import { FeatureOff, tabErrorState } from '@/features/recording/ui';
 import { getStudentContext, getTeacherContext } from '@/lib/context';
 import { teacherContextForTab } from '@/features/summaries';

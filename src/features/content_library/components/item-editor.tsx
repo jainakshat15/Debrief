@@ -26,7 +26,8 @@ import {
 import { toast } from '@/components/ui/toast';
 import type { ContentBody, ContentSection, ContentType } from '@/db/schema/content';
 import { useAction } from '@/lib/actions/use-action';
-import { DifficultyField, type DifficultyChoice } from '@/features/difficulty';
+import { type DifficultyChoice } from '@/features/difficulty';
+import { DifficultyField } from '@/features/difficulty/ui';
 import { createItemAction, updateItemAction } from '../actions';
 import { CONTENT_TYPE_META } from '../lib/content-types';
 import type { ClassDTO, LibraryFlags, SyllabusDTO } from './types';
