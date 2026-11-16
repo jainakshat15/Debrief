@@ -1,13 +1,29 @@
 import type { Metadata, Viewport } from "next";
-import { Bricolage_Grotesque, Figtree, JetBrains_Mono } from "next/font/google";
+import localFont from "next/font/local";
 import { themeScript, ThemeProvider } from "@/components/ui/theme";
 import { Toaster } from "@/components/ui/toast";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import "./globals.css";
 
-const display = Bricolage_Grotesque({ variable: "--font-heading", subsets: ["latin"], display: "swap" });
-const body = Figtree({ variable: "--font-body", subsets: ["latin"], display: "swap" });
-const mono = JetBrains_Mono({ variable: "--font-code", subsets: ["latin"], display: "swap" });
+// Self-hosted variable fonts (SIL Open Font License, see ./fonts/*-LICENSE.txt): builds never fetch from Google Fonts.
+const display = localFont({
+  src: "./fonts/bricolage-grotesque-latin-wght-normal.woff2",
+  variable: "--font-heading",
+  weight: "200 800",
+  display: "swap",
+});
+const body = localFont({
+  src: "./fonts/figtree-latin-wght-normal.woff2",
+  variable: "--font-body",
+  weight: "300 900",
+  display: "swap",
+});
+const mono = localFont({
+  src: "./fonts/jetbrains-mono-latin-wght-normal.woff2",
+  variable: "--font-code",
+  weight: "100 800",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: { default: "Debrief", template: "%s · Debrief" },
