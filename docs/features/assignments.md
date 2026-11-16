@@ -46,8 +46,12 @@ Code: `src/features/assignments/` — `policy.ts` (pure rules), `schemas.ts` (zo
   again on submit (files must be the student's own, `ready`, purpose `submission`).
 - **Files** go through `@/lib/storage` (presigned PUT, then `PATCH /api/files/[id]`). `file-access.ts` lets the
   assignment's teacher read submitted files and students in the audience read the teacher's attachments.
-- **Reminders**: one click (`Remind N students`) or the scheduled `assignments.remind` job at `dueAt − N hours`
-  (dedupe key per assignment and time; skipped if the assignment changed or closed).
+- **Reminders**: one click (`Remind N students`), per row (`Remind` on the tracking page), per column (`Remind N` in the
+  class Submissions grid, before the deadline) or the scheduled `assignments.remind` job at `dueAt − N hours` (dedupe
+  key per assignment and time; skipped if the assignment changed or closed). `remindStudentsAction({ assignmentId,
+  studentIds? })`; **at most one reminder per student per assignment per day** (the teacher's day): students already
+  reminded today are skipped and counted in `alreadyReminded`. The reminder is remembered on the submission row
+  (`remindedAt`; a row with status `opened` and no `openedAt` means "not started").
 - **Deadlines in the teacher's time zone**: the deadline, late-work and extension pickers show and read times in the
   teacher's zone (`ctx.timeZone`), not the device's, and say so under the field ("Times are in Asia/Kolkata (IST)").
   `zoned-time.ts` maps an instant to a device-local "wall clock" Date for `DateTimePicker` and back
@@ -111,10 +115,23 @@ see only what's shared with them; features off → no pickers, stored values kep
 | Assignments list: header copy, filter chips, columns, Submissions meter, empty state | `/teach/assignments` | done |
 | New / Edit assignment modal | full page form (`/new`, `/[id]/edit`) | done as a page (long form; works better on phones). Fields per prototype plus draft, late policy, file limits, reminder, rubric |
 | Topics / subject / chapter pickers, study material | form | done (gated by `syllabus` / `content_library`) |
-| "Draft with AI" | — | gap: `ai_content` exposes no API for drafting an assignment (its generator makes content items only) |
-| Tracking page: chips, Instructions, KPIs, Submissions table + pills, Grade/Review/Remind, Delete confirm copy | `/teach/assignments/[id]` | done; Remind is for all missing students (one action) instead of per row; rows offer Extend |
+| "Draft with AI" | form, above the instructions | done: `DraftAssignmentButton` from `@/features/ai_content/client` (only with `ai_content` on) drafts title, instructions, marks and a rubric from the linked class or topics; nothing saved until the teacher saves |
+| Tracking page: chips, Instructions, KPIs, Submissions table + pills, Grade/Review/Remind, Delete confirm copy | `/teach/assignments/[id]` | done: per-row Remind ("Reminded today" after) plus Remind N students; rows offer Extend |
 | Grade modal | side-by-side grader page | done (plan requirement), same labels/defaults (80%), plus rubric and return for redo |
 | Student Assignments list, detail, submit/resubmit, late note, toasts | `/learn/assignments(/[id])` | done |
 | Study material on the student detail | `/learn/assignments/[id]` | done (only items the library lets the student see) |
 | My marks | `/learn/marks` | done |
-| Class tab "Submissions" grid (`#class-grades`) | class tab **Submissions** (teacher) | done: KPIs (assignments sent, average score, waiting for your grade, missed deadlines), the class’s assignments with hand-in counts and Grade, and the student × assignment grid with state, mark and total. "Assign & share" is split: assignments here (New assignment for this class), content on the Content tab |
+| Class tab "Submissions" grid (`#class-grades`) | class tab **Submissions** (teacher) | done: KPIs (assignments sent, average score, waiting for your grade, missed deadlines), the class’s assignments with hand-in counts and Grade, and the student × assignment grid with state, mark and total, plus the summary (Read, `summaries` on) and every item
+shared for the class (Done / Opened, `content_library` on; quizzes also need `quizzes`) from `server/class-progress.ts`,
+and a "Work done" footer with per-column % and "Remind N". "Assign & share" is split: assignments here (New assignment for this class), content on the Content tab |
+
+## Plan 12 additions (parity group B)
+
+- **Draft with AI** (`ai_content`): see `docs/features/ai_content.md#draft-an-assignment`. The form shows the button
+  only when `formOptions(ctx).aiDraft` (= `ai_content` effective).
+- **Summary read**: a student opening a published summary records the usage event `summaries.summary_read`
+  (`{ classId }`, once per student and class; `recordSummaryRead` from `@/features/scheduling`, called by the class
+  page). `classCompletion` reads it for the grid's summary column.
+- Tests: `parity-b.integration.test.ts` (per-row remind, dedupe per day and the next day, bulk skips who was reminded,
+  unknown student / other tenant → NOT_FOUND, off → FEATURE_DISABLED; grid summary + content columns, each hidden when
+  its feature is off, other teacher's class empty). E2E: `tests/e2e/parity-b-assignments.spec.ts`.

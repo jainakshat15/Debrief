@@ -19,6 +19,17 @@ teacher to review; nothing reaches students until they share it.
   History is kept on the item.
 - **Quiz builder helpers**: "Add questions with AI" (not saved until the teacher saves) and "Regenerate" one question.
 
+## Draft an assignment
+
+`draftAssignment(ctx, { classId?, topicIds, difficulty?, kind, marks? })` (`server/draft-assignment.ts`, action
+`draftAssignmentAction`, client entry `@/features/ai_content/client` → `DraftAssignmentButton`) writes a draft
+assignment — title, instructions (Tasks / Submit / Marking), marks and a rubric suggestion whose points add up to the
+marks (`fitRubric`) — from a class the teacher taught (`classMaterial`) or syllabus topics (`topicMaterial`).
+`kind`: practice problems, written answer or small project. Keeps the marks the teacher set; difficulty only with
+`difficulty` on. Nothing is saved: the assignment form fills the draft in for review. Task `ai_content.draft_assignment`,
+feature `ai_content` (metered, budget-guarded by `@/lib/ai`); in dev/e2e with the fake provider an offline fixture
+writes a plausible draft. Gated by `ai_content` (action and button). Tests: `draft-assignment.integration.test.ts`.
+
 ## Validation and repair
 
 All calls go through `@/lib/ai` `generateObject` with zod schemas (`schemas.ts`), feature `ai_content`, the teacher's

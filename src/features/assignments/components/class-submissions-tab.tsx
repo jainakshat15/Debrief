@@ -290,7 +290,7 @@ export async function ClassSubmissionsTab({ classId, orgId }: { classId: string;
                     <TableCell key={a.id}>
                       <span className="flex flex-wrap items-center gap-2">
                         <span className="text-small tabular">{pct(handed, given.length)}</span>
-                        {a.status === 'shared' && toRemind.length > 0 && (
+                        {a.status === 'shared' && (!a.dueAt || a.dueAt > now) && toRemind.length > 0 && (
                           <RemindButton
                             id={a.id}
                             owing={toRemind.length}

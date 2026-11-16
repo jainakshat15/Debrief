@@ -145,7 +145,7 @@ export function RowMaterial({
             loadingText="Uploading…"
             aria-label={`Attach pre-class material to ${label}`}
           >
-            Attach material
+            Attach PDF
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start">

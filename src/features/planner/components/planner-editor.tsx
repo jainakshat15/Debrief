@@ -330,8 +330,8 @@ export function PlannerEditor({ data }: { data: PlannerData }) {
       ) : (
         <Card>
           <CardBody className="grid gap-4">
-            <div className="grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto] items-end gap-3 max-md:grid-cols-1">
-              <Field label="Plan name" required error={nameError}>
+            <div className="grid grid-cols-[minmax(0,1.2fr)_minmax(0,11rem)_minmax(0,1.3fr)] items-start gap-3 max-lg:grid-cols-[minmax(0,11rem)_minmax(0,1fr)] max-sm:grid-cols-1">
+              <Field label="Plan name" required error={nameError} className="max-lg:col-span-full">
                 <Input
                   value={name}
                   onChange={(e) => {
@@ -343,7 +343,7 @@ export function PlannerEditor({ data }: { data: PlannerData }) {
                   maxLength={120}
                 />
               </Field>
-              <div className="grid grid-cols-[minmax(0,10rem)_minmax(0,1fr)] gap-3 max-sm:grid-cols-1">
+              <div className="contents">
                 <Field label="Video platform">
                   <Select
                     aria-label="Video platform"
@@ -379,7 +379,7 @@ export function PlannerEditor({ data }: { data: PlannerData }) {
                   />
                 </Field>
               </div>
-              <div className="flex flex-wrap gap-2">
+              <div className="col-span-full flex flex-wrap gap-2">
                 <Button iconLeft={<Layers aria-hidden />} onClick={() => setFillOpen(true)}>
                   Fill from chapter
                 </Button>
@@ -484,8 +484,10 @@ export function PlannerEditor({ data }: { data: PlannerData }) {
             )}
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="flex items-center gap-2 text-small text-ink-3">
-                <Mail aria-hidden className="size-4" /> Scheduling creates each class and sends calendar
-                invites to every student.
+                <Mail aria-hidden className="size-4 shrink-0" />
+                {meetingUrl && !linkError
+                  ? `Scheduling creates each class with your ${platform === 'other' ? 'meeting' : platformOption(platform).label} link and sends calendar invites to every student.`
+                  : 'Scheduling creates each class and sends calendar invites to every student.'}
               </p>
               <div className="flex flex-wrap gap-2">
                 <Button

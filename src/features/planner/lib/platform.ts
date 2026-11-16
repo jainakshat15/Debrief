@@ -1,4 +1,4 @@
-import { detectMeetingPlatform, isSupportedMeetingUrl } from '@/lib/recall/meeting-url';
+import { detectMeetingPlatform } from '@/lib/recall/meeting-url';
 import type { PlanPlatform } from '../types';
 
 /** The plan's video platform picker (pure, isomorphic): labels, link hints and validation. */
@@ -54,7 +54,8 @@ export function meetingLinkProblem(platform: PlanPlatform, url: string): string 
   if (!/^https:\/\/\S+$/i.test(v)) return 'Paste a full https:// meeting link.';
   if (platform === 'other') return null;
   const opt = platformOption(platform);
-  if (detectMeetingPlatform(v) !== platform || !isSupportedMeetingUrl(v)) {
+  // The host decides (links vary: personal rooms, vanity URLs); the recording bot checks the full format itself.
+  if (detectMeetingPlatform(v) !== platform) {
     return `That isn’t a ${opt.label} meeting link (like ${opt.example}). Paste the link from ${opt.label}, or pick another platform.`;
   }
   return null;
