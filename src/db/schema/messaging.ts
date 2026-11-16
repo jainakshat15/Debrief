@@ -15,6 +15,8 @@ import { batches, students } from './batches';
 import { classes } from './classes';
 import { notifications } from './ops';
 import { organizations } from './orgs';
+import { transcriptSegments } from './recordings';
+import { newId } from '../../lib/ids';
 import { createdAt, idPk, timestamps, tstz } from './_shared';
 
 /**
@@ -223,4 +225,42 @@ export const classQuestionReplies = pgTable(
     ...timestamps(),
   },
   (t) => [index('class_question_replies_question_idx').on(t.questionId)],
+);
+
+export const TRANSCRIPT_COMMENT_AUTHOR_ROLES = ['teacher', 'student'] as const;
+export type TranscriptCommentAuthorRole = (typeof TRANSCRIPT_COMMENT_AUTHOR_ROLES)[number];
+
+/**
+ * class_qa: a comment on one transcript line. Comments on the same line form a thread that everyone who can see the
+ * class's shared summary reads (the teacher + students of the audience batches), as in the prototype. `tcm_…` ids
+ * (no prefix in the platform id registry yet).
+ */
+export const transcriptComments = pgTable(
+  'transcript_comments',
+  {
+    id: text()
+      .primaryKey()
+      .$defaultFn(() => `tcm_${newId('cq').slice(3)}`),
+    orgId: text()
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    classId: text()
+      .notNull()
+      .references(() => classes.id, { onDelete: 'cascade' }),
+    segmentId: text()
+      .notNull()
+      .references(() => transcriptSegments.id, { onDelete: 'cascade' }),
+    /** Copy of the line's start (timeline markers without a join). */
+    atSec: real().notNull(),
+    authorId: text().references(() => users.id, { onDelete: 'set null' }),
+    authorRole: text().$type<TranscriptCommentAuthorRole>().notNull(),
+    /** Roster id when a student wrote it. */
+    studentId: text().references(() => students.id, { onDelete: 'set null' }),
+    body: text().notNull(),
+    ...timestamps(),
+  },
+  (t) => [
+    index('transcript_comments_class_idx').on(t.classId, t.atSec),
+    index('transcript_comments_segment_idx').on(t.segmentId),
+  ],
 );

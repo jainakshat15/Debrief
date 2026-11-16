@@ -14,6 +14,7 @@ import { students } from './batches';
 import { classes } from './classes';
 import { organizations } from './orgs';
 import { files } from './ops';
+import { newId } from '../../lib/ids';
 import { idPk, recordingSourceEnum, timestamps, tstz } from './_shared';
 
 /** Feature `recording` (recordings, transcript_segments, participants) and `attendance` (attendance). */
@@ -158,6 +159,33 @@ export const transcriptSegments = pgTable(
     uniqueIndex('transcript_segments_recording_seq_uq').on(t.recordingId, t.seq),
     index('transcript_segments_class_start_idx').on(t.classId, t.startSec),
   ],
+);
+
+/**
+ * Who talked when: one row per speaking turn from Recall's speaker timeline (more precise than transcript lines,
+ * which miss short or untranscribed speech). Recordings without a timeline (uploads, older imports) fall back to
+ * the transcript segments. `spk_…` ids (no prefix in the platform id registry yet).
+ */
+export const speakerTurns = pgTable(
+  'speaker_turns',
+  {
+    id: text()
+      .primaryKey()
+      .$defaultFn(() => `spk_${newId('seg').slice(4)}`),
+    orgId: text()
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    recordingId: text()
+      .notNull()
+      .references(() => recordings.id, { onDelete: 'cascade' }),
+    classId: text()
+      .notNull()
+      .references(() => classes.id, { onDelete: 'cascade' }),
+    participantId: text().references(() => participants.id, { onDelete: 'cascade' }),
+    startSec: real().notNull(),
+    endSec: real().notNull(),
+  },
+  (t) => [index('speaker_turns_recording_idx').on(t.recordingId, t.startSec)],
 );
 
 export const ATTENDANCE_STATUSES = ['present', 'late', 'absent', 'excused'] as const;
