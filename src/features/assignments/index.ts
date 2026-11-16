@@ -6,3 +6,10 @@ export { manifest } from './manifest';
 export { gradingQueue, workToGradeSummary, type GradingQueueItem } from './server/grading';
 export { workState, submissionWindow, applyLatePenalty, type WorkState } from './policy';
 export { listStudentWork, studentAssignment, studentMarks } from './server/student';
+export {
+  classWorkGrid,
+  listAssignmentOverview,
+  type AssignmentOverviewRow,
+  type ClassWorkCell,
+  type ClassWorkGrid,
+} from './server/overview';

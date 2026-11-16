@@ -739,6 +739,7 @@ export function QuizBuilder({
                           />
                           <div className="flex items-center gap-2 pl-7">
                             <Slider
+                              className="flex-1"
                               aria-label={`Weight for ${o.name}`}
                               min={0}
                               max={100}
@@ -877,7 +878,8 @@ export function QuizBuilder({
         </aside>
       </div>
 
-      <div className="sticky bottom-[calc(var(--mob-bottom)+8px)] z-(--z-sticky) flex flex-wrap justify-end gap-2 rounded-md border border-line bg-surface p-2 shadow-md md:hidden">
+      {/* mr-16 keeps the bar clear of the Assistant button that floats bottom-right on phones. */}
+      <div className="sticky bottom-[calc(var(--mob-bottom)+8px)] z-(--z-sticky) mr-16 flex flex-wrap justify-end gap-2 rounded-md border border-line bg-surface p-2 shadow-md md:hidden">
         <Button size="sm" iconLeft={<Play />} onClick={openPreview}>
           Preview
         </Button>

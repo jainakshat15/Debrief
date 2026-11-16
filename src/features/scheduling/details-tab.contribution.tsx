@@ -18,6 +18,7 @@ import { getStudentContext, getTeacherContext } from '@/lib/context';
 import { formatDate, formatDateTime, formatRelative } from '@/lib/dates';
 import { isEnabled } from '@/lib/features';
 import type { ClassTabProps } from '@/lib/features/types';
+import { ClassGlance, ClassSharedWithYou } from '@/features/student_portal';
 import { InviteMoreButton, JoinButton, RsvpButtons } from './components/class-islands';
 import { PLATFORM_LABEL, timeRange } from './components/class-bits';
 import { getClass, scheduleFormOptions, type ClassDetail } from './server/queries';
@@ -144,9 +145,14 @@ async function StudentOverview({ classId }: { classId: string }) {
   const ctx = await getStudentContext();
   const c = await getClass(ctx, classId);
   const upcoming = c.phase === 'upcoming';
+  const ref = { classId: c.id, orgId: c.orgId, teacherId: c.teacherId };
+  // What the student has to do leads once the class happened; before it, the joining card comes first.
+  const shared = <ClassSharedWithYou ctx={ctx} c={ref} />;
   return (
     <Grid cols="main" gap="md" align="start">
-      <Card>
+      <Stack gap="md">
+        {!upcoming && shared}
+        <Card>
         <CardHeader title={upcoming ? 'Upcoming class' : 'About this class'} />
         <CardBody>
           <Stack gap="md">
@@ -165,8 +171,11 @@ async function StudentOverview({ classId }: { classId: string }) {
             {c.description && <p className="whitespace-pre-wrap text-small text-ink-2">{c.description}</p>}
           </Stack>
         </CardBody>
-      </Card>
+        </Card>
+        {upcoming && shared}
+      </Stack>
       <Stack gap="md">
+        <ClassGlance ctx={ctx} c={ref} teacherName={c.teacherName} summaryHref={`/learn/classes/${c.id}?tab=summary`} />
         <Card>
           <CardHeader title="Teacher" />
           <CardBody>

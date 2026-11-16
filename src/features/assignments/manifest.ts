@@ -31,6 +31,15 @@ export const manifest = {
       },
     ],
   },
+  classTabs: [
+    {
+      id: 'assignments.assignments-student',
+      label: 'Assignments',
+      order: 45,
+      audience: 'student',
+      component: () => import('./class-tab-student.contribution'),
+    },
+  ],
   dashboardWidgets: [
     {
       id: 'assignments.work-to-grade',

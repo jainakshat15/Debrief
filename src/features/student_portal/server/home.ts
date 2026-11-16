@@ -55,6 +55,8 @@ export interface DueItem {
   overdue: boolean;
   marks: number | null;
   teacherName: string;
+  /** The class the work belongs to (assignments set from a class). */
+  classTitle: string | null;
   href: string;
   /** Extra state worth a badge: a redo the teacher asked for, or a quiz the student already started. */
   note: 'redo' | 'in_progress' | null;
@@ -79,7 +81,7 @@ export const dueWork = cache(async (ctx: StudentContext, now: Date = new Date())
     quizOk.size ? listStudentQuizzes(ctx) : Promise.resolve([]),
   ]);
   const out: DueItem[] = [];
-  for (const { assignment: a, submission, state, teacherName } of work) {
+  for (const { assignment: a, submission, state, teacherName, classTitle } of work) {
     if (a.status !== 'published' || !OPEN_WORK.has(state)) continue;
     if (!asgOk.has(ownerKey({ teacherId: a.teacherId, orgId: a.orgId }))) continue;
     const due = submission?.extendedDueAt ?? a.dueAt;
@@ -91,6 +93,7 @@ export const dueWork = cache(async (ctx: StudentContext, now: Date = new Date())
       overdue: due !== null && due.getTime() < now.getTime(),
       marks: a.marks,
       teacherName,
+      classTitle: classTitle ?? null,
       href: `/learn/assignments/${a.id}`,
       note: state === 'returned' ? 'redo' : null,
     });
@@ -106,6 +109,7 @@ export const dueWork = cache(async (ctx: StudentContext, now: Date = new Date())
       overdue: false,
       marks: q.totalMarks,
       teacherName: q.teacherName,
+      classTitle: null,
       href: q.inProgressAttemptId
         ? `/learn/quizzes/${q.itemId}/take/${q.inProgressAttemptId}`
         : `/learn/quizzes/${q.itemId}`,

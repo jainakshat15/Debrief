@@ -29,6 +29,11 @@ export interface CalendarEvent {
   href?: string;
   /** Short status text shown with the event (e.g. "Live", "Recorded"). */
   status?: string;
+  /**
+   * A deadline (a moment, not a slot): the month chip reads "Due: <title>" in an outline, the week grid lists it in a
+   * "Due" row above the hours, the agenda shows "Due" instead of a duration.
+   */
+  due?: boolean;
 }
 
 export type WeekStart = 0 | 1 | 2 | 3 | 4 | 5 | 6;

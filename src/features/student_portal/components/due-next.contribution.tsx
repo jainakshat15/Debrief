@@ -41,7 +41,7 @@ export default async function DueNext(_props: StudentHomeWidgetProps) {
                 </span>
               }
               title={d.title}
-              description={`${d.kind === 'quiz' ? 'Quiz' : 'Assignment'} · ${d.teacherName}`}
+              description={[d.kind === 'quiz' ? 'Quiz' : 'Assignment', d.classTitle, d.teacherName].filter(Boolean).join(' · ')}
               trailing={
                 <>
                   {d.note === 'redo' && <Badge tone="warning">Redo requested</Badge>}
