@@ -11,6 +11,7 @@ Updated 2026-11-14.
   - K (content_library, ai_content, quizzes, difficulty): MERGED.
   - C (scheduling, syllabus, planner): MERGED. `@/features/<key>/client` entries now allowed (syllabus pickers moved).
   - R (recording, attendance, summaries, class_qa): MERGED. Class status machine unified (scheduling owns CLASS_TRANSITIONS); scheduling queues `recording.schedule-bot` on create/reschedule/cancel.
+- Phase 4: e2e + feature matrix + parity audit MERGED (docs/parity.md; 188 e2e passed on the branch). Final master: typecheck + lint + 900 tests green.
 - Phase 4: review fixes MERGED (20 high/medium findings fixed with regression tests; see docs/review/2026-11-15-security-correctness-review.md). Master: typecheck + lint + 803 tests green. E2E/parity agent still running.
 - Phase 3: MERGED — AI assistant; platform to-dos (agent H). Combined: typecheck + lint + 749 tests green.
 - Next: merge each branch, drop per-branch `drizzle/0001_*` migrations and regenerate one, run check/build/seed;
@@ -61,3 +62,12 @@ Updated 2026-11-14.
 42. toSSE generic event type; fake provider unique tool-call ids; AssistantLauncher header action/subtitle props (assistant agent requests).
 43. Assistant Change opens only simple fields — expose prefilled feature forms by URL so Change can open them.
 44. Remaining usage events: recording.completed / attendance.present / class_qa.question_asked — verify R emits them (R said yes).
+
+## Remaining (known, by decision or external dependency)
+- Docker images/compose not run here (Docker Desktop not running); compose files validate with `docker compose config`.
+- Real OpenRouter / Recall / Resend / S3 / Google need keys; all are behind interfaces with fakes for dev and tests.
+- Speech-to-text provider for uploaded recordings (Transcriber interface; fails clearly in production).
+- Product decisions: lowering marks after grading; attendance minutes across two devices; per-teacher digest time;
+  reminders honouring extensions.
+- Prototype gaps listed in docs/parity.md (class-by-class charts, Draft with AI for assignments, per-row Remind,
+  planner PDFs, speaker lanes, per-line transcript comments, Q&A cards in class chats, student progress bars).
