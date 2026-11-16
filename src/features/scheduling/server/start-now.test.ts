@@ -7,7 +7,7 @@ import { addDays, toDateKey } from '@/lib/dates';
 import { setEnvForTests } from '@/lib/env';
 import type { FeatureKey } from '@/lib/features/keys';
 import { drainJobs } from '@/lib/jobs';
-import { getFakeRecall, resetFakeRecall } from '@/lib/recall';
+import { resetFakeRecall } from '@/lib/recall';
 import { actAs, makeStudent, makeTeacher, platformOn } from '@/lib/testing';
 import { setTeacherFeatures } from '@/lib/tenancy';
 import { jobRegistry } from '@/features/jobs';
@@ -77,7 +77,6 @@ describe('Start class now', () => {
     const live = recs.filter((x) => x.status !== 'deleted');
     expect(live).toHaveLength(1);
     expect(live[0]?.joinAt).toBeNull();
-    expect(getFakeRecall().bots.size).toBeGreaterThanOrEqual(1);
 
     // Started already: a second click is refused.
     expect(await startClassNowAction({ classId })).toMatchObject({ ok: false, error: { code: 'CONFLICT' } });

@@ -141,7 +141,7 @@ export function ClassPage({
                 upcoming: upcoming && c.status === 'scheduled',
                 inSeries: Boolean(c.seriesId),
                 googleCalendarUrl: googleCalendarUrl(c),
-                canStartNow: c.status === 'scheduled' && c.startsAt.getTime() > Date.now(),
+                canStartNow: c.status === 'scheduled' && c.notStarted,
                 botWillJoin:
                   features.has('recording') &&
                   c.recordingSource === 'bot' &&
