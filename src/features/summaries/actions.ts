@@ -7,6 +7,7 @@ import {
   actionItemDoneSchema,
   actionItemRefSchema,
   addActionItemSchema,
+  classIdentitySchema,
   classRefSchema,
   publishSchema,
   regenerateSchema,
@@ -22,9 +23,19 @@ import {
   restoreVersion,
   submitReview,
   unpublishSummary,
+  updateClassIdentity,
   updateSummaryText,
   updateTopic,
 } from './server/service';
+
+/** Quick review step 1 "Who and what was this class?" (syllabus on; saved through scheduling's updateClass). */
+export const updateClassIdentityAction = defineAction({
+  name: 'summaries.updateClassIdentity',
+  auth: 'teacher',
+  feature: 'summaries',
+  input: classIdentitySchema,
+  handler: async (input, ctx) => updateClassIdentity(ctx, input),
+});
 
 export const submitReviewAction = defineAction({
   name: 'summaries.submitReview',

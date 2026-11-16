@@ -26,6 +26,7 @@ import { fmtClock, fmtMinutes, parseClock } from '@/features/recording/ui';
 import { submitReviewAction } from '../actions';
 import { CONTENT_TYPE_OPTIONS, EMPHASIS_CHIPS, SECTION_OPTIONS } from '../schemas';
 import type { TeacherSummaryData } from '../server/service';
+import { ClassIdentityStep } from './class-identity-step';
 
 type Mode = 'auto' | 'check' | 'manual';
 type Difficulty = 'easy' | 'medium' | 'hard' | 'mixed';
@@ -158,12 +159,19 @@ export function QuickReview({ data, onCancel }: { data: TeacherSummaryData; onCa
   };
 
   const capture = data.capture;
+  // Step 1 only before the first review (the class's details are fixed once the summary is written).
+  const s0 = data.cls.status === 'needs_review' ? 1 : 0;
   const totalTalk = capture?.speakers.reduce((s, x) => s + x.talkSec, 0) || 1;
 
   return (
     <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
       <div className="grid gap-4">
-        <Step n={1} title="How should we find the topics?" info="Topics split the recording into parts, each with its own summary and link to your syllabus. Let AI decide is quickest; pick another option if the AI often gets your topics wrong.">
+        {s0 === 1 && (
+          <Step n={1} title="Who and what was this class?" hint="We filled this in from the class. Change it if it’s wrong.">
+            <ClassIdentityStep data={data} />
+          </Step>
+        )}
+        <Step n={1 + s0} title="How should we find the topics?" info="Topics split the recording into parts, each with its own summary and link to your syllabus. Let AI decide is quickest; pick another option if the AI often gets your topics wrong.">
           <div className="grid gap-2 sm:grid-cols-3" role="radiogroup" aria-label="How to find topics">
             {MODES.map((m) => (
               <button
@@ -316,7 +324,7 @@ export function QuickReview({ data, onCancel }: { data: TeacherSummaryData; onCa
           )}
         </Step>
 
-        <Step n={2} title="Anything the AI should emphasise?" hint="Optional. Used for the summary, action items and content." info="Tell the AI what matters most, like a common mistake or an upcoming exam. The chips add common requests to your note.">
+        <Step n={2 + s0} title="Anything the AI should emphasise?" hint="Optional. Used for the summary, action items and content." info="Tell the AI what matters most, like a common mistake or an upcoming exam. The chips add common requests to your note.">
           <Textarea aria-label="Notes for the AI" value={notes} maxLength={2000} placeholder="e.g. Focus on the visited-set bug. Mention it's on the mid-term." onChange={(e) => setNotes(e.target.value)} />
           <div className="flex flex-wrap gap-2">
             {EMPHASIS_CHIPS.map((c) => (
@@ -331,7 +339,7 @@ export function QuickReview({ data, onCancel }: { data: TeacherSummaryData; onCa
           </div>
         </Step>
 
-        <Step n={3} title="What should this class include?" hint="Students only ever see sections you keep and share. You can change this later.">
+        <Step n={3 + s0} title="What should this class include?" hint="Students only ever see sections you keep and share. You can change this later.">
           <div className="grid gap-2">
             {SECTION_OPTIONS.map((s) => (
               <CheckboxCard
@@ -351,7 +359,7 @@ export function QuickReview({ data, onCancel }: { data: TeacherSummaryData; onCa
         </Step>
 
         {data.features.aiContent && (
-          <Step n={4} title="Create learning content now?" hint="Made from the topics above, ready to review before you assign it.">
+          <Step n={4 + s0} title="Create learning content now?" hint="Made from the topics above, ready to review before you assign it.">
             {contentOn ? (
               <div className="grid gap-4">
                 <div className="flex flex-wrap gap-4">

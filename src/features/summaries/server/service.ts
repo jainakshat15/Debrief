@@ -33,6 +33,8 @@ import {
   type SegmentView,
   type SpeakerLane,
 } from '@/features/recording';
+import { updateClass } from '@/features/scheduling';
+import { getSyllabusPickerData, type SyllabusPickerData } from '@/features/syllabus';
 import type { StudentContext, TeacherContext } from '@/lib/context';
 import { getDb, inOrg, withTransaction } from '@/lib/db';
 import { AppError, notFound } from '@/lib/errors';
@@ -197,6 +199,13 @@ export interface TeacherSummaryData {
   capture: ReviewCapture | null;
   questions: QuestionMarker[];
   features: { aiContent: boolean; difficulty: boolean; classQa: boolean; syllabus: boolean };
+  /** Quick review step 1 "Who and what was this class?": the class's syllabus place (pickers only with syllabus on). */
+  identity: {
+    subjectId: string | null;
+    chapterId: string | null;
+    topicIds: string[];
+    picker: SyllabusPickerData | null;
+  };
 }
 
 export function sectionsOf(s: ClassSections | null): Required<ClassSections> {
@@ -347,7 +356,39 @@ export async function getTeacherSummary(ctx: TeacherContext, classId: string): P
       classQa: isEnabled(ctx, 'class_qa'),
       syllabus: isEnabled(ctx, 'syllabus'),
     },
+    identity: {
+      subjectId: cls.subjectId,
+      chapterId: cls.chapterId,
+      topicIds: cls.plannedTopicIds,
+      // Optional integration: summaries does not depend on syllabus.
+      picker: isEnabled(ctx, 'syllabus') && cls.status === 'needs_review' ? await getSyllabusPickerData(ctx) : null,
+    },
   };
+}
+
+/**
+ * Quick review step 1: corrects the class's subject, chapter and planned topics through scheduling's public
+ * `updateClass` (which validates them against the workspace's syllabus and keeps the other fields as they are).
+ */
+export async function updateClassIdentity(
+  ctx: TeacherContext,
+  input: { classId: string; subjectId: string | null; chapterId: string | null; topicIds: string[] },
+) {
+  requireFeature(ctx, 'summaries');
+  requireFeature(ctx, 'syllabus');
+  const cls = await loadTeacherClass(ctx, input.classId);
+  if (cls.status !== 'needs_review') throw new AppError('CONFLICT', { message: 'This class has already been reviewed.' });
+  await updateClass(ctx, {
+    classId: cls.id,
+    title: cls.title,
+    description: cls.description ?? undefined,
+    meetingUrl: cls.meetingUrl ?? undefined,
+    aiContext: cls.aiContext ?? undefined,
+    subjectId: input.subjectId,
+    chapterId: input.chapterId,
+    topicIds: input.topicIds,
+  });
+  return { ok: true };
 }
 
 export interface ReviewInput {

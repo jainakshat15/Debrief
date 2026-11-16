@@ -250,6 +250,7 @@ export async function classChatCards(ctx: TeacherContext | StudentContext, class
   let canSeeComments = true;
   try {
     if (ctx.kind === 'teacher') {
+      if (!ctx.features.has('class_qa')) return [];
       cls = await loadTeacherClass(ctx, classId);
       if (!(await isFeatureEnabledFor({ teacherId: cls.teacherId, orgId: cls.orgId }, 'class_qa'))) return [];
     } else {

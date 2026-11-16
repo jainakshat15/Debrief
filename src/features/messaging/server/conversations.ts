@@ -25,6 +25,9 @@ import { logger } from '@/lib/logger';
 import { track } from '@/lib/usage';
 import { markReadByKey, notifyUsers } from '@/features/notifications';
 import { deliverToStudents } from '@/features/student_portal';
+// Optional integration: class_qa questions and transcript comments as cards in class chats (class_qa checks its own
+// switch for the class's teacher and returns [] when it is off).
+import { classChatCards, type ClassChatCard } from '@/features/class_qa';
 import { clock } from '../format';
 import {
   assertConversationFeature,
@@ -111,6 +114,8 @@ export interface ConversationDetail {
   seenBy: { lastReadAt: string | null; userId: string }[];
   canRename: boolean;
   canManageMembers: boolean;
+  /** Class chats: the class's questions and transcript comment threads (class_qa on), shown as cards. */
+  cards: ClassChatCard[];
 }
 
 // ---------------------------------------------------------------- listing
@@ -562,6 +567,7 @@ export async function getConversation(
     seenBy: others.map((m) => ({ userId: m.userId, lastReadAt: m.lastReadAt?.toISOString() ?? null })),
     canRename: role === 'teacher' && conv.kind !== 'direct',
     canManageMembers: role === 'teacher' && conv.kind === 'group',
+    cards: conv.kind === 'class' && conv.classId ? await classChatCards(ctx, conv.classId) : [],
   };
 }
 

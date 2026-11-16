@@ -137,6 +137,19 @@ export function Messenger({ as, timeZone, initial, initialConversationId, option
     }
   }, POLL_MS);
 
+  const refreshChat = useCallback(async () => {
+    const id = selectedRef.current;
+    if (!id) return;
+    try {
+      const data = await fetchPoll(id, messages.at(-1)?.createdAt);
+      if (selectedRef.current !== id) return;
+      if (data.conversation) setDetail(data.conversation);
+      if (data.messages.length) setMessages((prev) => mergeMessages(prev, data.messages));
+    } catch {
+      // The next poll retries.
+    }
+  }, [fetchPoll, messages]);
+
   const refreshList = useCallback(async () => {
     try {
       const data = await fetchPoll(null);
@@ -271,6 +284,7 @@ export function Messenger({ as, timeZone, initial, initialConversationId, option
               infoOpen={infoOpen}
               onToggleInfo={() => setInfoOpen((v) => !v)}
               onBack={() => void openChat(null)}
+              onRefresh={() => void refreshChat()}
               onRetry={() => void openChat(selectedId)}
               onSent={(m) => {
                 setMessages((prev) => mergeMessages(prev, [m]));
