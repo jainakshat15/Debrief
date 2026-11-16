@@ -12,3 +12,13 @@ export {
   questionInbox,
   type QuestionView,
 } from './server/service';
+export {
+  classChatCards,
+  threadsForStudentClass,
+  threadsForTeacherClass,
+  type ChatCommentsCard,
+  type ChatQuestionCard,
+  type ClassChatCard,
+  type CommentThreads,
+  type CommentView,
+} from './server/comments';

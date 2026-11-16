@@ -5,7 +5,10 @@ import { AutoRefresh, FeatureOff, LiveStatusCard, platformLabel, tabErrorState }
 import { teacherContextForTab } from '@/features/recording';
 import { getStudentContext } from '@/lib/context';
 import { isEnabled } from '@/lib/features/engine';
+import { threadsForStudentClass, threadsForTeacherClass } from '@/features/class_qa';
+import { studentDueItems } from '../server/due';
 import { getStudentSummary, getTeacherSummary } from '../server/service';
+import { DueStrip } from './due-strip';
 import { QuickReview } from './quick-review';
 import { SummaryWorkspace } from './summary-workspace';
 import { TeacherSummary } from './teacher-summary';
@@ -113,10 +116,15 @@ export async function TeacherSummaryTab({ classId, orgId }: { classId: string; o
       </div>
     );
   }
+  // Optional integration: per-line transcript comments when class_qa is on.
+  const comments =
+    isEnabled(ctx, 'class_qa') && data.recording
+      ? await load(() => threadsForTeacherClass(ctx, classId)).then((r) => (r.ok ? { threads: r.data } : null))
+      : null;
   return (
     <>
       {s.status === 'generating' && <AutoRefresh ms={3000} />}
-      <TeacherSummary data={data} timeZone={ctx.timeZone} />
+      <TeacherSummary data={data} timeZone={ctx.timeZone} comments={comments} />
     </>
   );
 }
@@ -129,6 +137,13 @@ export async function StudentSummaryTab({ classId }: { classId: string }) {
   if (d.status === 'not_shared') {
     return <EmptyState icon={<Sparkles />} title="Not shared yet" description={`${d.teacherFirstName} shares the summary after reviewing the class.`} />;
   }
+  const ctx = await getStudentContext();
+  const [due, threads] = await Promise.all([
+    load(() => studentDueItems(ctx, classId)),
+    // threadsForStudentClass re-checks class_qa (student side) and that the summary is shared with this student.
+    d.recording ? load(() => threadsForStudentClass(ctx, classId)) : Promise.resolve(null),
+  ]);
+  const comments = threads?.ok && threads.data.canComment ? { threads: threads.data.threads } : null;
   return (
     <SummaryWorkspace
       classId={d.classId}
@@ -145,6 +160,8 @@ export async function StudentSummaryTab({ classId }: { classId: string }) {
           : null
       }
       generatingSection={null}
+      comments={comments}
+      strip={due.ok ? <DueStrip items={due.data} timeZone={ctx.timeZone} /> : null}
       canAsk={d.canAsk && !!d.recording}
       teacherFirstName={d.teacherFirstName}
     />

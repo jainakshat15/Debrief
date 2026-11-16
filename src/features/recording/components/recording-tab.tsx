@@ -185,6 +185,7 @@ export async function TeacherRecordingTab({ classId, orgId }: { classId: string;
         stageLabel={stageLabel}
         downloadUrl={data.playback.downloadUrl}
         speakers={data.participants}
+        lanes={data.lanes}
         teacher
         belowPlayer={
           <details className="group rounded-md border border-line bg-surface p-3">

@@ -5,6 +5,7 @@ import {
   classes,
   participants,
   recordings,
+  speakerTurns,
   transcriptSegments,
 } from '@/db/schema';
 import type { StudentContext, TeacherContext } from '@/lib/context';
@@ -129,6 +130,75 @@ export async function loadParticipants(recordingId: string): Promise<Participant
   }));
 }
 
+/** One lane of "Who talked when": a speaker and the spans they talked (seconds into the recording). */
+export interface SpeakerLane {
+  key: string;
+  name: string;
+  role: 'teacher' | 'student' | 'guest';
+  talkSec: number;
+  turns: [number, number][];
+}
+
+/** Joins turns closer than `gapSec` so a lane stays light to render (pure). */
+export function mergeTurns(turns: readonly [number, number][], gapSec = 1.5): [number, number][] {
+  const sorted = [...turns].sort((a, b) => a[0] - b[0]);
+  const out: [number, number][] = [];
+  for (const [s, e] of sorted) {
+    const last = out[out.length - 1];
+    if (last && s - last[1] <= gapSec) last[1] = Math.max(last[1], e);
+    else out.push([s, e]);
+  }
+  return out;
+}
+
+/**
+ * "Who talked when" lanes, teacher first then by talk time. From the speaker timeline (`speaker_turns`) when the
+ * import had one, else from the transcript lines. People who never spoke get no lane.
+ */
+export async function loadSpeakerLanes(recordingId: string): Promise<SpeakerLane[]> {
+  const db = getDb();
+  const [people, turns] = await Promise.all([
+    db.select().from(participants).where(eq(participants.recordingId, recordingId)),
+    db
+      .select({ participantId: speakerTurns.participantId, startSec: speakerTurns.startSec, endSec: speakerTurns.endSec })
+      .from(speakerTurns)
+      .where(eq(speakerTurns.recordingId, recordingId))
+      .orderBy(asc(speakerTurns.startSec)),
+  ]);
+  const spans = new Map<string, { name: string; participantId: string | null; turns: [number, number][] }>();
+  if (turns.length) {
+    for (const t of turns) {
+      const key = t.participantId ?? 'unknown';
+      const p = people.find((x) => x.id === t.participantId);
+      const lane = spans.get(key) ?? { name: p?.name ?? 'Speaker', participantId: t.participantId, turns: [] };
+      lane.turns.push([t.startSec, t.endSec]);
+      spans.set(key, lane);
+    }
+  } else {
+    for (const s of await loadSegments(recordingId)) {
+      const lane = spans.get(s.speakerKey) ?? {
+        name: s.speaker,
+        participantId: people.some((p) => p.id === s.speakerKey) ? s.speakerKey : null,
+        turns: [],
+      };
+      lane.turns.push([s.startSec, Math.max(s.startSec + 1, s.endSec)]);
+      spans.set(s.speakerKey, lane);
+    }
+  }
+  const lanes: SpeakerLane[] = [...spans].map(([key, l]) => {
+    const p = people.find((x) => x.id === l.participantId);
+    const merged = mergeTurns(l.turns);
+    return {
+      key,
+      name: l.name,
+      role: p?.isHost ? 'teacher' : p?.studentId ? 'student' : 'guest',
+      talkSec: Math.round(merged.reduce((n, [s, e]) => n + (e - s), 0)),
+      turns: merged,
+    };
+  });
+  return lanes.sort((a, b) => Number(b.role === 'teacher') - Number(a.role === 'teacher') || b.talkSec - a.talkSec);
+}
+
 /** Where the player gets its media. Never throws: a failing lookup falls back to the transcript player. */
 export async function playbackFor(rec: RecordingRow): Promise<PlaybackSource> {
   if (rec.mediaFileId) {
@@ -155,6 +225,7 @@ export interface TeacherRecordingData {
   recording: RecordingView | null;
   segments: SegmentView[];
   participants: ParticipantView[];
+  lanes: SpeakerLane[];
   playback: PlaybackSource;
 }
 
@@ -162,14 +233,16 @@ export async function getTeacherRecordingData(ctx: TeacherContext, classId: stri
   requireFeature(ctx, 'recording');
   const cls = await loadTeacherClass(ctx, classId);
   const rec = await currentRecording(ctx.orgId, cls.id);
-  if (!rec) return { cls, recording: null, segments: [], participants: [], playback: { src: null, mimeType: null, downloadUrl: null } };
+  if (!rec)
+    return { cls, recording: null, segments: [], participants: [], lanes: [], playback: { src: null, mimeType: null, downloadUrl: null } };
   const done = rec.status === 'done';
-  const [segments, people, playback] = await Promise.all([
+  const [segments, people, lanes, playback] = await Promise.all([
     done ? loadSegments(rec.id) : Promise.resolve([]),
     done ? loadParticipants(rec.id) : Promise.resolve([]),
+    done ? loadSpeakerLanes(rec.id) : Promise.resolve([]),
     done ? playbackFor(rec) : Promise.resolve({ src: null, mimeType: null, downloadUrl: null }),
   ]);
-  return { cls, recording: toRecordingView(rec), segments, participants: people, playback };
+  return { cls, recording: toRecordingView(rec), segments, participants: people, lanes, playback };
 }
 
 /**

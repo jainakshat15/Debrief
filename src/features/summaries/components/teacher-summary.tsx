@@ -36,6 +36,8 @@ import { getVersionAction, publishSummaryAction, regenerateAction, restoreVersio
 import type { TeacherSummaryData } from '../server/service';
 import { QuickReview } from './quick-review';
 import { SummaryWorkspace } from './summary-workspace';
+// eslint-disable-next-line no-restricted-imports -- class_qa's public UI entry (src/features/class_qa/ui.ts)
+import type { CommentThreads } from '@/features/class_qa/ui';
 
 const REASON: Record<string, string> = {
   generated: 'Written by AI',
@@ -177,7 +179,15 @@ function VersionHistory({ data, timeZone, open, onOpenChange }: { data: TeacherS
 }
 
 /** Teacher Summary tab once a summary exists: share bar, versions, edit/regenerate, and "Review again". */
-export function TeacherSummary({ data, timeZone }: { data: TeacherSummaryData; timeZone: string }) {
+export function TeacherSummary({
+  data,
+  timeZone,
+  comments = null,
+}: {
+  data: TeacherSummaryData;
+  timeZone: string;
+  comments?: { threads: CommentThreads } | null;
+}) {
   const router = useRouter();
   const [reviewing, setReviewing] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -205,6 +215,7 @@ export function TeacherSummary({ data, timeZone }: { data: TeacherSummaryData; t
         mimeType: data.recording.playback.mimeType,
         durationSec: data.recording.durationSec,
         stageLabel: data.recording.source === 'upload' ? 'Uploaded recording' : `${platformLabel(data.cls.meetingPlatform) ?? 'Meeting'} · recorded by bot`,
+        lanes: data.recording.lanes,
       }
     : null;
   const top = (
@@ -282,6 +293,7 @@ export function TeacherSummary({ data, timeZone }: { data: TeacherSummaryData; t
         todos={[]}
         questions={data.questions}
         recording={recording}
+        comments={comments}
         generatingSection={s?.status === 'generating' ? s.generatingSection : null}
         top={top}
       />

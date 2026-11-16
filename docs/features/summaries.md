@@ -9,7 +9,10 @@ edits, regenerates sections, keeps versions and shares it with students. Depends
 1. `summaries.detect-topics` (queued by the recording import): the AI splits the recording into topics
    (`long_context` model of the teacher's tier) and maps them to syllabus topics (chapter topics or planned topics,
    word overlap). Never overwrites a reviewed class.
-2. **Quick review** (Summary tab while the class `needs_review`): how to find topics — **Let AI decide** (shows the AI
+2. **Quick review** (Summary tab while the class `needs_review`): **Who and what was this class?** (step 1, first review
+   only: the class's batches, shown; subject → chapter and topics covered with `@/features/syllabus/client` pickers when
+   `syllabus` is on, saved with **Save class details** → `updateClassIdentityAction` → scheduling's public `updateClass`,
+   which validates against the syllabus and keeps title, link and context); how to find topics — **Let AI decide** (shows the AI
    list), **Check AI's list** (rename, times m:ss, link to syllabus, Merge ↓, remove, add), **My own list** (tick
    syllabus topics, type new ones, optional times — untimed topics are spread evenly); what to emphasise (+ chips);
    sections to include; content to create now (quiz / flashcards / study notes / practice set + difficulty, only with
@@ -29,6 +32,15 @@ edits, regenerates sections, keeps versions and shares it with students. Depends
    key moments (jump), "Before the next class" (edit), action items.
 5. Student Summary tab: only when published to one of their batches, the class is `ready` and the summary section is
    on — same layout without teacher-only fields; "Ask about 12:34" / "Ask about this part" when `class_qa` is on.
+   Above the player, the **due-date strip** ("Due for this class", `server/due.ts` `studentDueItems`): the class's
+   assignments (`assignments` on), content and quizzes shared for the class (`content_library` / `quizzes` on) and the
+   to-dos for this student or everyone (Action items section on) that have a due date — open items first, overdue in
+   red, due within two days in amber, done ticked. Each source is checked against the class teacher's student side
+   (empty when their portal is off); summaries calls the assignments / content_library APIs only when on.
+6. Teacher Summary tab extras: "Who talked when" speaker lanes under the player (recording's `SpeakerLanes`), and
+   per-line transcript comment threads + comment markers on the timeline when `class_qa` is on (class_qa's
+   `useTranscriptComments`). Students get the same threads once the summary is shared with them. `?t=<seconds>` opens
+   the player at that moment (links from chat cards and notifications).
 
 In development with `AI_PROVIDER=fake`, the fake's answer for these tasks is a transcript-grounded draft
 (`server/heuristics.ts`) so the demo reads like a real class; tests register their own fixtures.
@@ -55,7 +67,9 @@ AI calls `feature: 'summaries'`; notifications `feature: 'summaries'`; assistant
 ## Tests
 
 `server/chunking.test.ts` (chunk sizes, overlap, long lines, syllabus matching, drafts);
-`summaries.integration.test.ts` (review → generate with the long-context fake, prompt includes the teacher's
+`parity.integration.test.ts` (step 1 saves subject/chapter/topics through scheduling, chapter validation, other
+workspace, syllabus off, reviewed class refused; due strip: class items only, per-student to-dos, assignments off,
+portal off, other workspace); `summaries.integration.test.ts` (review → generate with the long-context fake, prompt includes the teacher's
 emphasis, topics kept in check mode, edit → version, regenerate TL;DR, restore, publish → student sees it without
 teacher-only fields, audience batches, validation, gating at teacher/platform/institute level, other tenant,
 student loses access when the teacher turns it off while data is kept).
@@ -65,10 +79,12 @@ student loses access when the teacher turns it off while data is kept).
 | Prototype screen | Route / component | Status |
 |---|---|---|
 | Post-class form (`teacher/32-postclass.js`) steps 2–5 + "What we captured" | Summary tab quick review | done |
-| Step 1 "Who and what was this class?" (batch/subject/chapter picker) | — | gap: class metadata is edited on the classes feature's page |
+| Step 1 "Who and what was this class?" (batch/subject/chapter picker) | Quick review step 1 (`ClassIdentityStep`) | done (batches shown, not edited: fixed once scheduled) |
 | Generating progress | "Writing your class" card | done (steps shown, not animated per job) |
 | Summary tab (`core/40-media.js` summaryTabHtml): player + Topics/Transcript, TL;DR, accordions, expand/collapse, signal pills, questions per topic, key terms, syllabus chip | Summary tab | done |
 | Class sections dialog | Quick review step 3 / Review again | partial |
 | Student summary (`student/30-summary.js`) with "Before the next class" | Student Summary tab | done ("Mark as watched" belongs to assignments) |
+| Student summary status strip (due chip, marks chip) above the player | `DueStrip` | done (all dated items of the class, not only the summary) |
+| Teacher "Who talked when" (`teacher/35-media-tab.js`) | `SpeakerLanes` under the player | done |
 | Edit / regenerate / versions / publish | (not in prototype) | added |
 | Action items tab (`#class-actions`): your follow-ups ("Only you see these") and student to-dos per student or everyone, add / tick / remove, due date, sharing state | class tab **Action items** (teacher) | done |

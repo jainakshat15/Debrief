@@ -20,6 +20,9 @@ import {
 } from '@/components/ui';
 import { toast } from '@/components/ui/toast';
 import { useAction } from '@/lib/actions/use-action';
+// Optional integration: class_qa cards in class chats (the server only sends cards when class_qa is on).
+// eslint-disable-next-line no-restricted-imports -- class_qa's public UI entry (src/features/class_qa/ui.ts)
+import { ClassChatCardView, type ClassChatCard } from '@/features/class_qa/ui';
 import { deleteMessageAction, sendMessageAction } from '../actions';
 import { clock, continuesPrevious, msgDayLabel, msgTime, sameDay } from '../format';
 import type { ConversationDetail, MessageView } from '../server/conversations';
@@ -51,7 +54,13 @@ export interface ConversationPaneProps {
   onRetry: () => void;
   onSent: (m: MessageView) => void;
   onDeleted: (id: string) => void;
+  /** Reloads the open chat (after acting on a class_qa card). */
+  onRefresh: () => void;
 }
+
+type TimelineItem =
+  | { type: 'msg'; at: string; m: MessageView }
+  | { type: 'card'; at: string; card: ClassChatCard };
 
 export function ConversationPane(props: ConversationPaneProps) {
   const { detail, messages, loading, error } = props;
@@ -84,6 +93,10 @@ export function ConversationPane(props: ConversationPaneProps) {
     );
   }
 
+  const timeline: TimelineItem[] = [
+    ...messages.map((m) => ({ type: 'msg' as const, at: m.createdAt, m })),
+    ...(detail.cards ?? []).map((card) => ({ type: 'card' as const, at: card.lastAt, card })),
+  ].sort((a, b) => a.at.localeCompare(b.at));
   const lastMine = [...messages].reverse().find((m) => m.mine && !m.deleted);
   const seen = lastMine ? seenLabel(detail, lastMine) : null;
 
@@ -114,32 +127,39 @@ export function ConversationPane(props: ConversationPaneProps) {
         className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto bg-bg px-4 py-3.5 max-sm:px-3"
       >
         <Intro detail={detail} as={props.as} />
-        {messages.length === 0 ? (
+        {timeline.length === 0 ? (
           <div className="m-auto grid justify-items-center gap-2 text-center text-ink-3">
             <MessageSquare aria-hidden className="size-6" />
             <p className="text-small">No messages yet. Say hello.</p>
           </div>
         ) : (
-          messages.map((m, i) => {
-            const prev = messages[i - 1];
-            const newDay = !prev || !sameDay(prev.createdAt, m.createdAt, props.timeZone);
+          timeline.map((it, i) => {
+            const prevItem = timeline[i - 1];
+            const newDay = !prevItem || !sameDay(prevItem.at, it.at, props.timeZone);
+            const prev = prevItem?.type === 'msg' ? prevItem.m : undefined;
             return (
-              <Fragment key={m.id}>
+              <Fragment key={it.type === 'msg' ? it.m.id : `card:${it.card.kind}:${it.card.id}`}>
                 {newDay && (
                   <div className="sticky -top-3.5 z-1 my-2.5 flex justify-center">
                     <span className="rounded-full border border-line bg-surface px-2.5 py-0.5 text-caption font-semibold text-ink-2">
-                      {msgDayLabel(m.createdAt, props.timeZone, props.now)}
+                      {msgDayLabel(it.at, props.timeZone, props.now)}
                     </span>
                   </div>
                 )}
-                <Bubble
-                  m={m}
-                  as={props.as}
-                  kind={detail.kind}
-                  cont={!newDay && continuesPrevious(prev, m)}
-                  timeZone={props.timeZone}
-                  onDeleted={props.onDeleted}
-                />
+                {it.type === 'msg' ? (
+                  <Bubble
+                    m={it.m}
+                    as={props.as}
+                    kind={detail.kind}
+                    cont={!newDay && !!prev && continuesPrevious(prev, it.m)}
+                    timeZone={props.timeZone}
+                    onDeleted={props.onDeleted}
+                  />
+                ) : (
+                  detail.class && (
+                    <ClassChatCardView card={it.card} as={props.as} classId={detail.class.id} onChanged={props.onRefresh} />
+                  )
+                )}
               </Fragment>
             );
           })

@@ -80,6 +80,14 @@ export const publishSchema = z.object({
 
 export const classRefSchema = z.object({ classId: zId('cls') });
 
+/** Quick review step 1: the class's place in the syllabus. */
+export const classIdentitySchema = z.object({
+  classId: zId('cls'),
+  subjectId: zId('sub').nullable(),
+  chapterId: zId('chp').nullable(),
+  topicIds: z.array(zId('top')).max(50).default([]),
+});
+
 export const addActionItemSchema = z.object({
   classId: zId('cls'),
   audience: z.enum(['teacher', 'student']),

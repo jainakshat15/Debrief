@@ -1,8 +1,45 @@
 'use server';
 
 import { defineAction } from '@/lib/actions';
-import { answerSchema, askSchema, questionRefSchema, visibilitySchema } from './schemas';
+import { addCommentSchema, answerSchema, askSchema, deleteCommentSchema, questionRefSchema, visibilitySchema } from './schemas';
+import { addStudentComment, addTeacherComment, deleteComment } from './server/comments';
 import { answerQuestion, askQuestion, resolveQuestion, setQuestionVisibility, suggestAnswer } from './server/service';
+
+/**
+ * Comments on a transcript line, one action per side (the thread UI picks by `as`). Teacher actions check class_qa in
+ * the active workspace; student actions re-check the class's teacher (student side) and the student's access.
+ */
+export const addTeacherCommentAction = defineAction({
+  name: 'class_qa.comment',
+  auth: 'teacher',
+  feature: 'class_qa',
+  input: addCommentSchema,
+  handler: async (input, ctx) => addTeacherComment(ctx, input),
+});
+
+export const addStudentCommentAction = defineAction({
+  name: 'class_qa.studentComment',
+  auth: 'student',
+  feature: 'class_qa',
+  input: addCommentSchema,
+  handler: async (input, ctx) => addStudentComment(ctx, input),
+});
+
+export const deleteTeacherCommentAction = defineAction({
+  name: 'class_qa.deleteComment',
+  auth: 'teacher',
+  feature: 'class_qa',
+  input: deleteCommentSchema,
+  handler: async ({ commentId }, ctx) => deleteComment(ctx, commentId),
+});
+
+export const deleteStudentCommentAction = defineAction({
+  name: 'class_qa.deleteStudentComment',
+  auth: 'student',
+  feature: 'class_qa',
+  input: deleteCommentSchema,
+  handler: async ({ commentId }, ctx) => deleteComment(ctx, commentId),
+});
 
 /** Student: ask about a moment (per-resource feature check inside: the class's teacher must have class_qa on). */
 export const askQuestionAction = defineAction({

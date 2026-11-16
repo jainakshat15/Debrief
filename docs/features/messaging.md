@@ -94,5 +94,5 @@ announcement-only, moderation, rate limit, portal-off email, blocked when off at
 | Chat details drawer: rename, belongs to, members (add/remove in groups), mute, archive | same | done (+ announcement-only for batches) |
 | New message: Students (one = direct, several = group with name) / Whole batch / A class; student "Message a teacher" | same | done |
 | Phone: list and chat as two screens with back button; details full screen | same | done |
-| Class chat shows class Q&A and recording comments as cards | – | gap: Q&A belongs to `class_qa` (agent R); class chats show messages only |
+| Class chat shows class Q&A and recording comments as cards | class chats (`ConversationDetail.cards` from class_qa's `classChatCards`, rendered with `ClassChatCardView`) | done when `class_qa` is on (optional integration) |
 | Deep links `#messages-sneha` etc. | `?c=<conversationId>` | done |

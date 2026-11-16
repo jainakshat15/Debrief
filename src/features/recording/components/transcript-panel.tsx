@@ -45,7 +45,16 @@ export function TranscriptPanel({
   copyable = false,
   maxHeight = '60vh',
   lineAction,
+  lineBelow,
+  scrollToId,
+  hint,
 }: {
+  /** Optional content under a line (e.g. its comment thread). */
+  lineBelow?: (line: TranscriptLine) => ReactNode;
+  /** Scrolls this line into view when it changes (e.g. a comment marker was clicked). */
+  scrollToId?: string | null;
+  /** Replaces the "Click a line to play it" hint. */
+  hint?: string;
   lines: readonly TranscriptLine[];
   topics?: readonly PlayerTopic[];
   copyable?: boolean;
@@ -98,6 +107,13 @@ export function TranscriptPanel({
     if (d < 40 || d > list.clientHeight - 60) list.scrollTop = el.offsetTop - 60;
   }, [currentId, player?.playing]);
 
+  useEffect(() => {
+    if (!scrollToId) return;
+    const list = listRef.current;
+    const el = list?.querySelector<HTMLElement>(`[data-line="${scrollToId}"]`);
+    if (list && el) list.scrollTop = Math.max(0, el.offsetTop - 60);
+  }, [scrollToId]);
+
   const copy = async () => {
     const text = lines.map((l) => `[${fmtClock(l.startSec)}] ${l.speaker}: ${l.text}`).join('\n');
     try {
@@ -138,7 +154,9 @@ export function TranscriptPanel({
       <p className="text-caption text-ink-3" aria-live="polite">
         {query || speaker !== ALL
           ? `${visible.length} line${visible.length === 1 ? '' : 's'} match`
-          : player
+          : hint
+            ? hint
+            : player
             ? 'Click a line to play it from there.'
             : `${lines.length} lines`}
       </p>
@@ -178,6 +196,7 @@ export function TranscriptPanel({
                 </button>
                 {lineAction && <span className="shrink-0 self-start">{lineAction(l)}</span>}
               </div>
+              {lineBelow?.(l)}
             </div>
           );
         })}
