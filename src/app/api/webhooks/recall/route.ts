@@ -6,12 +6,13 @@ import { defineRoute } from '@/lib/routes';
 /**
  * Recall.ai webhooks (bot status, recording/transcript/participant artifacts).
  * verify signature → store once per delivery id (webhook_events) → enqueue `recording.webhook` → 200 fast.
- * The job re-checks the `recording` feature for the owning teacher; processing lives in the recording feature.
+ * No route-level `feature` gate: with no user or workspace, it could only check the platform switch, which rejects
+ * every delivery while recording is in beta. The job re-checks `recording` (and access) for the owning teacher;
+ * processing lives in the recording feature.
  */
 export const POST = defineRoute({
   name: 'recording.webhook_intake',
   auth: 'none',
-  feature: 'recording',
   rawBody: true,
   maxBodyBytes: 512 * 1024,
   handler: async ({ request, body, log }) => {

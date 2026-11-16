@@ -20,6 +20,9 @@ import { transcribeUpload } from './server/upload';
 export const recordingWebhookJob = defineJob({
   name: 'recording.webhook',
   feature: 'recording',
+  // The owner in the job row comes from bot metadata (may be missing); `processWebhookEvent` re-checks `recording`
+  // and access for the class's actual teacher, so a beta teacher's webhooks aren't skipped on the platform switch.
+  alwaysRun: true,
   schema: z.object({ webhookEventId: zId('whe') }),
   maxAttempts: 8,
   handler: async ({ webhookEventId }) => processWebhookEvent(webhookEventId),

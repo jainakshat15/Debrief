@@ -345,7 +345,7 @@ status?)`, `setBeta(key, { userIds?, orgIds? })`, `actAs(user | null, { workspac
 | `GET/POST /api/auth/[...all]` | Better Auth handler | the one route not built with `defineRoute` |
 | `GET /api/health` | `auth: 'none'` | `{ status, db, version }`; 503 when the DB is down |
 | `GET/POST /api/cron/jobs` | `auth: 'cron'` | ticks the schedule registry, then drains jobs (`?max=`), `maxDuration = 60` |
-| `POST /api/webhooks/recall` | `auth: 'none'`, `feature: 'recording'`, raw body | verify → `webhook_events` (unique per delivery id) → enqueue `recording.webhook` (dedupe key) → 200 |
+| `POST /api/webhooks/recall` | `auth: 'none'`, raw body (no route `feature`: the job re-checks per teacher, so beta works) | verify → `webhook_events` (unique per delivery id) → enqueue `recording.webhook` (dedupe key) → 200 |
 | `POST /api/files/upload-url` | `auth: 'user'` | `{ orgId, filename, mimeType, sizeBytes, purpose, feature? }` → presigned PUT |
 | `GET/PATCH/DELETE /api/files/[id]` | `auth: 'user'` | download (302 to a signed URL), confirm upload, delete |
 | `GET/PUT /api/files/local/[key]` | `auth: 'none'` + HMAC | dev-only object store for `local-fs` |
