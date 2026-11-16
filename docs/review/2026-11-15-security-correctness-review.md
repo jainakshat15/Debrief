@@ -102,8 +102,9 @@ quizzes; student content and summaries visibility; class_qa visibility; institut
    `student_portal` is off (new `deliverable` keeps email-only delivery), so every student read that checks it
    (classes, calendar, attendance, files, bell, `requireStudentFeature`, the student context) and
    `notify(audience:'student')` enforce the per-teacher portal; `notifyAbsentStudents` goes through
-   `deliverToStudents`. Scheduling's invite fan-out keeps its own roster email and its in-app part is suppressed by
-   `notify`; the reminder job's student part is suppressed the same way (deferred: email-only reminders). Tests:
+   `deliverToStudents`, and so does the class reminder job (email only for the day-before reminder when the portal is
+   off). Scheduling's invite fan-out keeps its own roster email; its in-app part is suppressed by `notify`. Tests:
+   `scheduling/server/reminders.test.ts`,
    `lib/features/resolve.test.ts`, `lib/platform.test.ts` "student notifications need the teacher's student portal on",
    `_platform/server/platform.test.ts` "a student enrolled by a teacher sees no portal when it is off".
 5. **Fixed.** `endEnrollment()` (lib/tenancy) ends the enrollment and withdraws invites to the batch's upcoming

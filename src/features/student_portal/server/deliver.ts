@@ -34,6 +34,11 @@ export interface DeliverToStudentsInput {
   dedupeKey?: string;
   /** What makes an email unique when `dedupeKey` groups several sends (e.g. one per message in a conversation). */
   emailKey?: string;
+  /**
+   * Email students who can't get it in the portal (portal off, or no account yet). Default true; false for nudges
+   * that only make sense in the app (e.g. "starts in 15 minutes").
+   */
+  emailFallback?: boolean;
   db?: Db;
 }
 
@@ -76,9 +81,10 @@ export async function deliverToStudents(input: DeliverToStudentsInput): Promise<
           db,
         })
       : { delivered: 0, emailed: 0 };
-    const emailed = await emailStudents(input, withoutAccount, db);
+    const emailed = input.emailFallback === false ? 0 : await emailStudents(input, withoutAccount, db);
     return { mode: 'portal', inApp: r.delivered, emailed: r.emailed + emailed };
   }
+  if (input.emailFallback === false) return { mode: 'email_only', inApp: 0, emailed: 0 };
   return { mode: 'email_only', inApp: 0, emailed: await emailStudents(input, roster, db) };
 }
 
