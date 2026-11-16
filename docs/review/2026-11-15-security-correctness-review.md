@@ -82,32 +82,90 @@ quizzes; student content and summaries visibility; class_qa visibility; institut
 
 ## Fix status
 
-(Updated by the fix agent; in progress.)
+(Updated by the fix agent, phase 4. "Test" names the regression test file and case.)
 
-1. Fixed — `recording.schedule-bot` / `recording.webhook` / new `recording.sweep-bots` are `alwaysRun` (only bot
-   creation is gated); scheduling always queues the bot sync on cancel/reschedule/link change (as the class's
-   teacher); turning recording off at platform/institute/teacher level, removing a teacher, suspending a user or
-   institute queue a sweep; the 15-min reconcile sweeps too. Tests: `recording/bot-cleanup.integration.test.ts`.
-2. Fixed — runner skips jobs with `teacherId`+`orgId` when the teacher lost access (`teacherHasAccess`: active
-   teacher membership, user not disabled, org not suspended); `isFeatureEnabledFor` includes it; `notify` drops
-   recipients who aren't active members and sends nothing for a teacher without access. Tests: `lib/jobs/jobs.test.ts`
-   "skips work for teachers who lost access…", `lib/platform.test.ts` "notify: who still gets notifications".
-3. Fixed — `inviteToInstitute` / `revokeInstituteInvite` forbid admin-role invites unless owner/platform admin.
-   Test: `_platform/server/review-fixes.test.ts` "only the owner can invite…".
-4. Fixed centrally — `studentSide()` / `studentFeaturesFor().features` is empty when the teacher's portal is off
-   (`deliverable` keeps email-only delivery), so every student read, `requireStudentFeature`, the student context,
-   bell visibility and `notify(audience:'student')` enforce the per-teacher portal. Tests: `resolve.test.ts`,
-   `lib/platform.test.ts` "student notifications need the teacher's student portal on", `platform.test.ts`.
-5. Fixed — `endEnrollment()` (lib/tenancy) withdraws invites to the batch's upcoming classes (unless another active
-   batch covers the class); used by leave and remove. Test: `review-fixes.test.ts` "a student who leaves…".
-6. Fixed — quiz grades are filtered by `quizItemsWithVisibleResults` in "My marks" and the student home. Test:
+1. **Fixed.** `recording.schedule-bot`, `recording.webhook` and the new `recording.sweep-bots` are `alwaysRun` (only bot
+   creation / webhook processing re-check `recording` + access for the class's teacher); scheduling always queues the
+   bot sync on cancel, reschedule and a changed meeting link (as the class's teacher); turning recording/scheduling off
+   on the platform, in an institute policy or in a teacher's selection, removing a teacher, and suspending a user or
+   institute queue a sweep (`_platform` `sweepAfterAccessChange`); the 15-min reconcile sweeps too. Test:
+   `recording/bot-cleanup.integration.test.ts` (cancel with recording off, reschedule, settings, platform, institute
+   policy + member removal, disabled teacher).
+2. **Fixed.** Runner skips any job with `teacherId`+`orgId` once `teacherHasAccess` fails (active teacher membership,
+   user not disabled, org not suspended) → `skipped` / `no_access`; `isFeatureEnabledFor` includes the check; `notify`
+   sends nothing for a teacher without access and drops recipients who aren't active members (student membership for
+   student recipients, not disabled, org not suspended). Tests: `lib/jobs/jobs.test.ts` "skips work for teachers who
+   lost access…", `lib/platform.test.ts` "notify: who still gets notifications".
+3. **Fixed.** `inviteToInstitute` / `revokeInstituteInvite` refuse admin-role invites unless owner or platform admin.
+   Test: `_platform/server/review-fixes.test.ts` "only the owner can invite (or revoke an invite for) an admin".
+4. **Fixed centrally.** `studentSide()` / `studentFeaturesFor().features` is empty when the owning teacher's
+   `student_portal` is off (new `deliverable` keeps email-only delivery), so every student read that checks it
+   (classes, calendar, attendance, files, bell, `requireStudentFeature`, the student context) and
+   `notify(audience:'student')` enforce the per-teacher portal; `notifyAbsentStudents` goes through
+   `deliverToStudents`. Scheduling's invite fan-out keeps its own roster email and its in-app part is suppressed by
+   `notify`; the reminder job's student part is suppressed the same way (deferred: email-only reminders). Tests:
+   `lib/features/resolve.test.ts`, `lib/platform.test.ts` "student notifications need the teacher's student portal on",
+   `_platform/server/platform.test.ts` "a student enrolled by a teacher sees no portal when it is off".
+5. **Fixed.** `endEnrollment()` (lib/tenancy) ends the enrollment and withdraws invites to the batch's upcoming
+   classes unless another active batch of the student covers the class; used by leave and remove. Test:
+   `review-fixes.test.ts` "a student who leaves (or is removed) loses the batch's upcoming classes…".
+6. **Fixed.** Quiz grades are filtered with `quizItemsWithVisibleResults` in "My marks" and the student home. Test:
    `quizzes/results-visibility.integration.test.ts`.
-7. Fixed — `safeNext` rejects control chars/whitespace/backslashes and resolves with `new URL`, same origin only.
-   Test: `safe-next.test.ts`.
-8. Fixed — webhook route has no `feature`; the job re-checks per class teacher. Test:
-   `recording/webhook-order.integration.test.ts` "accepted while recording is in beta".
-9. Fixed — `in_call_recording` after a call_ended-inferred failure, or `done` with recording evidence in history,
-   recovers to processing and imports. Tests: `webhook-order.integration.test.ts`.
-13. Fixed — `after_due` reveals once the quiz is closed for everyone (`revealAt`: teacher closed it or every share's
-   close date passed); per-question timers send unreached questions without content (`advanceQuestion` returns the
-   next one). Tests: `results-visibility.integration.test.ts`.
+7. **Fixed.** `safeNext` rejects control characters/whitespace/backslashes, resolves with `new URL` and requires the
+   same origin. Test: `_platform/components/auth/safe-next.test.ts`.
+8. **Fixed.** No route-level `feature`; the route refuses only when recording is platform-`off`, the job re-checks the
+   class's teacher (beta works). Test: `recording/webhook-order.integration.test.ts` "accepted while recording is in
+   beta".
+9. **Fixed.** `in_call_recording` arriving after a call_ended/done-inferred failure, or `done` with recording evidence
+   in the history, recovers the recording to processing and imports it (a real `fatal` is not recovered). Tests:
+   `webhook-order.integration.test.ts`.
+10. **Fixed.** Students keep seeing a published summary while it regenerates (runs write in one transaction); a failed
+    regeneration returns to `ready` with the error noted; `regenerate` is compare-and-set. Test:
+    `summaries.integration.test.ts` "regenerating a published summary".
+11. **Fixed.** `topicMaterial` only reads the teacher's own classes' topic notes. Test:
+    `assignments/cross-feature-gating.integration.test.ts` "ai_content: topic material…".
+12. **Fixed.** AI material reads transcripts only with `recording`, summaries/topic notes only with `summaries`,
+    syllabus only with `syllabus`; `loadSyllabusTree` is empty with `syllabus` off (pickers hidden); content items,
+    summaries topic views and student items drop syllabus names when off; assignments strip difficulty/topics per
+    viewer (`withVisibleIntegrations`) for teacher lists/detail and students; `saveQuiz` ignores difficulty while off
+    (keeps existing levels); messaging attachments need messaging on for the conversation's teacher. Tests:
+    `cross-feature-gating.integration.test.ts`, `messaging/messaging.test.ts` "attachments (review #12)".
+13. **Fixed.** `after_due` reveals once the quiz is closed for everyone (`revealAt`: closed by the teacher or every
+    active share's close date passed); with per-question timers, unreached questions are sent without prompt/options/hint
+    and `advanceQuestion` returns the next one (runner keeps them in state). Test: `results-visibility.integration.test.ts`.
+14. **Fixed.** Dashboard "Waiting for your reply" uses messaging's `waitingForReply` (current batch teachers, class
+    owner, newest message from a student); unread = messages since the teacher last wrote. Test:
+    `dashboard.integration.test.ts` "waiting for your reply…" (stale batch member row).
+15. **Fixed.** Co-teachers can change attendance (status, note, mark all, undo, link participant, notify) only for
+    students in the class's batches they teach; absent notices go through `deliverToStudents` with a per-class dedupe
+    key. Tests: `attendance.integration.test.ts` "notifies absent students…" (twice → once), "a co-teacher of one
+    batch…".
+16. **Fixed:** `setClassStatus` is compare-and-set; admin reschedule syncs the bot and checks clashes as the class's
+    teacher in the class's zone; the assistant reschedule passes the teacher's zone; `schedulePlan` locks plan rows
+    (`FOR UPDATE`, skip already scheduled); `writeGrade` and `submitWork` are compare-and-set on the submission.
+    Test: `bot-cleanup.integration.test.ts` "acting on a colleague's class" (concurrency paths aren't race-tested).
+17. **Fixed.** `deliverToStudents` takes `emailKey`; messaging passes the message id, so each message has its own
+    idempotency key. Test: `student_portal/deliver.integration.test.ts`.
+18. **Fixed.** Admin reset uses `/reset-password`. Test: `_admin/admin.test.ts` "admin password reset".
+19. **Fixed.** A shared batch link can't undo a removal (removed enrollment or archived roster entry → FORBIDDEN; an
+    addressed email invite still works). Test: `review-fixes.test.ts` "a removed student can't rejoin…".
+20. **Fixed.** A stream that stops before usage arrives is metered with estimated tokens (~4 chars/token) and a cost
+    from the model's recent cost per token. Test: `lib/ai/ai.test.ts` "aborted streams".
+
+Low:
+
+- Time zone validation — **fixed** (`validator: zTimeZone` on the Better Auth field). Test: `lib/auth/time-zone.test.ts`.
+- Money rounding — **fixed** (`rupeesToPaise` rounds on the decimal; admin prices take at most two decimals);
+  per-teacher price — **fixed** (`teacherMonthlyCost` ignores platform-off features, matching the admin SQL). Tests:
+  `lib/utils.test.ts`, `_admin/admin.test.ts` "billing consistency".
+- `content_library/file-access.ts` — **fixed** (owner must still teach the student; archived batches don't count).
+  Test: `content_library/file-access.integration.test.ts`.
+- Markdown `safeUrl` — **fixed** (backslashes and control characters rejected). Test: `components/ui/markdown.test.tsx`.
+- Lowering marks after grading ("18 / 10"), `bulkGrade` partial save — **deferred** (needs a product decision on
+  regrading or capping; UI work).
+- Attendance minutes double-counted across two devices — **deferred** (needs interval merging in `computeAttendance`).
+- Missing ownership checks on referenced ids (assignment `classId`, `shareItems` `classId`, `askQuestion`
+  `classTopicId`, `startGeneration` ids, message `moment` class id, syllabus `batchCoverage`/`assertBatches`) —
+  **deferred** (each is org-scoped already, so no cross-tenant leak; teacher-level ownership to be added per feature).
+- Daily digest fixed 18:00 IST / rolling window; assignment reminders ignoring extensions and zone — **deferred**
+  (scheduling redesign: per-user zone schedules and a high-water mark).
