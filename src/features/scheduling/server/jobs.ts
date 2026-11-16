@@ -7,7 +7,6 @@ import { formatDateTime, formatTime } from '@/lib/dates';
 import { isAppError } from '@/lib/errors';
 import { defineJob, enqueue } from '@/lib/jobs';
 import { notify } from '@/lib/notifications';
-import { deliverToStudents } from '@/features/student_portal';
 import { markClassStatus } from './status';
 
 const reminderPayload = z.object({
@@ -66,6 +65,9 @@ export const classReminderJob = defineJob({
       data: { classId: row.id },
     };
     // Students: in-app when their teacher's portal is on, email otherwise (only the day-before reminder).
+    // Loaded on use: the student portal's public API pulls in UI (the notifications bell), which must not load in
+    // non-Next processes that import scheduling's jobs (the seed script, the worker).
+    const { deliverToStudents } = await import('@/features/student_portal');
     const toStudents = await deliverToStudents({
       ...common,
       studentIds: invited.map((r) => r.studentId),
