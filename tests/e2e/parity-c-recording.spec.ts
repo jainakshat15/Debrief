@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { PRIYA, SNEHA, brightPathOrgId, clickUntil, closeSignedIn, signedIn, useWorkspace } from './comms-helpers';
+import { PRIYA, SNEHA, brightPathOrgId, clickUntil, closeSignedIn, signedIn } from './comms-helpers';
 import { expectNoHorizontalScroll } from './helpers';
 
 /**
@@ -10,7 +10,8 @@ async function teacher(browser: Parameters<typeof signedIn>[0]): Promise<Page> {
   const student = await signedIn(browser, SNEHA);
   const orgId = await brightPathOrgId(student);
   const page = await signedIn(browser, PRIYA);
-  await useWorkspace(page, orgId);
+  // BrightPath as the active workspace (what the workspace switcher sets).
+  await page.context().addCookies([{ name: 'debrief_ws', value: orgId, domain: 'localhost', path: '/' }]);
   return page;
 }
 

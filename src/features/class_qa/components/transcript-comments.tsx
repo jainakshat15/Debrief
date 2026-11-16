@@ -2,7 +2,7 @@
 
 import { MessageCircle, Send, Trash2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useCallback, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Avatar, Badge, Button, IconButton, Input, cn } from '@/components/ui';
 import { toast } from '@/components/ui/toast';
 import { formatRelative } from '@/lib/dates';
@@ -153,7 +153,12 @@ export function useTranscriptComments({
   const [local, setLocal] = useState<CommentThreads>(threads);
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set());
   const [focus, setFocus] = useState<string | null>(null);
-  useEffect(() => setLocal(threads), [threads]);
+  // New data from the server (router.refresh) replaces the local copy.
+  const [seen, setSeen] = useState(threads);
+  if (seen !== threads) {
+    setSeen(threads);
+    setLocal(threads);
+  }
 
   const toggle = useCallback((id: string) => {
     setOpen((cur) => {

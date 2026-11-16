@@ -42,7 +42,7 @@ export function ClassContentSplit({
   const [busy, setBusy] = useState(false);
   const viewerRef = useRef<HTMLDivElement>(null);
   const item = items.find((i) => i.id === selected);
-  const now = Date.now();
+  const [now] = useState(() => Date.now());
 
   useEffect(() => {
     if (!item || item.type === 'quiz' || done.has(item.id)) return;
