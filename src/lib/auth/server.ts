@@ -10,6 +10,7 @@ import { getEnv } from '@/lib/env';
 import { newId, type IdPrefix } from '@/lib/ids';
 import { logger } from '@/lib/logger';
 import { track } from '@/lib/usage';
+import { zTimeZone } from '@/lib/validation';
 
 /** Better Auth model → our id prefix. */
 const MODEL_PREFIX: Record<string, IdPrefix> = {
@@ -23,7 +24,14 @@ const MODEL_PREFIX: Record<string, IdPrefix> = {
 /** Extra user columns exposed through Better Auth. Also mirrored in ./client.ts. */
 export const userAdditionalFields = {
   platformRole: { type: 'string', required: false, input: false },
-  timeZone: { type: 'string', required: false, defaultValue: 'Asia/Kolkata', input: true },
+  // Validated: an unknown zone would crash every date format for this user.
+  timeZone: {
+    type: 'string',
+    required: false,
+    defaultValue: 'Asia/Kolkata',
+    input: true,
+    validator: { input: zTimeZone },
+  },
 } as const;
 
 function createAuth() {
