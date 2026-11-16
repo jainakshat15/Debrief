@@ -165,7 +165,7 @@ export async function sendPasswordReset(
   if (u.disabledAt) throw conflict('Restore this account before sending a reset email.');
   try {
     await getAuth().api.requestPasswordReset({
-      body: { email: u.email, redirectTo: `${getEnv().appUrl}/reset` },
+      body: { email: u.email, redirectTo: `${getEnv().appUrl}/reset-password` },
     });
   } catch (error) {
     throw external('email', error, { message: 'Couldn’t send the reset email. Try again in a minute.' });

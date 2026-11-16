@@ -403,3 +403,20 @@ describe('jobs', () => {
     expect(audits.map((a) => a.action).sort()).toEqual(['job.cancelled', 'job.retried']);
   });
 });
+
+describe('admin password reset (review #18)', () => {
+  it('links to the reset-password page', async () => {
+    const { clearOutbox, getOutbox } = await import('@/lib/email');
+    const { sendPasswordReset } = await import('./server/users');
+    const admin = await makeUser({ platformRole: 'admin' });
+    const person = await makeUser({ email: 'forgetful@example.com' });
+    clearOutbox();
+    actAs(admin);
+    await sendPasswordReset(await getAdminContext(), { userId: person.id });
+    const sent = getOutbox().find((e) => e.to.includes('forgetful@example.com'));
+    expect(sent).toBeDefined();
+    const text = JSON.stringify(sent);
+    expect(text).toContain(encodeURIComponent('/reset-password'));
+    expect(text).not.toMatch(/%2Freset(?!-password)/);
+  });
+});
