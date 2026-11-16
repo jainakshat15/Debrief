@@ -10,7 +10,6 @@ import {
   Phone,
   Send,
   Star,
-  UserPlus,
 } from 'lucide-react';
 import {
   Avatar,
@@ -19,7 +18,6 @@ import {
   Card,
   CardBody,
   CardHeader,
-  Chip,
   DifficultyBadge,
   EmptyState,
   Link,
@@ -33,6 +31,8 @@ import {
   Tooltip,
   type TimelineItem,
 } from '@/components/ui';
+import { AddToBatchButton, InviteStudentButton, RowBatches, type RosterBatch } from '@/features/_platform/client';
+import { listBatches } from '@/features/_platform/server/batches';
 import { FlagAlert } from '@/features/student_insights/components/flag-alert';
 import { NotesPanel } from '@/features/student_insights/components/notes-panel';
 import { insightsPage } from '@/features/student_insights/components/page-guard';
@@ -81,7 +81,14 @@ async function ProfileContent({ params }: { params: Params }) {
       if (error instanceof Error && 'code' in error && error.code === 'NOT_FOUND') return <NotInSchool />;
       throw error;
     }
-    const classOpts = await noteClassOptions(ctx);
+    const [classOpts, manageable] = await Promise.all([noteClassOptions(ctx), listBatches(ctx)]);
+    const manageBatches: RosterBatch[] = manageable.map((b) => ({
+      id: b.id,
+      name: b.name,
+      kind: b.kind,
+      expectedSize: b.expectedSize,
+      description: b.description,
+    }));
     const tz = { timeZone: ctx.timeZone };
     const now = new Date();
     const s = p.student;
@@ -149,23 +156,18 @@ async function ProfileContent({ params }: { params: Params }) {
                       <Badge tone="success">Has portal access</Badge>
                     ) : (
                       <Badge tone="neutral" variant="outline">
-                        Not invited
+                        {s.invitedAt ? `Invited ${formatDate(s.invitedAt, tz)}` : 'Not invited'}
                       </Badge>
                     )}
                   </span>
                 </Tooltip>
               </div>
-              <div className="flex flex-wrap gap-1.5">
-                {s.batches.length ? (
-                  s.batches.map((b) => (
-                    <Chip key={b.id} tone="accent">
-                      {b.name}
-                    </Chip>
-                  ))
-                ) : (
-                  <span className="text-small text-ink-3">Not in a batch</span>
-                )}
-              </div>
+              <RowBatches
+                student={{ id: s.id, name: s.name }}
+                batches={s.batches}
+                allBatches={manageBatches}
+                showAdd={false}
+              />
             </Stack>
             <div className="flex flex-wrap gap-2 max-sm:w-full">
               {p.links.messaging && (
@@ -175,11 +177,11 @@ async function ProfileContent({ params }: { params: Params }) {
                   </Link>
                 </Button>
               )}
-              <Button asChild iconLeft={<UserPlus />}>
-                <Link href="/teach/batches" variant="plain">
-                  Add to batch
-                </Link>
-              </Button>
+              <AddToBatchButton
+                student={{ id: s.id, name: s.name }}
+                inBatchIds={s.batches.map((b) => b.id)}
+                allBatches={manageBatches}
+              />
               {p.features.assignments && (
                 <Button asChild iconLeft={<Send />}>
                   <Link href={`/teach/assignments/new?student=${s.id}`} variant="plain">
@@ -187,12 +189,12 @@ async function ProfileContent({ params }: { params: Params }) {
                   </Link>
                 </Button>
               )}
-              {!s.userId && (
-                <Button asChild variant="ghost" iconLeft={<Mail />}>
-                  <Link href="/teach/batches" variant="plain">
-                    Invite to portal
-                  </Link>
-                </Button>
+              {!s.userId && s.batches.some((b) => manageBatches.some((m) => m.id === b.id)) && (
+                <InviteStudentButton
+                  student={{ id: s.id, name: s.name }}
+                  invitedAt={s.invitedAt?.toISOString() ?? null}
+                  label={s.invitedAt ? 'Send the invite again' : 'Invite to portal'}
+                />
               )}
             </div>
           </div>

@@ -21,6 +21,7 @@ import {
   removeStudentAction,
 } from '../actions/batches';
 import { saveFeaturesAction, saveProfileAction, switchWorkspaceAction } from '../actions/account';
+import { addStudentAction, addToBatchAction, inviteStudentAction, removeFromBatchAction } from '../actions/roster';
 import { completeOnboarding, loadTeacherAccount, saveFeatureSelection } from './account';
 import { listBatches, listRoster, requireBatch } from './batches';
 import { setInstitutePolicy } from './institutes';
@@ -230,6 +231,81 @@ describe('batches and invites', () => {
     actAs(kabir);
     expect((await acceptInviteAction({ token })).ok).toBe(true);
     expect((await lookupInvite(token)).status).toBe('used');
+  });
+});
+
+describe('roster from the Students page', () => {
+  it('adds a student into batches, moves students between batches, invites them, and blocks other teachers', async () => {
+    const teacher = await makeTeacher({ features: ['scheduling'] });
+    const as = () => actAs(teacher.user, { workspace: teacher.orgId });
+    as();
+    const a = await createBatchAction({ name: 'Batch A', kind: 'cohort' });
+    as();
+    const b = await createBatchAction({ name: 'Batch B', kind: 'group' });
+    if (!a.ok || !b.ok) throw new Error('batches');
+    const batchA = a.data.batchId;
+    const batchB = b.data.batchId;
+
+    as();
+    const added = await addStudentAction({
+      name: 'Diya Menon',
+      email: 'Diya@Example.com',
+      phone: '+91 98000 00000',
+      batchIds: [batchA, batchB],
+      sendInvite: true,
+    });
+    expect(added).toMatchObject({ ok: true, data: { invited: true, alreadyJoined: false } });
+    if (!added.ok) return;
+    const studentId = added.data.studentId;
+    // One invite email, not one per batch.
+    const open = await getDb().select().from(invites).where(eq(invites.email, 'diya@example.com'));
+    expect(open.filter((i) => !i.revokedAt)).toHaveLength(1);
+    as();
+    expect((await listRoster(await getTeacherContext(), batchB)).map((r) => r.studentId)).toEqual([studentId]);
+
+    as();
+    expect(await removeFromBatchAction({ batchId: batchB, studentIds: [studentId] })).toMatchObject({
+      ok: true,
+      data: { removed: 1 },
+    });
+    as();
+    expect(await addToBatchAction({ batchId: batchB, studentIds: [studentId] })).toMatchObject({
+      ok: true,
+      data: { added: 1 },
+    });
+    as();
+    expect(await inviteStudentAction({ studentId })).toMatchObject({ ok: true, data: { email: 'diya@example.com' } });
+
+    // Without a batch: on the roster only, no invite.
+    as();
+    const loose = await addStudentAction({ name: 'Kiran', email: 'kiran@example.com', batchIds: [], sendInvite: true });
+    expect(loose).toMatchObject({ ok: true, data: { invited: false } });
+    if (!loose.ok) return;
+    as();
+    expect(await inviteStudentAction({ studentId: loose.data.studentId })).toMatchObject({
+      ok: false,
+      error: { code: 'VALIDATION' },
+    });
+
+    // Another teacher (other workspace) can't touch the batch or the student.
+    const other = await makeTeacher();
+    actAs(other.user, { workspace: other.orgId });
+    expect(await addToBatchAction({ batchId: batchA, studentIds: [studentId] })).toMatchObject({
+      ok: false,
+      error: { code: 'NOT_FOUND' },
+    });
+    const otherBatch = await (async () => {
+      actAs(other.user, { workspace: other.orgId });
+      const r = await createBatchAction({ name: 'Theirs', kind: 'cohort' });
+      return r.ok ? r.data.batchId : '';
+    })();
+    actAs(other.user, { workspace: other.orgId });
+    expect(await addToBatchAction({ batchId: otherBatch, studentIds: [studentId] })).toMatchObject({
+      ok: false,
+      error: { code: 'NOT_FOUND' },
+    });
+    actAs(other.user, { workspace: other.orgId });
+    expect(await inviteStudentAction({ studentId })).toMatchObject({ ok: false, error: { code: 'NOT_FOUND' } });
   });
 });
 

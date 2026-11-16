@@ -1,6 +1,8 @@
 import { Suspense } from 'react';
 import { FileUp, UserPlus } from 'lucide-react';
-import { Button, Link, Page, PageHeader, SkeletonPage } from '@/components/ui';
+import { Button, Page, PageHeader, SkeletonPage } from '@/components/ui';
+import { AddStudentDialog, ImportStudentsDialog, type RosterBatch } from '@/features/_platform/client';
+import { listBatches } from '@/features/_platform/server/batches';
 import { insightsPage } from '@/features/student_insights/components/page-guard';
 import { NOT_IN_BATCH } from '@/features/student_insights/components/list-filter';
 import { StudentsList, type StudentListState } from '@/features/student_insights/components/students-list';
@@ -25,7 +27,14 @@ export default function StudentsPage({ searchParams }: { searchParams: SearchPar
 async function StudentsContent({ searchParams }: { searchParams: SearchParams }) {
   const sp = await searchParams;
   return insightsPage('/teach/students', async (ctx) => {
-    const overview = await studentsOverview(ctx);
+    const [overview, manageable] = await Promise.all([studentsOverview(ctx), listBatches(ctx)]);
+    const manageBatches: RosterBatch[] = manageable.map((b) => ({
+      id: b.id,
+      name: b.name,
+      kind: b.kind,
+      expectedSize: b.expectedSize,
+      description: b.description,
+    }));
     const batchParam = one(sp.batch) ?? null;
     const initial: StudentListState = {
       q: one(sp.q) ?? '',
@@ -43,16 +52,18 @@ async function StudentsContent({ searchParams }: { searchParams: SearchParams })
           description="Put students into batches so you can schedule, share and plan for a whole batch at once. Open a profile to see attendance, work, marks and your private notes."
           actions={
             <>
-              <Button asChild iconLeft={<FileUp />}>
-                <Link href="/teach/batches?import=1" variant="plain">
-                  Import from Excel or CSV
-                </Link>
-              </Button>
-              <Button asChild variant="primary" iconLeft={<UserPlus />}>
-                <Link href="/teach/batches?add=1" variant="plain">
-                  Add student
-                </Link>
-              </Button>
+              <ImportStudentsDialog
+                batches={manageBatches}
+                trigger={<Button iconLeft={<FileUp />}>Import from CSV</Button>}
+              />
+              <AddStudentDialog
+                batches={manageBatches}
+                trigger={
+                  <Button variant="primary" iconLeft={<UserPlus />}>
+                    Add student
+                  </Button>
+                }
+              />
             </>
           }
         />
@@ -60,6 +71,7 @@ async function StudentsContent({ searchParams }: { searchParams: SearchParams })
           initial={initial}
           attendanceOn={overview.attendanceOn}
           batches={overview.batches}
+          manageBatches={manageBatches}
           rows={overview.rows.map((r) => ({
             id: r.student.id,
             name: r.student.name,
@@ -70,6 +82,7 @@ async function StudentsContent({ searchParams }: { searchParams: SearchParams })
             work: r.work,
             marksPct: r.marksPct,
             portal: r.portal,
+            invitedAt: r.student.invitedAt?.toISOString() ?? null,
             flag: r.flag,
           }))}
         />

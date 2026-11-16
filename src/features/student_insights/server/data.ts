@@ -38,6 +38,8 @@ export interface MyStudent {
   phone: string | null;
   userId: string | null;
   joinedAt: Date;
+  /** When the last portal invite email went out (null: never invited). */
+  invitedAt: Date | null;
   batches: { id: string; name: string; kind: 'cohort' | 'group' }[];
 }
 
@@ -50,6 +52,7 @@ export async function myStudents(scope: InsightScope, db: Db = getDb()): Promise
       phone: students.phone,
       userId: students.userId,
       joinedAt: students.createdAt,
+      invitedAt: students.invitedAt,
       batchId: batches.id,
       batchName: batches.name,
       batchKind: batches.kind,
@@ -70,7 +73,16 @@ export async function myStudents(scope: InsightScope, db: Db = getDb()): Promise
   for (const r of rows) {
     const s =
       byId.get(r.id) ??
-      ({ id: r.id, name: r.name, email: r.email, phone: r.phone, userId: r.userId, joinedAt: r.joinedAt, batches: [] } as MyStudent);
+      ({
+        id: r.id,
+        name: r.name,
+        email: r.email,
+        phone: r.phone,
+        userId: r.userId,
+        joinedAt: r.joinedAt,
+        invitedAt: r.invitedAt,
+        batches: [],
+      } as MyStudent);
     s.batches.push({ id: r.batchId, name: r.batchName, kind: r.batchKind });
     byId.set(r.id, s);
   }
@@ -96,6 +108,7 @@ export async function unbatchedStudents(
       phone: students.phone,
       userId: students.userId,
       joinedAt: students.createdAt,
+      invitedAt: students.invitedAt,
     })
     .from(students)
     .where(and(...conds));
