@@ -2,7 +2,7 @@ import 'server-only';
 import { Suspense } from 'react';
 import NextLink from 'next/link';
 import { Avatar, Badge, Card } from '@/components/ui';
-// eslint-disable-next-line no-restricted-imports -- student_portal's public UI entry (see src/features/student_portal/ui.ts)
+ 
 import { ClassDoneBar } from '@/features/student_portal/ui';
 import { getStudentContext } from '@/lib/context';
 import { formatDateTime } from '@/lib/dates';

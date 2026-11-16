@@ -1,7 +1,7 @@
 import 'server-only';
 import { Suspense } from 'react';
 import { notFound } from 'next/navigation';
-// eslint-disable-next-line no-restricted-imports -- student_portal's public UI entry (see src/features/student_portal/ui.ts)
+ 
 import { ClassProgressMeter } from '@/features/student_portal/ui';
 import { CalendarDays } from 'lucide-react';
 import { Card, EmptyState, Grid, Page, PageHeader, Section } from '@/components/ui';
