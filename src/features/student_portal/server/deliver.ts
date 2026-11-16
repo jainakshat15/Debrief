@@ -30,7 +30,10 @@ export interface DeliverToStudentsInput {
   /** A link that works without the portal (e.g. a public share link). Omitted from portal-off emails otherwise. */
   emailUrl?: string;
   data?: Record<string, unknown>;
+  /** In-app dedupe (one unread notification per key) and, without `emailKey`, the email idempotency key. */
   dedupeKey?: string;
+  /** What makes an email unique when `dedupeKey` groups several sends (e.g. one per message in a conversation). */
+  emailKey?: string;
   db?: Db;
 }
 
@@ -123,7 +126,7 @@ async function emailStudents(input: DeliverToStudentsInput, list: readonly Roste
   const url = input.emailUrl;
   let n = 0;
   for (const r of list) {
-    const key = `${input.type}:${input.dedupeKey ?? input.href ?? input.title}:${r.studentId}`;
+    const key = `${input.type}:${input.emailKey ?? input.dedupeKey ?? input.href ?? input.title}:${r.studentId}`;
     const res = await enqueue(
       sendEmailJob,
       {

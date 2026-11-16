@@ -756,7 +756,7 @@ export async function sendMessage(ctx: MessagingContext, input: SendInput, db: D
 
   // Notify after the response so sending stays fast (notifications and emails don't block the sender).
   after(() =>
-    notifyRecipients(ctx, conv, participants, body || 'Sent a file', db).catch((error: unknown) =>
+    notifyRecipients(ctx, conv, participants, body || 'Sent a file', id, db).catch((error: unknown) =>
       logger.warn({ err: error, conversationId: conv.id }, 'messaging: notify failed'),
     ),
   );
@@ -781,6 +781,7 @@ async function notifyRecipients(
   conv: ConversationRow,
   participants: readonly Participant[],
   text: string,
+  messageId: string,
   db: Db,
 ) {
   if (!conv.teacherId) return;
@@ -829,6 +830,8 @@ async function notifyRecipients(
       emailBody: `${author} wrote: “${text}”. Reply to your teacher in class or by email.`,
       data: { conversationId: conv.id },
       dedupeKey: conv.id,
+      // One email per message (the in-app notification is one per conversation).
+      emailKey: messageId,
       db,
     });
   }
