@@ -290,6 +290,7 @@ describe('usage + audit + billing', () => {
   });
 
   it('computes a teacher’s monthly cost from their selection', async () => {
+    await platformOn(['quizzes', 'content_library']); // platform-off features aren't billed
     const teacher = await makeTeacher({ features: ['quizzes', 'content_library'] });
     const cost = await teacherMonthlyCost(teacher.userId);
     expect(cost.lines.map((l) => l.key)).toEqual(['content_library', 'quizzes']);
