@@ -1,11 +1,14 @@
 import 'server-only';
 import { randomBytes } from 'node:crypto';
-import { classBatches, classes } from '@/db/schema';
+import { eq } from 'drizzle-orm';
+import { classBatches, classSummaries, classes, recordings } from '@/db/schema';
 import { jobRegistry } from '@/features/jobs';
 import { getDb } from '@/lib/db';
 import type { FeatureKey } from '@/lib/features/keys';
 import { drainJobs } from '@/lib/jobs';
-import { fakeWebhookEvent, signRecallWebhook } from '@/lib/recall';
+import { advanceFakeBot, fakeWebhookEvent, signRecallWebhook } from '@/lib/recall';
+import { reconcileScheduledBot } from './server/bot';
+import { syncBot } from './server/lifecycle';
 import { makeStudent, makeTeacher } from '@/lib/testing';
 
 /** Test helpers shared by the recording family's integration tests (never imported by app code). */
@@ -54,6 +57,30 @@ export async function makeClass(
   if (!cls) throw new Error('class insert failed');
   if (batchId) await db.insert(classBatches).values({ classId: cls.id, batchId, orgId: teacher.orgId });
   return cls;
+}
+
+/** A class recorded by the fake bot and imported (transcript, participants, speaker timeline): `needs_review`. */
+export async function recordedClass(options: { features?: FeatureKey[] } = {}) {
+  const world = await makeClassWorld(options);
+  await reconcileScheduledBot(world.cls.id);
+  const [rec] = await getDb().select().from(recordings).where(eq(recordings.classId, world.cls.id));
+  advanceFakeBot(rec?.recallBotId as string, 'done');
+  await syncBot(rec?.id as string);
+  await drainAll();
+  return { ...world, recordingId: rec?.id as string };
+}
+
+/** Marks a class reviewed (`ready`) with a summary published to `audienceBatchIds` (empty = all its batches). */
+export async function shareClass(cls: { id: string; orgId: string }, audienceBatchIds: string[] = []) {
+  const db = getDb();
+  await db
+    .update(classes)
+    .set({ status: 'ready', sections: { summary: true, recording: true, todos: true, content: true, qa: true } })
+    .where(eq(classes.id, cls.id));
+  await db
+    .insert(classSummaries)
+    .values({ orgId: cls.orgId, classId: cls.id, status: 'ready', tldr: 'We covered BFS.', publishedAt: new Date(), audienceBatchIds })
+    .onConflictDoUpdate({ target: classSummaries.classId, set: { status: 'ready', tldr: 'We covered BFS.', publishedAt: new Date(), audienceBatchIds } });
 }
 
 let deliveries = 0;
