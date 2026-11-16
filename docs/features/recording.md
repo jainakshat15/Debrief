@@ -16,7 +16,7 @@ recording. Depends on `scheduling`.
 | Upload a recording | Presigned PUT via `/api/files/upload-url` (purpose `recording`, feature `recording`), `PATCH /api/files/<id>`, then `attachUploadAction` → `recording.transcribe-upload`. |
 | Status webhooks | `/api/webhooks/recall` (platform) verifies + stores + enqueues `recording.webhook` → `processWebhookEvent`. |
 | Polling backstop | `recording.sync-bot` polls `GET /bot/{id}` (every 4 s with the fake provider, 5 min with Recall) until the bot is finished; `recording.reconcile` (every 15 min, self-re-queuing) schedules bots the scheduler missed and re-syncs stuck bots. |
-| Import | On `bot.done` (or `transcript.done` / `recording.done`), `recording.import` downloads transcript + participants + participant events + speaker timeline, stores segments and participants (presence and talk time), class → `needs_review`, notifies the teacher, queues `attendance.compute` and `summaries.detect-topics` when those features are on. Retries while Recall is still processing. |
+| Import | On `bot.done` (or `transcript.done` / `recording.done`), `recording.import` downloads transcript + participants + participant events + speaker timeline, stores segments, participants (presence and talk time) and the speaker timeline (`speaker_turns`), class → `needs_review`, notifies the teacher, queues `attendance.compute` and `summaries.detect-topics` when those features are on. Retries while Recall is still processing. |
 
 ### Status machine
 
@@ -42,7 +42,9 @@ deterministic transcript is produced; in production the `unconfigured` transcrib
 ## Data
 
 `recordings` (+ `meetingUrl`, `sourceFilename`, `lastSyncedAt`, `importedAt`), `transcript_segments`, `participants`
-(+ `matchMethod`, `matchConfidence`, `suggestedStudentId`). One current recording per class (older ones become
+(+ `matchMethod`, `matchConfidence`, `suggestedStudentId`), `speaker_turns` (new: one row per speaking turn from Recall's
+speaker timeline, `spk_` ids; uploads and older imports have none and "Who talked when" falls back to transcript
+lines — `loadSpeakerLanes(recordingId)`). One current recording per class (older ones become
 `deleted` when replaced). Recall media stays at Recall (presigned URL fetched when the page renders); uploads are our
 files (`/api/files/<id>?disposition=inline`; students get read access through `manifest.fileAccess` once the class is
 shared with their batch).
@@ -53,7 +55,8 @@ shared with their batch).
   scheduled bot — when it joins + timeline; live — steps Bot joining → Recording → Processing → Your review, what is
   happening ("…is in the waiting room. Let it in"), "Stop recording", bot status timeline, auto-refresh; failed —
   plain reason + "Try again" + "Upload instead"; done — player (video, or a transcript-driven replay when there is no
-  media file) with scrubber, speed, "Who spoke" shares, download, searchable transcript with speaker filter, bot status
+  media file) with scrubber, speed, "Who spoke" shares, "Who talked when" speaker lanes (one lane per speaker, teacher
+  first in the accent colour, click a bar to seek; `SpeakerLanes` from `@/features/recording/ui`), download, searchable transcript with speaker filter, bot status
   timeline, replace the recording.
 - Class tab **Recording** (student): the replay once the class is shared.
 - Public UI entry for dependants: `@/features/recording/ui` (player, transcript, live card, helpers).
@@ -88,7 +91,8 @@ with the recording student side on. Usage: `recording.completed` (quantity = min
 ## Tests
 
 `server/status-machine.test.ts` (transitions, illegal transitions, bot codes, failure copy, participant stats),
-`recording.integration.test.ts` (schedule/reschedule/cancel, webhook signature valid/invalid/replay, duplicate
+`speaker-lanes.integration.test.ts` (timeline → turns, merge, lanes teacher first, transcript fallback, feature off,
+other workspace), `recording.integration.test.ts` (schedule/reschedule/cancel, webhook signature valid/invalid/replay, duplicate
 delivery, full lifecycle to `needs_review` with transcript/participants/attendance/topics, out-of-order delivery,
 not-let-in failure + retry, feature off → job skipped, platform off → 403, polling, record by link, link validation,
 upload transcription, tenancy, gating).
@@ -110,6 +114,6 @@ upload transcription, tenancy, gating).
 | Start class now (demo) | "Send the bot now" (real ad-hoc bot) | done |
 | Media player (`core/40-media.js`: stage with speaker tiles + captions, scrubber with topic segments, markers, hover tip, keyboard slider, speed) | `MediaPlayer` | done (real `<video>` when media exists) |
 | Searchable transcript, click to play, copy | `TranscriptPanel` (+ speaker filter) | done |
-| Per-line transcript comments / threads | — | gap (class_qa covers questions at a moment; free-form comment threads not built) |
-| Speaker lanes "Who talked when" | "Who spoke" share chips | partial |
+| Per-line transcript comments / threads | `TranscriptPanel` `lineAction` / `lineBelow` + class_qa comment threads | done (owned by class_qa) |
+| Speaker lanes "Who talked when" | `SpeakerLanes` under the player (Recording tab and teacher Summary tab) | done |
 | Upload flow (Uploading → Transcribing → Processing → Your review) | Upload card + live steps | done |
