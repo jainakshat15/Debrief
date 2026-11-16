@@ -403,6 +403,14 @@ export async function schedulePlan(ctx: TeacherContext, raw: SchedulePlanInput):
   const created = await withTransaction(async (tx) => {
     const out: { row: PlanRow; p: PreparedClass; classId: string }[] = [];
     for (const { row, p } of prepared) {
+      // Double submit / two tabs: lock the plan row and skip it if another request scheduled it meanwhile.
+      if (!row.id) continue;
+      const [locked] = await tx
+        .select({ classId: planItems.classId })
+        .from(planItems)
+        .where(and(eq(planItems.id, row.id), eq(planItems.orgId, ctx.orgId)))
+        .for('update');
+      if (!locked || locked.classId) continue;
       const { rows } = await insertPreparedClasses(tx, ctx, p, { planItemId: row.id });
       const classId = rows[0]?.id;
       if (!classId || !row.id) throw new Error('class insert failed');

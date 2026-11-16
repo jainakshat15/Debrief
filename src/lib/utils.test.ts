@@ -27,6 +27,8 @@ describe('ids', () => {
 describe('money', () => {
   it('converts and formats INR', () => {
     expect(rupeesToPaise(1499)).toBe(149_900);
+    expect(rupeesToPaise(1.005)).toBe(101); // not 100 (binary float)
+    expect(rupeesToPaise(0.1 + 0.2)).toBe(30);
     expect(paiseToRupees(149_950)).toBe(1499.5);
     expect(formatINR(149_900)).toBe('₹1,499');
     expect(formatINR(149_950)).toBe('₹1,499.50');

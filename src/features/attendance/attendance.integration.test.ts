@@ -1,6 +1,6 @@
 import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { attendance, notifications, participants, recordings } from '@/db/schema';
+import { attendance, classBatches, notifications, participants, recordings } from '@/db/schema';
 import { reconcileScheduledBot } from '@/features/recording';
 // eslint-disable-next-line no-restricted-imports -- the recording family's polling entry, used to drive the fake bot
 import { syncBot } from '@/features/recording/server/lifecycle';
@@ -120,8 +120,29 @@ describe('automatic attendance', () => {
     await setAttendanceStatusAction({ classId: cls.id, studentId: sneha.studentId, status: 'absent' });
     const res = await notifyAbsentAction({ classId: cls.id });
     expect(res.ok).toBe(true);
+    // Review #15: asking twice doesn't notify twice.
+    actAs(teacher.user, { workspace: teacher.orgId });
+    expect((await notifyAbsentAction({ classId: cls.id })).ok).toBe(true);
     const rows = await getDb().select().from(notifications).where(and(eq(notifications.userId, sneha.userId), eq(notifications.type, 'attendance.missed')));
     expect(rows).toHaveLength(1);
+  });
+
+  it("a co-teacher of one batch only changes attendance of that batch's students (review #15)", async () => {
+    const { cls, teacher, sneha, aarav } = await recordedClass();
+    const { createBatch, enrollStudent, addMember } = await import('@/lib/tenancy');
+    const { makeTeacher } = await import('@/lib/testing');
+    const co = await makeTeacher({ features: ['scheduling', 'recording', 'attendance', 'notifications', 'student_portal'] });
+    await addMember(teacher.orgId, co.userId, 'teacher');
+    const { batchId: coBatch } = await createBatch({ orgId: teacher.orgId, name: 'Co batch', teacherId: co.userId });
+    await enrollStudent({ batchId: coBatch, studentId: sneha.studentId });
+    await getDb().insert(classBatches).values({ classId: cls.id, batchId: coBatch, orgId: teacher.orgId });
+    actAs(co.user, { workspace: teacher.orgId });
+    expect(await setAttendanceStatusAction({ classId: cls.id, studentId: sneha.studentId, status: 'excused' })).toMatchObject({ ok: true });
+    actAs(co.user, { workspace: teacher.orgId });
+    expect(await setAttendanceStatusAction({ classId: cls.id, studentId: aarav.studentId, status: 'excused' })).toMatchObject({
+      ok: false,
+      error: { code: 'NOT_FOUND' },
+    });
   });
 });
 

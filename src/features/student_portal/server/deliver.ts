@@ -30,7 +30,15 @@ export interface DeliverToStudentsInput {
   /** A link that works without the portal (e.g. a public share link). Omitted from portal-off emails otherwise. */
   emailUrl?: string;
   data?: Record<string, unknown>;
+  /** In-app dedupe (one unread notification per key) and, without `emailKey`, the email idempotency key. */
   dedupeKey?: string;
+  /** What makes an email unique when `dedupeKey` groups several sends (e.g. one per message in a conversation). */
+  emailKey?: string;
+  /**
+   * Email students who can't get it in the portal (portal off, or no account yet). Default true; false for nudges
+   * that only make sense in the app (e.g. "starts in 15 minutes").
+   */
+  emailFallback?: boolean;
   db?: Db;
 }
 
@@ -49,7 +57,7 @@ export interface DeliverToStudentsResult {
 export async function deliverToStudents(input: DeliverToStudentsInput): Promise<DeliverToStudentsResult> {
   const db = input.db ?? getDb();
   const side = await studentFeaturesFor({ teacherId: input.teacherId, orgId: input.orgId });
-  if (!side.features.has(input.feature)) return { mode: 'suppressed', inApp: 0, emailed: 0 };
+  if (!side.deliverable.has(input.feature)) return { mode: 'suppressed', inApp: 0, emailed: 0 };
 
   const roster = await rosterRecipients(input, db);
   if (roster.length === 0) return { mode: side.portal ? 'portal' : 'email_only', inApp: 0, emailed: 0 };
@@ -73,9 +81,10 @@ export async function deliverToStudents(input: DeliverToStudentsInput): Promise<
           db,
         })
       : { delivered: 0, emailed: 0 };
-    const emailed = await emailStudents(input, withoutAccount, db);
+    const emailed = input.emailFallback === false ? 0 : await emailStudents(input, withoutAccount, db);
     return { mode: 'portal', inApp: r.delivered, emailed: r.emailed + emailed };
   }
+  if (input.emailFallback === false) return { mode: 'email_only', inApp: 0, emailed: 0 };
   return { mode: 'email_only', inApp: 0, emailed: await emailStudents(input, roster, db) };
 }
 
@@ -123,7 +132,7 @@ async function emailStudents(input: DeliverToStudentsInput, list: readonly Roste
   const url = input.emailUrl;
   let n = 0;
   for (const r of list) {
-    const key = `${input.type}:${input.dedupeKey ?? input.href ?? input.title}:${r.studentId}`;
+    const key = `${input.type}:${input.emailKey ?? input.dedupeKey ?? input.href ?? input.title}:${r.studentId}`;
     const res = await enqueue(
       sendEmailJob,
       {

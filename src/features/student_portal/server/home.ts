@@ -14,12 +14,13 @@ import {
   users,
 } from '@/db/schema';
 import { listStudentWork, type WorkState } from '@/features/assignments';
-import { listStudentQuizzes } from '@/features/quizzes';
+import { listStudentQuizzes, quizItemsWithVisibleResults } from '@/features/quizzes';
 import type { StudentContext } from '@/lib/context';
 import { getDb, type Db } from '@/lib/db';
 import { notFound } from '@/lib/errors';
 import { studentFeaturesFor } from '@/lib/features/engine';
 import type { FeatureKey } from '@/lib/features/keys';
+import { endEnrollment } from '@/lib/tenancy';
 
 /**
  * Data for the blocks on the student home (/learn). Every query is scoped to the student's own roster ids and
@@ -190,12 +191,16 @@ export async function marksSoFar(ctx: StudentContext, db: Db = getDb()): Promise
       score: grades.score,
       maxScore: grades.maxScore,
       gradedAt: grades.gradedAt,
+      sourceId: grades.sourceId,
     })
     .from(grades)
     .where(inArray(grades.studentId, ctx.studentIds))
     .orderBy(desc(grades.gradedAt));
+  // Quiz grades stay hidden while the quiz hides results.
+  const quizVisible = await quizItemsWithVisibleResults(rows.filter((r) => r.source === 'quiz').map((r) => r.sourceId));
   const visible = rows.filter((r) => {
     if (!r.teacherId) return false;
+    if (r.source === 'quiz' && !quizVisible.has(r.sourceId)) return false;
     const k = ownerKey({ teacherId: r.teacherId, orgId: r.orgId });
     return r.source === 'quiz' || r.source === 'practice' ? quizOk.has(k) : asgOk.has(k);
   });
@@ -267,7 +272,7 @@ export async function myBatches(ctx: StudentContext, db: Db = getDb()): Promise<
 /** Student leaves a batch (their enrollment is marked removed; their past work stays with the teacher). */
 export async function leaveBatch(ctx: StudentContext, batchId: string, db: Db = getDb()): Promise<{ name: string }> {
   const [row] = await db
-    .select({ studentId: enrollments.studentId, name: batches.name })
+    .select({ studentId: enrollments.studentId, orgId: enrollments.orgId, name: batches.name })
     .from(enrollments)
     .innerJoin(batches, eq(batches.id, enrollments.batchId))
     .innerJoin(students, eq(students.id, enrollments.studentId))
@@ -281,9 +286,7 @@ export async function leaveBatch(ctx: StudentContext, batchId: string, db: Db = 
     )
     .limit(1);
   if (!row) throw notFound('Batch');
-  await db
-    .update(enrollments)
-    .set({ status: 'removed', removedAt: new Date() })
-    .where(and(eq(enrollments.batchId, batchId), eq(enrollments.studentId, row.studentId)));
+  // Ends the enrollment and withdraws the invites to the batch's upcoming classes.
+  await endEnrollment({ orgId: row.orgId, batchId, studentId: row.studentId }, db);
   return { name: row.name };
 }

@@ -3,3 +3,4 @@
  * manifest.dependsOn or check isEnabled() first). Export types and server functions only — never components.
  */
 export { manifest } from './manifest';
+export { affectsRecording, sweepAfterAccessChange } from './server/access-cleanup';

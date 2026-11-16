@@ -190,6 +190,10 @@ export async function submissionForGrading(ctx: TeacherContext, submissionId: st
   };
 }
 
+function submittedAtIs(at: Date | null) {
+  return at ? eq(submissions.submittedAt, at) : isNull(submissions.submittedAt);
+}
+
 async function writeGrade(
   ctx: TeacherContext,
   input: { submissionId: string; score: number; rubricScores: Record<string, number> | null; feedback: string },
@@ -210,7 +214,7 @@ async function writeGrade(
   const now = new Date();
   const wasRegrade = s.status === 'graded';
   await withTransaction(async (tx) => {
-    await tx
+    const graded = await tx
       .update(submissions)
       .set({
         status: 'graded',
@@ -223,7 +227,10 @@ async function writeGrade(
         returnedAt: null,
         regradeResolvedAt: s.regradeRequestedAt ? now : s.regradeResolvedAt,
       })
-      .where(eq(submissions.id, s.id));
+      // Compare-and-set: the student may have handed in a new version since this one was opened for grading.
+      .where(and(eq(submissions.id, s.id), eq(submissions.status, s.status), submittedAtIs(s.submittedAt)))
+      .returning({ id: submissions.id });
+    if (!graded.length) throw conflict('The student just handed in a new version. Reload and grade that one.');
     await tx
       .insert(grades)
       .values({

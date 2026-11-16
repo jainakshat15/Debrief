@@ -374,11 +374,13 @@ export async function resendBatchInvite(scope: BatchScope, inviteId: string): Pr
 // ---------------------------------------------------------------- institute (workspace) invites
 
 export async function inviteToInstitute(
-  actor: { userId: string; orgId: string },
+  actor: { userId: string; orgId: string; role: 'owner' | 'admin' | 'platform_admin' },
   emails: string[],
   role: 'teacher' | 'admin',
   message?: string,
 ): Promise<{ invited: string[]; alreadyMembers: string[] }> {
+  // Only the owner (or a platform admin) decides who becomes an admin — same rule as `setMemberAdmin`.
+  if (role === 'admin' && actor.role === 'admin') throw forbidden('Only the owner can invite admins.');
   const db = getDb();
   const [org] = await db
     .select({ name: organizations.name, type: organizations.type })
@@ -503,9 +505,13 @@ export async function listInstituteInvites(orgId: string): Promise<InstituteInvi
   }));
 }
 
-export async function revokeInstituteInvite(orgId: string, inviteId: string): Promise<void> {
-  const invite = await requireInviteInOrg(orgId, inviteId);
+export async function revokeInstituteInvite(
+  actor: { orgId: string; role: 'owner' | 'admin' | 'platform_admin' },
+  inviteId: string,
+): Promise<void> {
+  const invite = await requireInviteInOrg(actor.orgId, inviteId);
   if (invite.kind !== 'workspace') throw notFound('Invite');
+  if (invite.role === 'admin' && actor.role === 'admin') throw forbidden('Only the owner can revoke an admin invite.');
   await getDb().update(invites).set({ revokedAt: new Date() }).where(eq(invites.id, inviteId));
 }
 
@@ -714,10 +720,24 @@ export async function acceptInvite(viewer: Viewer, token: string): Promise<Accep
       if (teaches) throw forbidden('You teach this batch, so you can’t join it as a student.');
       // A roster row for this account (any email) wins; else upsert by the viewer's email.
       const [linked] = await tx
-        .select({ id: students.id })
+        .select({ id: students.id, archivedAt: students.archivedAt })
         .from(students)
         .where(and(eq(students.orgId, orgId), eq(students.userId, viewer.userId)))
         .limit(1);
+      // A shared batch link must not undo a removal: someone taken off the batch (or the roster) needs the teacher
+      // to add them again (an email invite addressed to them, or the roster).
+      if (!details.email) {
+        const [prior] = linked
+          ? await tx
+              .select({ status: enrollments.status })
+              .from(enrollments)
+              .where(and(eq(enrollments.batchId, batchId), eq(enrollments.studentId, linked.id)))
+              .limit(1)
+          : [];
+        if (linked?.archivedAt || prior?.status === 'removed') {
+          throw forbidden('You were removed from this batch. Ask your teacher to add you again.');
+        }
+      }
       const studentId =
         linked?.id ??
         (

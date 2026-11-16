@@ -13,6 +13,8 @@ const SAFE_PROTOCOL = /^(https?:|mailto:)/i;
 export function safeUrl(url: string): string {
   const value = url.trim();
   if (!value) return "";
+  // Browsers treat a backslash like "/" and drop tabs/newlines, so "/\\evil.com" would leave the site.
+  if (/[\\\u0000-\u001f]/.test(value)) return "";
   if (value.startsWith("#") || value.startsWith("/") || value.startsWith("./") || value.startsWith("../")) {
     return value.startsWith("//") ? "" : value;
   }

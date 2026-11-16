@@ -394,3 +394,44 @@ describe('toolSpec', () => {
     expect(props.when).toMatchObject({ type: 'string', format: 'date-time' });
   });
 });
+
+describe('aborted streams (review #20)', () => {
+  it('are metered with estimated tokens and a cost from the model\'s recent price', async () => {
+    const model = 'test/priced-model';
+    // Price history: 1000 tokens cost 2000 micro-USD → 2 micro-USD a token.
+    await getDb().insert(aiUsage).values({
+      userId: null,
+      orgId: null,
+      teacherId: null,
+      feature: 'assistant',
+      task: 'assistant.chat',
+      taskKind: 'chat',
+      tier: standard.key,
+      model,
+      provider: 'fake',
+      promptTokens: 800,
+      completionTokens: 200,
+      totalTokens: 1000,
+      costMicroUsd: 2000,
+      latencyMs: 10,
+      status: 'ok',
+    });
+    registerAiFixture('assistant.abort_me', { text: 'one two three four five six seven eight nine ten' });
+    const controller = new AbortController();
+    const s = streamText({ feature: 'assistant', task: 'assistant.abort_me', kind: 'chat', caller, prompt: 'Count', model, signal: controller.signal });
+    const reader = s.events.getReader();
+    const first = await reader.read();
+    expect(first.value).toMatchObject({ type: 'text' });
+    controller.abort(new Error('user stopped'));
+    for (;;) {
+      const { done } = await reader.read();
+      if (done) break;
+    }
+    await expect(s.final).rejects.toBeDefined();
+    const rows = await getDb().select().from(aiUsage);
+    const row = rows.find((r) => r.task === 'assistant.abort_me');
+    expect(row).toMatchObject({ status: 'error' });
+    expect(row!.totalTokens).toBeGreaterThan(0);
+    expect(row!.costMicroUsd).toBe(row!.totalTokens * 2);
+  });
+});

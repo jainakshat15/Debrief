@@ -7,6 +7,7 @@ import { formatDateTime, formatTime } from '@/lib/dates';
 import { isAppError } from '@/lib/errors';
 import { defineJob, enqueue } from '@/lib/jobs';
 import { notify } from '@/lib/notifications';
+import { deliverToStudents } from '@/features/student_portal';
 import { markClassStatus } from './status';
 
 const reminderPayload = z.object({
@@ -32,10 +33,9 @@ export const classReminderJob = defineJob({
       .limit(1);
     if (!row || row.status !== 'scheduled' || row.startsAt.toISOString() !== p.startsAt) return { skipped: 'stale' };
     const invited = await db
-      .select({ userId: students.userId })
+      .select({ studentId: classInvites.studentId })
       .from(classInvites)
-      .innerJoin(students, eq(students.id, classInvites.studentId))
-      .where(and(eq(classInvites.classId, row.id), isNotNull(students.userId)));
+      .where(eq(classInvites.classId, row.id));
     const when =
       p.kind === '24h'
         ? `tomorrow at ${formatTime(row.startsAt, { timeZone: row.timeZone })}`
@@ -49,12 +49,13 @@ export const classReminderJob = defineJob({
       body: formatDateTime(row.startsAt, { timeZone: row.timeZone }),
       data: { classId: row.id },
     };
-    const toStudents = await notify({
+    // Students: in-app when their teacher's portal is on, email otherwise (only the day-before reminder).
+    const toStudents = await deliverToStudents({
       ...common,
-      audience: 'student',
-      userIds: invited.flatMap((r) => (r.userId ? [r.userId] : [])),
+      studentIds: invited.map((r) => r.studentId),
       href: `/learn/classes/${row.id}`,
-      email: p.kind === '24h' ? { actionLabel: 'Open class' } : false,
+      dedupeKey: `${row.id}:${p.kind}:${p.startsAt}`,
+      emailFallback: p.kind === '24h',
     });
     const toTeacher = await notify({
       ...common,
@@ -62,7 +63,7 @@ export const classReminderJob = defineJob({
       userIds: [row.teacherId],
       href: `/teach/classes/${row.id}`,
     });
-    return { students: toStudents.delivered, teacher: toTeacher.delivered };
+    return { students: toStudents.inApp + toStudents.emailed, teacher: toTeacher.delivered };
   },
 });
 

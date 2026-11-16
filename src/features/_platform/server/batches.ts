@@ -6,7 +6,7 @@ import type { TeacherContext } from '@/lib/context';
 import { getDb, inOrg, withTransaction } from '@/lib/db';
 import { notFound, validation } from '@/lib/errors';
 import { track } from '@/lib/usage';
-import { createBatch } from '@/lib/tenancy';
+import { createBatch, endEnrollment } from '@/lib/tenancy';
 import type { z } from 'zod';
 import type { batchSchema } from '../schemas';
 
@@ -237,19 +237,8 @@ export async function listRoster(scope: BatchScope, batchId: string): Promise<Ro
 export async function removeFromBatch(scope: BatchScope, batchId: string, studentId: string): Promise<void> {
   await requireBatch(scope, batchId);
   await withTransaction(async (tx) => {
-    const rows = await tx
-      .update(enrollments)
-      .set({ status: 'removed', removedAt: new Date() })
-      .where(
-        and(
-          eq(enrollments.orgId, scope.orgId),
-          eq(enrollments.batchId, batchId),
-          eq(enrollments.studentId, studentId),
-          eq(enrollments.status, 'active'),
-        ),
-      )
-      .returning({ studentId: enrollments.studentId });
-    if (!rows.length) throw notFound('Student');
+    // Also withdraws the invites to the batch's upcoming classes (they came with the batch).
+    if (!(await endEnrollment({ orgId: scope.orgId, batchId, studentId }, tx))) throw notFound('Student');
     await audit(
       { userId: scope.userId, orgId: scope.orgId },
       'batch.student_removed',

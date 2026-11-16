@@ -1,5 +1,5 @@
 import 'server-only';
-import { and, asc, desc, eq, gte, inArray, isNull, lt, ne, notInArray, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNull, lt, ne, notInArray, sql } from 'drizzle-orm';
 import {
   assignmentAudiences,
   assignments,
@@ -13,7 +13,6 @@ import {
   classQuestionReplies,
   classQuestions,
   classTopics,
-  conversationMembers,
   conversations,
   enrollments,
   grades,
@@ -29,6 +28,7 @@ import type { TeacherContext } from '@/lib/context';
 import { getDb } from '@/lib/db';
 import { addDays, startOfDayInZone } from '@/lib/dates';
 import { isEnabled, requireFeature } from '@/lib/features';
+import { waitingForReply as conversationsWaiting } from '@/features/messaging';
 
 /**
  * Dashboard data read from shared tables. Each block is gated on the feature that owns its data and returns null
@@ -84,28 +84,31 @@ export interface ReplyItem {
 export async function waitingForReply(ctx: TeacherContext): Promise<{ chats: ReplyItem[]; questions: ReplyItem[] } | null> {
   if (!isEnabled(ctx, 'messaging')) return null;
   const db = getDb();
-  const unread = await db
-    .select({
-      conversationId: conversations.id,
-      kind: conversations.kind,
-      convName: conversations.name,
-      n: sql<number>`count(${messages.id})::int`,
-      lastAt: sql<Date>`max(${messages.createdAt})`,
-    })
-    .from(conversationMembers)
-    .innerJoin(conversations, eq(conversations.id, conversationMembers.conversationId))
-    .innerJoin(messages, eq(messages.conversationId, conversations.id))
-    .where(
-      and(
-        eq(conversationMembers.orgId, ctx.orgId),
-        eq(conversationMembers.userId, ctx.userId),
-        isNull(conversationMembers.archivedAt),
-        isNull(messages.deletedAt),
-        ne(messages.authorId, ctx.userId),
-        or(isNull(conversationMembers.lastReadAt), gte(messages.createdAt, conversationMembers.lastReadAt)),
-      ),
-    )
-    .groupBy(conversations.id, conversations.kind, conversations.name);
+  // Which chats wait for this teacher is messaging's rule (current batch teachers, class owner, active members,
+  // newest message from a student) — not stale `conversation_members` rows.
+  const { conversationIds } = await conversationsWaiting({ userId: ctx.userId, orgId: ctx.orgId }, db);
+  const unread = conversationIds.length
+    ? await db
+        .select({
+          conversationId: conversations.id,
+          kind: conversations.kind,
+          convName: conversations.name,
+          // Messages since the teacher last wrote in this chat.
+          n: sql<number>`count(${messages.id}) filter (where ${messages.createdAt} > coalesce((select max(m2.created_at) from messages m2 where m2.conversation_id = ${conversations.id} and m2.author_id = ${ctx.userId} and m2.deleted_at is null), 'epoch'::timestamptz))::int`,
+          lastAt: sql<Date>`max(${messages.createdAt})`,
+        })
+        .from(conversations)
+        .innerJoin(messages, eq(messages.conversationId, conversations.id))
+        .where(
+          and(
+            eq(conversations.orgId, ctx.orgId),
+            inArray(conversations.id, conversationIds),
+            isNull(messages.deletedAt),
+            ne(messages.authorId, ctx.userId),
+          ),
+        )
+        .groupBy(conversations.id, conversations.kind, conversations.name)
+    : [];
   const chats: ReplyItem[] = [];
   for (const u of unread) {
     const [last] = await db

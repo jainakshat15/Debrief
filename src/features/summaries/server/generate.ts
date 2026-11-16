@@ -172,10 +172,19 @@ export async function detectTopics(classId: string) {
 
 export type GenerateSection = 'all' | 'tldr' | `ctp_${string}`;
 
+/**
+ * A failed run. A summary that already had content (a regeneration) goes back to `ready` with the error noted, so
+ * the published version stays visible to students; a first run is `failed`.
+ */
 async function markFailed(classId: string, message: string) {
+  const [row] = await getDb()
+    .select({ tldr: classSummaries.tldr })
+    .from(classSummaries)
+    .where(eq(classSummaries.classId, classId))
+    .limit(1);
   await getDb()
     .update(classSummaries)
-    .set({ status: 'failed', error: message, generatingSection: null })
+    .set({ status: row?.tldr ? 'ready' : 'failed', error: message, generatingSection: null })
     .where(eq(classSummaries.classId, classId));
 }
 

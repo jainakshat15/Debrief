@@ -4,7 +4,9 @@ export type Paise = number;
 
 export function rupeesToPaise(rupees: number): Paise {
   if (!Number.isFinite(rupees)) throw new RangeError('Amount must be a finite number');
-  return Math.round(rupees * 100);
+  // Round on the decimal string, not the binary float: 1.005 * 100 is 100.49999… and would round down.
+  const text = String(rupees);
+  return Math.round(text.includes('e') ? rupees * 100 : Number(`${text}e2`));
 }
 
 export function paiseToRupees(paise: Paise): number {

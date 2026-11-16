@@ -110,6 +110,22 @@ interface AfterCommit {
 
 const ms = (iso: string) => Date.parse(iso) || 0;
 
+/** The status history shows the bot recorded (an `in_call_recording` change), whatever order it arrived in. */
+function recordingEvidence(history: readonly RecordingStatusChange[]): RecordingStatusChange | undefined {
+  return history.find((h) => {
+    const e = botCodeEffect(h.code);
+    return e.kind === 'status' && e.status === 'recording';
+  });
+}
+
+/**
+ * A recording marked failed only because the call ended (or `done` arrived) before we saw `in_call_recording` —
+ * webhooks can arrive out of order. A real fatal error is not recoverable this way.
+ */
+function failedByOrder(rec: RecordingRow): boolean {
+  return rec.status === 'failed' && !rec.statusHistory.some((h) => botCodeEffect(h.code).kind === 'fatal');
+}
+
 /**
  * Applies one bot status change. Webhooks for the same bot can be processed concurrently and out of order, so the
  * recording row is locked (`FOR UPDATE`) and status changes older than one already applied only go to history.
@@ -161,6 +177,18 @@ export async function applyBotStatus(
         return 'applied';
       }
       case 'status': {
+        // `in_call_recording` arriving after `call_ended`/`done` already failed the recording: it did record.
+        if (effect.status === 'recording' && failedByOrder(rec)) {
+          const ended = history.find((h) => botCodeEffect(h.code).kind === 'call_ended');
+          await setStatus('processing', {
+            startedAt: new Date(change.at),
+            endedAt: ended ? new Date(ended.at) : now,
+            failureCode: null,
+            failureMessage: null,
+          });
+          if (history.some((h) => botCodeEffect(h.code).kind === 'done')) after.importRecording = true;
+          return 'applied';
+        }
         const newer = rec.statusHistory.some((h) => botCodeEffect(h.code).kind === 'status' && ms(h.at) > ms(change.at));
         if (newer) {
           await tx.update(recordings).set({ statusHistory: history }).where(eq(recordings.id, rec.id));
@@ -195,6 +223,18 @@ export async function applyBotStatus(
       }
       case 'done': {
         if (!rec.startedAt && rec.status !== 'processing') {
+          const evidence = recordingEvidence(history);
+          if (evidence && failedByOrder(rec)) {
+            // Out of order: the bot did record (history says so) — recover and import.
+            await setStatus('processing', {
+              startedAt: new Date(evidence.at),
+              endedAt: rec.endedAt ?? new Date(change.at),
+              failureCode: null,
+              failureMessage: null,
+            });
+            after.importRecording = true;
+            return 'applied';
+          }
           if (rec.status === 'failed') {
             await tx.update(recordings).set({ statusHistory: history }).where(eq(recordings.id, rec.id));
             return 'applied';

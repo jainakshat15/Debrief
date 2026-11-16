@@ -3,11 +3,11 @@ import { and, asc, eq, inArray, ne } from 'drizzle-orm';
 import {
   attendance,
   batches,
+  batchTeachers,
   classBatches,
   classes,
   enrollments,
   participants,
-  students,
   type AttendanceStatus,
 } from '@/db/schema';
 import { classBatchIds, currentRecording, loadStudentClass, loadTeacherClass } from '@/features/recording';
@@ -15,7 +15,7 @@ import type { StudentContext, TeacherContext } from '@/lib/context';
 import { getDb, inOrg } from '@/lib/db';
 import { AppError, notFound } from '@/lib/errors';
 import { requireFeature, studentFeaturesFor } from '@/lib/features/engine';
-import { notify } from '@/lib/notifications';
+import { deliverToStudents } from '@/features/student_portal';
 import { track } from '@/lib/usage';
 import { classRoster, computeAttendance } from './compute';
 import { attendanceRate, type RateCounts } from './matching';
@@ -168,8 +168,27 @@ export async function getTeacherAttendance(ctx: TeacherContext, classId: string)
   };
 }
 
-async function requireRosterStudent(classId: string, orgId: string, studentId: string) {
-  const roster = await classRoster(classId, orgId);
+type ClassRowOf = Awaited<ReturnType<typeof loadTeacherClass>>;
+
+/**
+ * Students whose attendance this teacher may change in this class: everyone for the class's teacher and workspace
+ * admins; for a co-teacher, only students in the class's batches that they teach.
+ */
+async function writableRoster(ctx: TeacherContext, cls: ClassRowOf) {
+  const roster = await classRoster(cls.id, cls.orgId);
+  if (cls.teacherId === ctx.userId || ctx.isOrgAdmin) return roster;
+  const mine = await getDb()
+    .select({ studentId: enrollments.studentId })
+    .from(classBatches)
+    .innerJoin(batchTeachers, and(eq(batchTeachers.batchId, classBatches.batchId), eq(batchTeachers.userId, ctx.userId)))
+    .innerJoin(enrollments, and(eq(enrollments.batchId, classBatches.batchId), eq(enrollments.status, 'active')))
+    .where(eq(classBatches.classId, cls.id));
+  const allowed = new Set(mine.map((m) => m.studentId));
+  return roster.filter((r) => allowed.has(r.studentId));
+}
+
+async function requireRosterStudent(ctx: TeacherContext, cls: ClassRowOf, studentId: string) {
+  const roster = await writableRoster(ctx, cls);
   if (!roster.some((r) => r.studentId === studentId)) throw notFound('Student');
 }
 
@@ -180,7 +199,7 @@ export async function setAttendanceStatus(
 ) {
   requireFeature(ctx, 'attendance');
   const cls = await loadTeacherClass(ctx, input.classId);
-  await requireRosterStudent(cls.id, cls.orgId, input.studentId);
+  await requireRosterStudent(ctx, cls, input.studentId);
   await getDb()
     .insert(attendance)
     .values({
@@ -203,6 +222,7 @@ export async function setAttendanceStatus(
 export async function setAttendanceNote(ctx: TeacherContext, input: { classId: string; studentId: string; note: string }) {
   requireFeature(ctx, 'attendance');
   const cls = await loadTeacherClass(ctx, input.classId);
+  await requireRosterStudent(ctx, cls, input.studentId);
   const [row] = await getDb()
     .update(attendance)
     .set({ note: input.note.trim() || null })
@@ -215,7 +235,8 @@ export async function setAttendanceNote(ctx: TeacherContext, input: { classId: s
 export async function markAllPresent(ctx: TeacherContext, classId: string) {
   requireFeature(ctx, 'attendance');
   const cls = await loadTeacherClass(ctx, classId);
-  const roster = await classRoster(cls.id, cls.orgId);
+  const roster = await writableRoster(ctx, cls);
+  if (roster.length === 0) return { ok: true };
   const db = getDb();
   for (const s of roster) {
     await db
@@ -226,7 +247,18 @@ export async function markAllPresent(ctx: TeacherContext, classId: string) {
   await db
     .update(attendance)
     .set({ status: 'present', source: 'teacher', overriddenById: ctx.userId })
-    .where(inOrg(attendance, cls.orgId, eq(attendance.classId, cls.id), ne(attendance.status, 'present')));
+    .where(
+      inOrg(
+        attendance,
+        cls.orgId,
+        eq(attendance.classId, cls.id),
+        ne(attendance.status, 'present'),
+        inArray(
+          attendance.studentId,
+          roster.map((s) => s.studentId),
+        ),
+      ),
+    );
   return { ok: true };
 }
 
@@ -234,10 +266,13 @@ export async function markAllPresent(ctx: TeacherContext, classId: string) {
 export async function undoMyChanges(ctx: TeacherContext, classId: string) {
   requireFeature(ctx, 'attendance');
   const cls = await loadTeacherClass(ctx, classId);
-  const rows = await getDb()
-    .select({ id: attendance.id, aiStatus: attendance.aiStatus })
-    .from(attendance)
-    .where(inOrg(attendance, cls.orgId, eq(attendance.classId, cls.id), eq(attendance.source, 'teacher')));
+  const allowed = new Set((await writableRoster(ctx, cls)).map((r) => r.studentId));
+  const rows = (
+    await getDb()
+      .select({ id: attendance.id, aiStatus: attendance.aiStatus, studentId: attendance.studentId })
+      .from(attendance)
+      .where(inOrg(attendance, cls.orgId, eq(attendance.classId, cls.id), eq(attendance.source, 'teacher')))
+  ).filter((r) => allowed.has(r.studentId));
   for (const r of rows) {
     await getDb()
       .update(attendance)
@@ -254,7 +289,8 @@ export async function confirmParticipant(
 ) {
   requireFeature(ctx, 'attendance');
   const cls = await loadTeacherClass(ctx, input.classId);
-  if (input.studentId) await requireRosterStudent(cls.id, cls.orgId, input.studentId);
+  if (input.studentId) await requireRosterStudent(ctx, cls, input.studentId);
+  else if (cls.teacherId !== ctx.userId && !ctx.isOrgAdmin) throw notFound('Participant');
   const [row] = await getDb()
     .update(participants)
     .set({
@@ -308,26 +344,27 @@ export async function exportAttendanceCsv(ctx: TeacherContext, classId: string):
 export async function notifyAbsentStudents(ctx: TeacherContext, classId: string) {
   requireFeature(ctx, 'attendance');
   const cls = await loadTeacherClass(ctx, classId);
-  const absent = await getDb()
-    .select({ userId: students.userId })
-    .from(attendance)
-    .innerJoin(students, eq(students.id, attendance.studentId))
-    .where(inOrg(attendance, cls.orgId, eq(attendance.classId, cls.id), eq(attendance.status, 'absent')));
-  const userIds = absent.map((a) => a.userId).filter((u): u is string => !!u);
-  if (userIds.length === 0) throw new AppError('CONFLICT', { message: 'No absent students have an account to notify.' });
-  const result = await notify({
+  const allowed = new Set((await writableRoster(ctx, cls)).map((r) => r.studentId));
+  const absent = (
+    await getDb()
+      .select({ studentId: attendance.studentId })
+      .from(attendance)
+      .where(inOrg(attendance, cls.orgId, eq(attendance.classId, cls.id), eq(attendance.status, 'absent')))
+  ).filter((a) => allowed.has(a.studentId));
+  if (absent.length === 0) throw new AppError('CONFLICT', { message: 'No absent students to notify.' });
+  // The one way to reach students: in-app when the portal is on, email otherwise; deduped per class.
+  const result = await deliverToStudents({
     feature: 'attendance',
     type: 'attendance.missed',
     orgId: cls.orgId,
     teacherId: cls.teacherId,
-    audience: 'student',
-    userIds,
+    studentIds: absent.map((a) => a.studentId),
     title: `You missed "${cls.title}"`,
     body: 'Catch up with the recording and summary when your teacher shares them.',
     href: `/learn/classes/${cls.id}`,
-    email: true,
+    dedupeKey: `attendance.missed:${cls.id}`,
   });
-  return { notified: result.suppressed ? 0 : result.delivered };
+  return { notified: result.inApp + result.emailed };
 }
 
 // ---------------------------------------------------------------- student

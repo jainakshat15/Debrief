@@ -93,13 +93,13 @@ async function loadMaterial(
 ): Promise<SourceMaterial> {
   if (req.source === 'class' && req.classId) {
     const m = await classMaterial(orgId, teacherId, req.classId);
-    if (req.topicIds.length) {
+    if (req.topicIds.length && (await isFeatureEnabledFor({ teacherId, orgId }, 'syllabus'))) {
       const extra = await topicNames(orgId, req.topicIds);
       for (const t of extra) if (!m.topics.some((x) => x.id === t.id)) m.topics.push(t);
     }
     return m;
   }
-  if (req.source === 'topic') return topicMaterial(orgId, req.topicIds, req.weights);
+  if (req.source === 'topic') return topicMaterial(orgId, teacherId, req.topicIds, req.weights);
   return textMaterial(req.text ?? '');
 }
 
@@ -229,7 +229,7 @@ export async function startGeneration(ctx: TeacherContext, raw: StartGenerationI
   const req = startGenerationSchema.parse(raw);
   if (req.type === 'quiz' && !isEnabled(ctx, 'quizzes')) throw featureDisabled('quizzes');
   if (req.source === 'class' && req.classId) await classMaterial(ctx.orgId, ctx.userId, req.classId);
-  if (req.source === 'topic') await topicMaterial(ctx.orgId, req.topicIds, req.weights);
+  if (req.source === 'topic') await topicMaterial(ctx.orgId, ctx.userId, req.topicIds, req.weights);
   const difficulty = isEnabled(ctx, 'difficulty') ? (req.difficulty ?? null) : null;
   const now = new Date().toISOString();
   const generation: ContentGeneration = {
@@ -418,7 +418,7 @@ export async function draftQuizQuestions(ctx: TeacherContext, raw: DraftQuestion
   const material = input.classId
     ? await loadMaterial(ctx.orgId, ctx.userId, { source: 'class', classId: input.classId, topicIds: input.topicIds, weights: input.weights, text: null })
     : input.topicIds.length
-      ? await topicMaterial(ctx.orgId, input.topicIds, input.weights)
+      ? await topicMaterial(ctx.orgId, ctx.userId, input.topicIds, input.weights)
       : null;
   if (!material) throw conflict('Pick at least one topic for the AI.');
   const difficultyOn = isEnabled(ctx, 'difficulty');
@@ -461,7 +461,7 @@ export async function regenerateQuestion(ctx: TeacherContext, raw: RegenerateQue
   const material = input.classId
     ? await loadMaterial(ctx.orgId, ctx.userId, { source: 'class', classId: input.classId, topicIds: ids, text: null })
     : ids.length
-      ? await topicMaterial(ctx.orgId, ids, undefined)
+      ? await topicMaterial(ctx.orgId, ctx.userId, ids, undefined)
       : textMaterial(input.prompt || 'General knowledge question');
   const difficultyOn = isEnabled(ctx, 'difficulty');
   const target =

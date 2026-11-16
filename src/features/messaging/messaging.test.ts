@@ -8,6 +8,7 @@ import { createTestDb, type TestDb } from '@/lib/db/test-db';
 import type { FeatureKey } from '@/lib/features/keys';
 import { actAs, makeStudent, makeTeacher, platformOn } from '@/lib/testing';
 import { setTeacherFeatures } from '@/lib/tenancy';
+import { canReadFile } from './file-access';
 import { sendMessageAction, startChatAction } from './actions';
 import {
   deleteMessage,
@@ -302,5 +303,29 @@ describe('gating and tenancy', () => {
     await expect(openBatchChat(octx, w.sneha.batchId)).rejects.toMatchObject({ code: 'NOT_FOUND' });
     actAs(otherStudent.user);
     await expect(listMessages(await getStudentContext(), conversationId)).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  });
+});
+
+describe('attachments (review #12)', () => {
+  it('stop downloading once messaging is off for the conversation teacher', async () => {
+    const w = await world();
+    const tctx = await w.asTeacher();
+    const { conversationId } = await openBatchChat(tctx, w.sneha.batchId);
+    const fileId = 'fil_01review12attachment0000';
+    await getDb().insert(messages).values({
+      orgId: w.teacher.orgId,
+      conversationId,
+      authorId: w.teacher.userId,
+      body: 'Notes attached',
+      fileIds: [fileId],
+    });
+    const req = (userId: string) => ({
+      file: { id: fileId, orgId: w.teacher.orgId, ownerId: w.teacher.userId, purpose: 'message_attachment', feature: 'messaging' },
+      viewer: { userId, isPlatformAdmin: false },
+    });
+    expect(await canReadFile(req(w.sneha.userId))).toBe(true);
+    await setTeacherFeatures(w.teacher.userId, ['notifications', 'student_portal']);
+    expect(await canReadFile(req(w.sneha.userId))).toBe(false);
+    expect(await canReadFile(req(w.teacher.userId))).toBe(false);
   });
 });

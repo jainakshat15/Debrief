@@ -1,4 +1,5 @@
 import 'server-only';
+import { and, desc, eq, gt, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { aiUsage } from '@/db/schema';
 import { getDb } from '@/lib/db';
@@ -162,8 +163,45 @@ interface MeterInput {
   generationId: string | null;
 }
 
+/**
+ * Usage of a stream that stopped before the provider reported it (aborted by the user, a dropped connection, a
+ * provider error mid-stream): tokens estimated from what was sent and received (~4 characters a token). The cost is
+ * filled in by `meter` from this model's recent cost per token, so the budget isn't undercounted.
+ */
+function estimateStreamUsage(req: ProviderRequest, received: string): ProviderUsage | null {
+  if (!received) return null;
+  const promptTokens = Math.ceil(JSON.stringify(req.messages).length / 4);
+  const completionTokens = Math.ceil(received.length / 4);
+  return { promptTokens, completionTokens, totalTokens: promptTokens + completionTokens, costUsd: null };
+}
+
+/** Average cost of a token on `model` from recent successful calls (micro-USD); 0 when unknown. */
+async function recentCostPerTokenMicroUsd(model: string): Promise<number> {
+  const [row] = await getDb()
+    .select({
+      cost: sql<number>`coalesce(sum(${aiUsage.costMicroUsd}), 0)::float8`,
+      tokens: sql<number>`coalesce(sum(${aiUsage.totalTokens}), 0)::float8`,
+    })
+    .from(
+      getDb()
+        .select({ costMicroUsd: aiUsage.costMicroUsd, totalTokens: aiUsage.totalTokens })
+        .from(aiUsage)
+        .where(and(eq(aiUsage.model, model), eq(aiUsage.status, 'ok'), gt(aiUsage.costMicroUsd, 0)))
+        .orderBy(desc(aiUsage.createdAt))
+        .limit(100)
+        .as('recent'),
+    );
+  const cost = Number(row?.cost ?? 0);
+  const tokens = Number(row?.tokens ?? 0);
+  return tokens > 0 ? cost / tokens : 0;
+}
+
 async function meter({ opts, model, usage, latencyMs, error, generationId }: MeterInput): Promise<void> {
   try {
+    let costMicroUsd = usage?.costUsd ? Math.round(usage.costUsd * 1_000_000) : 0;
+    if (usage && usage.costUsd === null && usage.totalTokens > 0) {
+      costMicroUsd = Math.round((await recentCostPerTokenMicroUsd(model)) * usage.totalTokens);
+    }
     await getDb()
       .insert(aiUsage)
       .values({
@@ -179,7 +217,7 @@ async function meter({ opts, model, usage, latencyMs, error, generationId }: Met
         promptTokens: usage?.promptTokens ?? 0,
         completionTokens: usage?.completionTokens ?? 0,
         totalTokens: usage?.totalTokens ?? 0,
-        costMicroUsd: usage?.costUsd ? Math.round(usage.costUsd * 1_000_000) : 0,
+        costMicroUsd,
         latencyMs: Math.round(latencyMs),
         status: error ? 'error' : 'ok',
         errorCode: error ? (isAppError(error) ? error.code : 'INTERNAL') : null,
@@ -447,10 +485,12 @@ export function streamText(
         }
         controller.close();
       } catch (error) {
+        const partial = [text, ...[...calls.values()].map((c) => c.arguments)].join('');
         await meter({
           opts,
           model: req.model,
-          usage: null,
+          // Stopped before the provider reported usage: meter what was used so far (estimated).
+          usage: estimateStreamUsage(req, partial),
           latencyMs: performance.now() - started,
           error,
           generationId: null,

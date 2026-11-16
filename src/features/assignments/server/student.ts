@@ -17,6 +17,8 @@ import {
   workState,
 } from '../policy';
 import { audienceMatches } from './roster';
+import { withVisibleIntegrations } from './visible';
+import { quizItemsWithVisibleResults } from '@/features/quizzes';
 
 /**
  * Student-side assignment services. A student sees an assignment when it is shared (or closed) in a workspace where
@@ -46,14 +48,13 @@ async function visibleAssignmentIds(ctx: StudentContext): Promise<{ id: string; 
   return out;
 }
 
-async function ownerAllows(cache: Map<string, boolean>, teacherId: string, orgId: string) {
+async function ownerFeatures(cache: Map<string, ReadonlySet<FeatureKey>>, teacherId: string, orgId: string) {
   const key = `${teacherId}:${orgId}`;
   const known = cache.get(key);
   if (known !== undefined) return known;
   const { features } = await studentFeaturesFor({ teacherId, orgId });
-  const on = features.has('assignments');
-  cache.set(key, on);
-  return on;
+  cache.set(key, features);
+  return features;
 }
 
 export interface StudentWorkItem {
@@ -92,14 +93,16 @@ export async function listStudentWork(ctx: StudentContext, now = new Date()): Pr
         inArray(submissions.studentId, studentIds),
       ),
     );
-  const cache = new Map<string, boolean>();
+  const cache = new Map<string, ReadonlySet<FeatureKey>>();
   const out: StudentWorkItem[] = [];
   for (const r of rows) {
     if (!ctx.teachers.some((t) => t.teacherId === r.assignment.teacherId && t.orgId === r.assignment.orgId)) continue;
-    if (!(await ownerAllows(cache, r.assignment.teacherId, r.assignment.orgId))) continue;
+    const features = await ownerFeatures(cache, r.assignment.teacherId, r.assignment.orgId);
+    if (!features.has('assignments')) continue;
     const studentId = visible.find((v) => v.id === r.assignment.id)?.studentId;
     const submission = subs.find((s) => s.assignmentId === r.assignment.id && s.studentId === studentId) ?? null;
-    out.push({ ...r, submission, state: workState(r.assignment, submission, now) });
+    const assignment = withVisibleIntegrations(r.assignment, features);
+    out.push({ ...r, assignment, submission, state: workState(assignment, submission, now) });
   }
   return out.sort(
     (a, b) =>
@@ -122,6 +125,8 @@ export async function studentAssignment(ctx: StudentContext, assignmentId: strin
     .limit(1);
   if (!row) throw notFound('Assignment');
   await requireStudentFeature(ctx, 'assignments', { teacherId: row.assignment.teacherId, orgId: row.assignment.orgId });
+  const { features } = await studentFeaturesFor({ teacherId: row.assignment.teacherId, orgId: row.assignment.orgId });
+  row.assignment = withVisibleIntegrations(row.assignment, features);
   const [submission] = await db
     .select()
     .from(submissions)
@@ -203,7 +208,7 @@ export async function submitWork(
   const late = view.window.late;
   const penaltyPct = view.window.penaltyPct;
   await withTransaction(async (tx) => {
-    await tx
+    const saved = await tx
       .insert(submissions)
       .values({
         orgId: a.orgId,
@@ -229,7 +234,11 @@ export async function submitWork(
           penaltyPct,
           attempts: (s?.attempts ?? 0) + 1,
         },
-      });
+        // Compare-and-set: if the teacher graded (or returned) it meanwhile, don't silently replace that.
+        setWhere: s ? eq(submissions.status, s.status) : undefined,
+      })
+      .returning({ id: submissions.id });
+    if (!saved.length) throw conflict('Your teacher just updated this work. Reload to see it, then hand in again.');
   });
   await notify({
     feature: 'assignments',
@@ -308,7 +317,11 @@ export async function studentMarks(ctx: StudentContext) {
     const feature: FeatureKey = r.source === 'quiz' ? 'quizzes' : r.source === 'assignment' ? 'assignments' : 'content_library';
     if (features.has(feature)) out.push(r);
   }
-  return out;
+  // A quiz that hides results (never / until everyone's close date) hides its grade too.
+  const quizIds = out.filter((r) => r.source === 'quiz').map((r) => r.sourceId);
+  if (!quizIds.length) return out;
+  const visible = await quizItemsWithVisibleResults(quizIds);
+  return out.filter((r) => r.source !== 'quiz' || visible.has(r.sourceId));
 }
 
 /** Names of the syllabus topics an assignment is linked to (same workspace). */

@@ -260,6 +260,42 @@ export async function reconcileScheduledBot(classId: string): Promise<ScheduleOu
   return 'recreated';
 }
 
+/**
+ * Re-checks every pending (scheduled, not yet joined) Recall bot in scope and removes the ones that are no longer
+ * wanted (`reconcileScheduledBot`): recording off for the class's teacher, teacher without access, class cancelled.
+ * Bots that are still wanted are left alone. Only pending bots whose class owner lost recording are reconciled, so a
+ * sweep is cheap.
+ */
+export async function sweepPendingBots(scope: { orgId?: string; teacherId?: string }): Promise<{ removed: number }> {
+  const db = getDb();
+  const pending = await db
+    .select({ classId: classes.id, orgId: classes.orgId, teacherId: classes.teacherId, classStatus: classes.status })
+    .from(recordings)
+    .innerJoin(classes, eq(classes.id, recordings.classId))
+    .where(
+      and(
+        eq(recordings.provider, 'recall'),
+        eq(recordings.status, 'pending'),
+        scope.orgId ? eq(recordings.orgId, scope.orgId) : undefined,
+        scope.teacherId ? eq(classes.teacherId, scope.teacherId) : undefined,
+      ),
+    )
+    .limit(1000);
+  const onFor = new Map<string, Promise<boolean>>();
+  let removed = 0;
+  for (const p of pending) {
+    const key = `${p.teacherId}|${p.orgId}`;
+    let on = onFor.get(key);
+    if (!on) {
+      on = isFeatureEnabledFor({ teacherId: p.teacherId, orgId: p.orgId }, 'recording');
+      onFor.set(key, on);
+    }
+    if ((await on) && p.classStatus === 'scheduled') continue;
+    if ((await reconcileScheduledBot(p.classId)) === 'removed') removed += 1;
+  }
+  return { removed };
+}
+
 /** "Send the bot now" / "Try again": an ad-hoc bot joins `meetingUrl` (or the class link) straight away. */
 export async function sendBotNow(cls: ClassRow, meetingUrl: string) {
   if (!isSupportedMeetingUrl(meetingUrl)) {

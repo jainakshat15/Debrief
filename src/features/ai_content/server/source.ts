@@ -1,13 +1,40 @@
 import 'server-only';
 import { and, asc, eq, inArray } from 'drizzle-orm';
-import { chapters, classes, classSummaries, classTopics, subjects, topics, transcriptSegments } from '@/db/schema';
+import {
+  chapters,
+  classes,
+  classSummaries,
+  classTopics,
+  subjects,
+  topics,
+  transcriptSegments,
+} from '@/db/schema';
 import { getDb, type Db } from '@/lib/db';
-import { notFound } from '@/lib/errors';
+import { featureDisabled, notFound } from '@/lib/errors';
+import { isFeatureEnabledFor } from '@/lib/features/engine';
 
 /**
  * Builds the material the AI writes from: a class (summary + topic notes + transcript), syllabus topics (names, plus
- * what was said about them in recent classes), or pasted text. Reads other features' tables directly, org-scoped.
+ * what was said about them in the teacher's own recent classes), or pasted text. Reads other features' tables
+ * directly, org- and teacher-scoped, and only the parts whose feature is on for the teacher: transcripts need
+ * `recording`, summaries and topic notes need `summaries`, syllabus topics need `syllabus`.
  */
+
+interface MaterialAccess {
+  recording: boolean;
+  summaries: boolean;
+  syllabus: boolean;
+}
+
+async function materialAccess(orgId: string, teacherId: string): Promise<MaterialAccess> {
+  const owner = { teacherId, orgId };
+  const [recording, summaries, syllabus] = await Promise.all([
+    isFeatureEnabledFor(owner, 'recording'),
+    isFeatureEnabledFor(owner, 'summaries'),
+    isFeatureEnabledFor(owner, 'syllabus'),
+  ]);
+  return { recording, summaries, syllabus };
+}
 
 const TRANSCRIPT_CHARS = 14_000;
 const TEXT_CHARS = 20_000;
@@ -41,30 +68,37 @@ export async function classMaterial(
     .where(and(eq(classes.orgId, orgId), eq(classes.id, classId), eq(classes.teacherId, teacherId)))
     .limit(1);
   if (!cls) throw notFound('Class');
-  const [summary] = await db
-    .select({ tldr: classSummaries.tldr, nextPrep: classSummaries.nextPrep })
-    .from(classSummaries)
-    .where(and(eq(classSummaries.orgId, orgId), eq(classSummaries.classId, classId)))
-    .limit(1);
-  const ctopics = await db
-    .select({
-      title: classTopics.title,
-      topicId: classTopics.topicId,
-      summary: classTopics.summary,
-      points: classTopics.points,
-      examples: classTopics.examples,
-      included: classTopics.included,
-    })
-    .from(classTopics)
-    .where(and(eq(classTopics.orgId, orgId), eq(classTopics.classId, classId)))
-    .orderBy(asc(classTopics.position));
-  const segments = await db
-    .select({ speaker: transcriptSegments.speakerName, text: transcriptSegments.text })
-    .from(transcriptSegments)
-    .where(and(eq(transcriptSegments.orgId, orgId), eq(transcriptSegments.classId, classId)))
-    .orderBy(asc(transcriptSegments.startSec))
-    .limit(2_000);
-  const planned = await topicNames(orgId, cls.plannedTopicIds, db);
+  const access = await materialAccess(orgId, teacherId);
+  const [summary] = !access.summaries
+    ? []
+    : await db
+        .select({ tldr: classSummaries.tldr, nextPrep: classSummaries.nextPrep })
+        .from(classSummaries)
+        .where(and(eq(classSummaries.orgId, orgId), eq(classSummaries.classId, classId)))
+        .limit(1);
+  const ctopics = !access.summaries
+    ? []
+    : await db
+        .select({
+          title: classTopics.title,
+          topicId: classTopics.topicId,
+          summary: classTopics.summary,
+          points: classTopics.points,
+          examples: classTopics.examples,
+          included: classTopics.included,
+        })
+        .from(classTopics)
+        .where(and(eq(classTopics.orgId, orgId), eq(classTopics.classId, classId)))
+        .orderBy(asc(classTopics.position));
+  const segments = !access.recording
+    ? []
+    : await db
+        .select({ speaker: transcriptSegments.speakerName, text: transcriptSegments.text })
+        .from(transcriptSegments)
+        .where(and(eq(transcriptSegments.orgId, orgId), eq(transcriptSegments.classId, classId)))
+        .orderBy(asc(transcriptSegments.startSec))
+        .limit(2_000);
+  const planned = access.syllabus ? await topicNames(orgId, cls.plannedTopicIds, db) : [];
   let transcript = '';
   for (const s of segments) {
     const line = `${s.speaker ?? 'Speaker'}: ${s.text}\n`;
@@ -90,29 +124,52 @@ export async function classMaterial(
   ].filter(Boolean);
   const topicList = [
     ...planned,
-    ...included.flatMap((t) => (t.topicId && !planned.some((p) => p.id === t.topicId) ? [{ id: t.topicId, name: t.title }] : [])),
+    ...(access.syllabus
+      ? included.flatMap((t) =>
+          t.topicId && !planned.some((p) => p.id === t.topicId) ? [{ id: t.topicId, name: t.title }] : [],
+        )
+      : []),
   ];
   return { label: cls.title, text: parts.join('\n\n'), topics: topicList };
 }
 
 export async function topicMaterial(
   orgId: string,
+  teacherId: string,
   topicIds: readonly string[],
   weights: Record<string, number> | undefined,
   db: Db = getDb(),
 ): Promise<SourceMaterial> {
+  const access = await materialAccess(orgId, teacherId);
+  if (!access.syllabus) throw featureDisabled('syllabus');
   const rows = await db
-    .select({ id: topics.id, name: topics.name, description: topics.description, chapter: chapters.name, subject: subjects.name })
+    .select({
+      id: topics.id,
+      name: topics.name,
+      description: topics.description,
+      chapter: chapters.name,
+      subject: subjects.name,
+    })
     .from(topics)
     .innerJoin(chapters, eq(chapters.id, topics.chapterId))
     .innerJoin(subjects, eq(subjects.id, topics.subjectId))
     .where(and(eq(topics.orgId, orgId), inArray(topics.id, [...topicIds])));
   if (!rows.length) throw notFound('Topic');
-  const taught = await db
-    .select({ topicId: classTopics.topicId, summary: classTopics.summary, points: classTopics.points })
-    .from(classTopics)
-    .where(and(eq(classTopics.orgId, orgId), inArray(classTopics.topicId, [...topicIds])))
-    .limit(20);
+  // Only what was said in this teacher's own classes, and only with summaries on.
+  const taught = !access.summaries
+    ? []
+    : await db
+        .select({ topicId: classTopics.topicId, summary: classTopics.summary, points: classTopics.points })
+        .from(classTopics)
+        .innerJoin(classes, eq(classes.id, classTopics.classId))
+        .where(
+          and(
+            eq(classTopics.orgId, orgId),
+            eq(classes.teacherId, teacherId),
+            inArray(classTopics.topicId, [...topicIds]),
+          ),
+        )
+        .limit(20);
   const text = rows
     .map((t) => {
       const notes = taught.filter((c) => c.topicId === t.id);

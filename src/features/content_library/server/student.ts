@@ -1,14 +1,6 @@
 import 'server-only';
 import { and, desc, eq, inArray, isNull, lte, or, type SQL } from 'drizzle-orm';
-import {
-  classes,
-  contentItems,
-  contentProgress,
-  contentShares,
-  files,
-  topics,
-  users,
-} from '@/db/schema';
+import { classes, contentItems, contentProgress, contentShares, files, topics, users } from '@/db/schema';
 import type { StudentContext } from '@/lib/context';
 import { getDb, type Db } from '@/lib/db';
 import { conflict, notFound } from '@/lib/errors';
@@ -121,7 +113,14 @@ export async function getStudentItem(
   ctx: StudentContext,
   itemId: string,
   options: { markOpened?: boolean; db?: Db } = {},
-): Promise<StudentItem & { progress: 'opened' | 'done' | null; topicNames: string[]; classTitle: string | null; fileName: string | null }> {
+): Promise<
+  StudentItem & {
+    progress: 'opened' | 'done' | null;
+    topicNames: string[];
+    classTitle: string | null;
+    fileName: string | null;
+  }
+> {
   const db = options.db ?? getDb();
   const [found] = await loadStudentItems(ctx, { itemId }, db);
   if (!found) {
@@ -140,12 +139,13 @@ export async function getStudentItem(
       ),
     )
     .limit(1);
-  const topicRows = found.item.topicIds.length
-    ? await db
-        .select({ id: topics.id, name: topics.name })
-        .from(topics)
-        .where(and(eq(topics.orgId, found.item.orgId), inArray(topics.id, found.item.topicIds)))
-    : [];
+  const topicRows =
+    found.item.topicIds.length && found.features.has('syllabus')
+      ? await db
+          .select({ id: topics.id, name: topics.name })
+          .from(topics)
+          .where(and(eq(topics.orgId, found.item.orgId), inArray(topics.id, found.item.topicIds)))
+      : [];
   const classId = found.share.classId ?? found.item.classId;
   const [cls] = classId
     ? await db
@@ -187,10 +187,15 @@ async function recordProgress(ctx: StudentContext, found: StudentItem, status: '
       set: status === 'done' ? { status: 'done', doneAt: now } : { updatedAt: now },
     });
   if (status === 'done') {
-    await track(ctx, 'content_library.completed', { type: found.item.type }, {
-      orgId: found.item.orgId,
-      teacherId: found.item.ownerId,
-    });
+    await track(
+      ctx,
+      'content_library.completed',
+      { type: found.item.type },
+      {
+        orgId: found.item.orgId,
+        teacherId: found.item.ownerId,
+      },
+    );
   }
 }
 
@@ -229,7 +234,11 @@ export async function listStudentContent(ctx: StudentContext): Promise<StudentCo
   const items = await loadStudentItems(ctx, { kind: 'content' }, db);
   if (items.length === 0) return [];
   const progress = await db
-    .select({ itemId: contentProgress.contentItemId, studentId: contentProgress.studentId, status: contentProgress.status })
+    .select({
+      itemId: contentProgress.contentItemId,
+      studentId: contentProgress.studentId,
+      status: contentProgress.status,
+    })
     .from(contentProgress)
     .where(
       and(

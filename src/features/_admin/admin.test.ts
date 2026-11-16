@@ -403,3 +403,35 @@ describe('jobs', () => {
     expect(audits.map((a) => a.action).sort()).toEqual(['job.cancelled', 'job.retried']);
   });
 });
+
+describe('admin password reset (review #18)', () => {
+  it('links to the reset-password page', async () => {
+    const { clearOutbox, getOutbox } = await import('@/lib/email');
+    const { sendPasswordReset } = await import('./server/users');
+    const admin = await makeUser({ platformRole: 'admin' });
+    const person = await makeUser({ email: 'forgetful@example.com' });
+    clearOutbox();
+    actAs(admin);
+    await sendPasswordReset(await getAdminContext(), { userId: person.id });
+    const sent = getOutbox().find((e) => e.to.includes('forgetful@example.com'));
+    expect(sent).toBeDefined();
+    const text = JSON.stringify(sent);
+    expect(text).toContain(encodeURIComponent('/reset-password'));
+    expect(text).not.toMatch(/%2Freset(?!-password)/);
+  });
+});
+
+describe('billing consistency (review, low)', () => {
+  it("a feature switched off on the platform isn't in the teacher's monthly cost (same as the admin's figure)", async () => {
+    const { monthlyPriceFor } = await import('./server/pricing');
+    await platformOn();
+    const teacher = await makeTeacher({ features: ['content_library', 'quizzes'] });
+    const before = await teacherMonthlyCost(teacher.userId);
+    expect(before.lines.map((l) => l.key)).toContain('quizzes');
+    await platformOn(['quizzes'], 'off');
+    const after = await teacherMonthlyCost(teacher.userId);
+    expect(after.lines.map((l) => l.key)).not.toContain('quizzes');
+    expect((await monthlyPriceFor([teacher.userId])).get(teacher.userId)).toBe(after.totalPaise);
+    await platformOn(['quizzes'], 'on');
+  });
+});

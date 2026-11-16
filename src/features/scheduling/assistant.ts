@@ -88,7 +88,8 @@ const reschedule = defineAssistantTool({
   input: rescheduleClassSchema,
   summarize: (i) => `Move the class to ${i.date} at ${i.time}`,
   async run(input, ctx) {
-    const r = await rescheduleClass(ctx, input);
+    // The tool speaks the teacher's time zone; the class may have been scheduled in another one.
+    const r = await rescheduleClass(ctx, input, { timeZone: ctx.timeZone });
     return { classId: r.classId, when: formatDateTime(r.startsAt, { timeZone: ctx.timeZone }) };
   },
 });

@@ -20,7 +20,7 @@ export const inviteMembersAction = defineAction({
   auth: 'institute-admin',
   input: instituteInviteSchema,
   handler: async ({ emails, role, message }, ctx) =>
-    inviteToInstitute({ userId: ctx.userId, orgId: ctx.orgId }, emails, role, message),
+    inviteToInstitute({ userId: ctx.userId, orgId: ctx.orgId, role: ctx.role }, emails, role, message),
 });
 
 export const revokeMemberInviteAction = defineAction({
@@ -28,7 +28,7 @@ export const revokeMemberInviteAction = defineAction({
   auth: 'institute-admin',
   input: z.object({ orgId: zId('org'), inviteId: zId('inv') }),
   handler: async ({ inviteId }, ctx) => {
-    await revokeInstituteInvite(ctx.orgId, inviteId);
+    await revokeInstituteInvite(ctx, inviteId);
     return { inviteId };
   },
 });

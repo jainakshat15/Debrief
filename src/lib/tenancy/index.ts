@@ -5,6 +5,9 @@ import {
   accounts,
   batches,
   batchTeachers,
+  classBatches,
+  classes,
+  classInvites,
   enrollments,
   memberships,
   organizations,
@@ -365,6 +368,59 @@ export async function enrollStudent(
       target: [enrollments.batchId, enrollments.studentId],
       set: { status: 'active', removedAt: null },
     });
+}
+
+/**
+ * Ends a student's enrollment in a batch (teacher removes them, or they leave) and withdraws the invites to the
+ * batch's **upcoming** classes that came with it — unless the student is still in another batch of that class.
+ * Past classes and all their work stay. Returns false when there was no active enrollment.
+ */
+export async function endEnrollment(
+  input: { orgId: string; batchId: string; studentId: string },
+  db: Db = getDb(),
+): Promise<boolean> {
+  return withTransaction(async (tx) => {
+    const ended = await tx
+      .update(enrollments)
+      .set({ status: 'removed', removedAt: new Date() })
+      .where(
+        and(
+          eq(enrollments.orgId, input.orgId),
+          eq(enrollments.batchId, input.batchId),
+          eq(enrollments.studentId, input.studentId),
+          eq(enrollments.status, 'active'),
+        ),
+      )
+      .returning({ studentId: enrollments.studentId });
+    if (!ended.length) return false;
+    const upcomingOfBatch = tx
+      .select({ id: classBatches.classId })
+      .from(classBatches)
+      .innerJoin(classes, eq(classes.id, classBatches.classId))
+      .where(
+        and(
+          eq(classBatches.batchId, input.batchId),
+          eq(classes.status, 'scheduled'),
+          sql`${classes.startsAt} > now()`,
+        ),
+      );
+    const stillViaAnotherBatch = tx
+      .select({ id: classBatches.classId })
+      .from(classBatches)
+      .innerJoin(enrollments, eq(enrollments.batchId, classBatches.batchId))
+      .where(and(eq(enrollments.studentId, input.studentId), eq(enrollments.status, 'active')));
+    await tx
+      .delete(classInvites)
+      .where(
+        and(
+          eq(classInvites.orgId, input.orgId),
+          eq(classInvites.studentId, input.studentId),
+          inArray(classInvites.classId, upcomingOfBatch),
+          sql`${classInvites.classId} not in ${stillViaAnotherBatch}`,
+        ),
+      );
+    return true;
+  }, db);
 }
 
 // ---------------------------------------------------------------- feature selection

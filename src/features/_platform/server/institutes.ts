@@ -23,6 +23,7 @@ import { loadPlatformFeatures } from '@/lib/features';
 import { FEATURE_CATALOG } from '@/lib/features/catalog';
 import { FEATURE_KEYS, type FeatureKey } from '@/lib/features/keys';
 import { track } from '@/lib/usage';
+import { affectsRecording, sweepAfterAccessChange } from './access-cleanup';
 import { addMember, createInstitute, ensureTeacher, removeMemberRole } from '@/lib/tenancy';
 
 /** Slugs that are routes under /institute and can't be institute addresses. */
@@ -224,6 +225,7 @@ export async function removeInstituteMember(ctx: InstituteContext, userId: strin
       },
     );
   });
+  await sweepAfterAccessChange({ orgId: ctx.orgId, teacherId: userId });
 }
 
 /** A teacher leaves an institute (teacher/admin roles). Owners must transfer ownership first. */
@@ -243,6 +245,7 @@ export async function leaveInstitute(viewer: Viewer, orgId: string): Promise<voi
       },
     );
   });
+  await sweepAfterAccessChange({ orgId, teacherId: viewer.userId });
 }
 
 // ---------------------------------------------------------------- students (read-only)
@@ -362,6 +365,7 @@ export async function setInstitutePolicy(
     },
     { allowed },
   );
+  if (!allowed && affectsRecording(feature)) await sweepAfterAccessChange({ orgId: ctx.orgId });
 }
 
 // ---------------------------------------------------------------- settings + branding

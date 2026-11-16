@@ -21,6 +21,8 @@ export type Backoff = (attempt: number) => number;
 export interface JobDefinition<S extends z.ZodType = z.ZodType> {
   readonly name: string;
   readonly feature: FeatureKey | null;
+  /** The runner skips its feature and access re-checks; the handler checks what it needs (cleanup work). */
+  readonly alwaysRun: boolean;
   readonly schema: S;
   readonly maxAttempts: number;
   readonly timeoutMs: number;
@@ -33,6 +35,11 @@ export interface DefineJobInput<S extends z.ZodType> {
   name: string;
   /** When set, the job re-checks the feature for its owning teacher before running and completes as `skipped` if off. */
   feature?: FeatureKey;
+  /**
+   * Run even when the feature is off or the owning teacher lost access (default false). For cleanup that must happen
+   * exactly then — e.g. removing a scheduled recording bot. The handler must gate anything that creates or bills.
+   */
+  alwaysRun?: boolean;
   schema: S;
   handler: (payload: z.output<S>, ctx: JobContext) => Promise<unknown>;
   /** Default 5. */
@@ -71,6 +78,7 @@ export function defineJob<S extends z.ZodType>(input: DefineJobInput<S>): JobDef
   return {
     name: input.name,
     feature: input.feature ?? null,
+    alwaysRun: input.alwaysRun ?? false,
     schema: input.schema,
     maxAttempts: input.maxAttempts ?? 5,
     timeoutMs: input.timeoutMs ?? 5 * 60_000,

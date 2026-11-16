@@ -180,4 +180,11 @@ describe('studentSide', () => {
     expect(s.portal).toBe(true);
     expect(studentSide(new Set<FeatureKey>(['quizzes'])).portal).toBe(false);
   });
+
+  it('shows nothing in the portal when the teacher has the portal off, but keeps email delivery', () => {
+    const s = studentSide(new Set<FeatureKey>(['quizzes', 'assignments']));
+    expect(s.portal).toBe(false);
+    expect(s.features.size).toBe(0);
+    expect([...s.deliverable].sort()).toEqual(['assignments', 'quizzes']);
+  });
 });

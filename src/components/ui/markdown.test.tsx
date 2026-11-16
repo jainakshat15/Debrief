@@ -46,6 +46,8 @@ describe("safeUrl", () => {
     ["data:text/html,hi", ""],
     ["vbscript:x", ""],
     ["//evil.com", ""],
+    ["/\\evil.com", ""],
+    ["/\t/evil.com", ""],
     ["https://a.b", "https://a.b"],
     ["mailto:a@b.c", "mailto:a@b.c"],
     ["#top", "#top"],

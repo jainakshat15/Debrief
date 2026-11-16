@@ -11,7 +11,8 @@ const zOrgId = z.string().regex(/^org_[a-z0-9]+$/i, 'Unknown workspace');
 const zRupees = z.coerce
   .number({ error: 'Enter an amount in rupees' })
   .min(0, 'Price can’t be negative')
-  .max(1_000_000, 'That price looks too high');
+  .max(1_000_000, 'That price looks too high')
+  .refine((v) => Number.isInteger(Math.round(v * 1e6) / 1e4), 'Use at most two decimals (paise)');
 
 // ---------------------------------------------------------------- features
 

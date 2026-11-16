@@ -60,14 +60,21 @@ shared with their batch).
 
 ## Jobs
 
-`recording.webhook`, `recording.schedule-bot`, `recording.sync-bot`, `recording.import`,
+`recording.webhook`, `recording.schedule-bot`, `recording.sweep-bots`, `recording.sync-bot`, `recording.import`,
 `recording.transcribe-upload` (all `feature: 'recording'`), `recording.reconcile` (platform-level sweep).
-**Integration for scheduling:** enqueue `recording.schedule-bot` `{ classId }` after create / reschedule / cancel.
+`recording.schedule-bot`, `recording.sweep-bots` and `recording.webhook` are `alwaysRun`: bot **removal** happens even
+when recording is off or the teacher lost access; only creating a bot (and processing a webhook) re-checks
+`recording` + access for the class's teacher.
+**Integration for scheduling:** enqueue `recording.schedule-bot` `{ classId }` after create (when recording is on),
+and always after reschedule / cancel / a changed meeting link (as the class's teacher).
+**Switches:** turning recording (or scheduling) off on the platform, in an institute policy or in a teacher's
+selection, removing a teacher from an institute and suspending a user or institute queue `recording.sweep-bots`
+(`_platform`'s `sweepAfterAccessChange`); the 15-minute reconcile sweeps as well.
 
 ## Gating
 
 Tabs via `classTabs` (filtered by the engine) and re-checked in the tab (`FeatureOffState`); actions
-`defineAction({ feature: 'recording' })`; webhook route `feature: 'recording'` (platform switch) + job re-check for the
+`defineAction({ feature: 'recording' })`; webhook route refuses only when recording is platform-`off` (beta teachers get webhooks) + job re-check for the
 owning teacher (skipped when off) + feature check in `processWebhookEvent`; `reconcileScheduledBot` removes bots when
 the feature is off; notifications `feature: 'recording'`; assistant tools `recording_*`; file access only for students
 with the recording student side on. Usage: `recording.completed` (quantity = minutes), `recording.bot_recording`,

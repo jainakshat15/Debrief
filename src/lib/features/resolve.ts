@@ -163,12 +163,20 @@ export function dependantsToDeselect(key: FeatureKey, selection: Iterable<Featur
   return FEATURE_KEYS.filter((k) => out.has(k));
 }
 
-/** Student-side features of a teacher's effective set; `portal` false = email-only delivery. */
+/**
+ * Student side of a teacher's effective set.
+ * - `features`: what the teacher's students may see and use **in the portal** (`/learn`, files, notifications). Empty
+ *   when the teacher has `student_portal` off — every student-side read goes through this.
+ * - `deliverable`: student-facing features regardless of the portal, for email-only delivery (`deliverToStudents`).
+ * - `portal`: false = email-only delivery.
+ */
 export function studentSide(effective: ReadonlySet<FeatureKey>): {
   features: Set<FeatureKey>;
+  deliverable: Set<FeatureKey>;
   portal: boolean;
 } {
-  const features = new Set<FeatureKey>();
-  for (const k of effective) if (FEATURE_CATALOG[k].studentFacing) features.add(k);
-  return { features, portal: effective.has('student_portal') };
+  const deliverable = new Set<FeatureKey>();
+  for (const k of effective) if (FEATURE_CATALOG[k].studentFacing) deliverable.add(k);
+  const portal = effective.has('student_portal');
+  return { features: portal ? new Set(deliverable) : new Set(), deliverable, portal };
 }

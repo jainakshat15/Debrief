@@ -1,7 +1,9 @@
+import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   assignmentAudiences,
   assignments,
+  batchTeachers,
   classes,
   contentItems,
   conversationMembers,
@@ -109,11 +111,25 @@ describe('built-in counters for shared tables', () => {
     ]);
     await db.insert(messages).values([
       { orgId: teacher.orgId, conversationId: c!.id, authorId: s.userId, body: 'old', createdAt: new Date(Date.now() - 120_000) },
+      { orgId: teacher.orgId, conversationId: c!.id, authorId: teacher.userId, body: 'my own message', createdAt: new Date(Date.now() - 90_000) },
       { orgId: teacher.orgId, conversationId: c!.id, authorId: s.userId, body: 'Is BFS on the test?' },
-      { orgId: teacher.orgId, conversationId: c!.id, authorId: teacher.userId, body: 'my own message' },
     ]);
     const data = await waitingForReply(await getTeacherContext());
     expect(data?.chats).toMatchObject([{ unread: 1, text: 'Is BFS on the test?', name: 'Sneha Iyer' }]);
+
+    // Review #14: a batch chat of a batch this teacher no longer teaches doesn't count, even with a stale member row.
+    const [batchChat] = await db
+      .insert(conversations)
+      .values({ orgId: teacher.orgId, kind: 'batch', batchId: s.batchId, name: 'Old batch' })
+      .returning({ id: conversations.id });
+    await db.insert(conversationMembers).values([
+      { conversationId: batchChat!.id, userId: teacher.userId, orgId: teacher.orgId, role: 'teacher' },
+      { conversationId: batchChat!.id, userId: s.userId, orgId: teacher.orgId, role: 'student' },
+    ]);
+    await db.insert(messages).values({ orgId: teacher.orgId, conversationId: batchChat!.id, authorId: s.userId, body: 'Anyone?' });
+    expect((await waitingForReply(await getTeacherContext()))?.chats).toHaveLength(2);
+    await db.delete(batchTeachers).where(eq(batchTeachers.batchId, s.batchId));
+    expect((await waitingForReply(await getTeacherContext()))?.chats.map((x) => x.text)).toEqual(['Is BFS on the test?']);
     expect(await homeStatus(await getTeacherContext())).toBe('1 thing needs you');
 
     await setTeacherFeatures(teacher.userId, ['dashboard']);
