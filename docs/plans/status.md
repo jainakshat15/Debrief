@@ -11,6 +11,7 @@ Updated 2026-11-14.
   - K (content_library, ai_content, quizzes, difficulty): MERGED.
   - C (scheduling, syllabus, planner): MERGED. `@/features/<key>/client` entries now allowed (syllabus pickers moved).
   - R (recording, attendance, summaries, class_qa): MERGED. Class status machine unified (scheduling owns CLASS_TRANSITIONS); scheduling queues `recording.schedule-bot` on create/reschedule/cancel.
+- Phase 4: review fixes MERGED (20 high/medium findings fixed with regression tests; see docs/review/2026-11-15-security-correctness-review.md). Master: typecheck + lint + 803 tests green. E2E/parity agent still running.
 - Phase 3: MERGED — AI assistant; platform to-dos (agent H). Combined: typecheck + lint + 749 tests green.
 - Next: merge each branch, drop per-branch `drizzle/0001_*` migrations and regenerate one, run check/build/seed;
   then phase 3 (assistant, e2e + parity audit), phase 4 (review, Docker verification).
