@@ -34,8 +34,15 @@ export const manifest = {
       load: () => import('./waiting-for-reply.contribution'),
     },
     { id: 'dashboard.batches', kind: 'panel', order: 100, load: () => import('./batches.contribution') },
+    {
+      id: 'dashboard.class-by-class',
+      kind: 'panel',
+      order: 105,
+      load: () => import('./class-by-class.contribution'),
+    },
     { id: 'dashboard.weak-topics', kind: 'panel', order: 110, load: () => import('./weak-topics.contribution') },
     { id: 'dashboard.syllabus', kind: 'panel', order: 120, load: () => import('./syllabus.contribution') },
+    { id: 'dashboard.usage', kind: 'panel', order: 130, load: () => import('./usage.contribution') },
   ],
   assistantTools: () => import('./assistant'),
 } satisfies FeatureManifest;

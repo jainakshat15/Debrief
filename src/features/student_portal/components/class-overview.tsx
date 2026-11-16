@@ -8,6 +8,7 @@ import {
   ChevronRight,
   ClipboardList,
   Clock,
+  FileText,
   ListChecks,
   MessageSquareQuote,
 } from 'lucide-react';
@@ -26,10 +27,13 @@ import {
 import { CONTENT_TYPE_META } from '@/features/content_library';
 import { getStudentSummary } from '@/features/summaries';
 import type { StudentContext } from '@/lib/context';
-import { formatDateTime } from '@/lib/dates';
+import { formatDate, formatDateTime } from '@/lib/dates';
 import { studentFeaturesFor } from '@/lib/features/engine';
 import { logger } from '@/lib/logger';
-import { classWork, type ClassWorkItem, type ClassWorkState } from '../server/class-work';
+import { classProgress } from '../server/class-progress';
+import type { ClassWorkItem, ClassWorkState } from '../server/class-work';
+import { SummaryReadButton } from './summary-read-button';
+import { TodoCheck } from './todo-check';
 
 /**
  * The student's class page Overview tab (prototype `participant.html#overview`): "Shared with you" (everything the
@@ -51,7 +55,7 @@ const loadWork = cache(async (ctx: StudentContext, classId: string, orgId: strin
   if (!side.portal) return null;
   const kinds = ['assignments', 'quizzes', 'content_library'] as const;
   if (!kinds.some((k) => side.features.has(k))) return null;
-  return classWork(ctx, { classId, orgId, features: side.features });
+  return (await classProgress(ctx, classId, orgId, teacherId))?.work ?? null;
 });
 
 const STATE: Record<ClassWorkState, { label: string; tone: Tone }> = {
@@ -92,25 +96,33 @@ function marksLabel(w: ClassWorkItem): string | null {
   return w.kind === 'content' ? null : 'No marks';
 }
 
-/** "Shared with you": the class's assignments, quizzes and study material for this student, soonest deadline first. */
+const SHARED_FEATURES = ['assignments', 'quizzes', 'content_library', 'summaries'] as const;
+
+/**
+ * "Shared with you": the class's assignments, quizzes and study material for this student (soonest deadline first),
+ * then the class summary (read or not) and the student's to-dos for this class with a tick box. The bar counts all
+ * of them — "n of m done in this class" (see server/class-progress.ts).
+ */
 export async function ClassSharedWithYou({ ctx, c }: { ctx: StudentContext; c: ClassRef }) {
-  const items = await loadWork(ctx, c.classId, c.orgId, c.teacherId);
-  if (items === null) return null;
-  const done = items.filter((i) => i.done).length;
+  const side = await sideOf(c.teacherId, c.orgId);
+  if (!side.portal || !SHARED_FEATURES.some((k) => side.features.has(k))) return null;
+  const progress = await classProgress(ctx, c.classId, c.orgId, c.teacherId);
+  if (progress === null) return null;
+  const { work: items, summary, todos, done, total } = progress;
   return (
     <Card data-block="student_portal.class-shared">
       <CardHeader
         title="Shared with you"
-        info="Assignments, quizzes and study material your teacher shared for this class, soonest deadline first. Done means handed in, taken or marked as done."
+        info="Assignments, quizzes, study material, the class summary and your to-dos for this class, soonest deadline first. Done means handed in, taken, opened, read or ticked off."
         actions={
-          items.length > 0 ? (
+          total > 0 ? (
             <span className="text-small text-ink-3">
-              {items.length} {items.length === 1 ? 'item' : 'items'} · sorted by deadline
+              {total} {total === 1 ? 'item' : 'items'} · sorted by deadline
             </span>
           ) : undefined
         }
       />
-      {items.length === 0 ? (
+      {total === 0 ? (
         <EmptyState
           size="compact"
           icon={<BookOpen />}
@@ -120,12 +132,13 @@ export async function ClassSharedWithYou({ ctx, c }: { ctx: StudentContext; c: C
       ) : (
         <CardBody>
           <ProgressBar
-            label={`${done} of ${items.length} done in this class`}
+            label={`${done} of ${total} done in this class`}
             value={done}
-            max={items.length}
-            tone={done === items.length ? 'success' : 'accent'}
+            max={total}
+            tone={done === total ? 'success' : 'accent'}
             size="sm"
           />
+          {items.length > 0 && (
           <List aria-label="Shared with you">
             {items.map((w) => {
               const state = STATE[w.state];
@@ -164,9 +177,86 @@ export async function ClassSharedWithYou({ ctx, c }: { ctx: StudentContext; c: C
               );
             })}
           </List>
+          )}
+          {summary && (
+            <div
+              data-block="student_portal.class-summary-read"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-sm border border-line p-3"
+            >
+              <span className="flex min-w-0 items-center gap-2.5">
+                <span aria-hidden className="grid size-8.5 shrink-0 place-items-center rounded-sm bg-surface-2 text-ink-2">
+                  <FileText className="size-4" />
+                </span>
+                <span className="grid min-w-0">
+                  <Link href={`/learn/classes/${c.classId}?tab=summary`} className="font-semibold text-ink hover:underline">
+                    Class summary
+                  </Link>
+                  <span className="text-small text-ink-3">
+                    {summary.read ? 'You read it' : 'Read it, then mark it as read'}
+                  </span>
+                </span>
+              </span>
+              <SummaryReadButton classId={c.classId} read={summary.read} />
+            </div>
+          )}
+          {todos.length > 0 && (
+            <div className="grid gap-2" data-block="student_portal.class-todos">
+              <p className="flex flex-wrap items-baseline justify-between gap-2">
+                <span className="text-small font-semibold text-ink">Your to-dos</span>
+                <span className="text-small text-ink-3">
+                  {todos.filter((t) => t.done).length} of {todos.length} ticked off
+                </span>
+              </p>
+              {todos.map((t) => (
+                <TodoCheck
+                  key={t.id}
+                  id={t.id}
+                  text={t.text}
+                  done={t.done}
+                  description={t.dueAt ? `Suggested by ${formatDate(t.dueAt, { timeZone: ctx.timeZone })}` : undefined}
+                />
+              ))}
+            </div>
+          )}
         </CardBody>
       )}
     </Card>
+  );
+}
+
+/** Header meter on the student class page: "n of m done in this class" (prototype `progressMeter`). */
+export async function ClassProgressMeter({ ctx, c }: { ctx: StudentContext; c: ClassRef }) {
+  const progress = await classProgress(ctx, c.classId, c.orgId, c.teacherId);
+  if (!progress || progress.total === 0) return null;
+  return (
+    <div className="grid min-w-[220px] gap-1.5 max-sm:w-full" data-block="student_portal.class-progress">
+      <ProgressBar
+        label={`${progress.done} of ${progress.total} done in this class`}
+        value={progress.done}
+        max={progress.total}
+        tone={progress.done === progress.total ? 'success' : 'accent'}
+        size="sm"
+      />
+    </div>
+  );
+}
+
+/** "n/m done" with a bar, for a student's class card (home "Your classes", /learn/classes). */
+export async function ClassDoneBar({ ctx, c }: { ctx: StudentContext; c: ClassRef }) {
+  const progress = await classProgress(ctx, c.classId, c.orgId, c.teacherId);
+  if (!progress || progress.total === 0) return null;
+  return (
+    <div data-block="student_portal.class-done">
+      <ProgressBar
+        label="Done in this class"
+        showValue
+        valueText={`${progress.done}/${progress.total} done`}
+        value={progress.done}
+        max={progress.total}
+        tone={progress.done === progress.total ? 'success' : 'accent'}
+        size="sm"
+      />
+    </div>
   );
 }
 

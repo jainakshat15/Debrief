@@ -1,4 +1,4 @@
-import { Suspense } from 'react';
+import { Suspense, type ReactNode } from 'react';
 import { CalendarDays, Clock, Link2, Upload, Users } from 'lucide-react';
 import { EmptyState, Page, PageHeader, SkeletonCard } from '@/components/ui';
 import type { FeatureKey } from '@/lib/features/keys';
@@ -41,6 +41,7 @@ export function ClassPage({
   requestedTab,
   viewerTimeZone,
   subjects,
+  studentHeader,
 }: {
   c: ClassDetail;
   audience: 'teacher' | 'student';
@@ -48,6 +49,8 @@ export function ClassPage({
   requestedTab: string | undefined;
   viewerTimeZone: string;
   subjects: PickerSubject[] | null;
+  /** Student only: header aside (student_portal's "n of m done in this class" meter). */
+  studentHeader?: ReactNode;
 }) {
   const upcoming = c.phase === 'upcoming';
   const registered = getClassTabs(features, audience, { status: c.status });
@@ -139,6 +142,8 @@ export function ClassPage({
                 googleCalendarUrl: googleCalendarUrl(c),
               }}
             />
+          ) : audience === 'student' ? (
+            studentHeader
           ) : undefined
         }
       />

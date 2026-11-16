@@ -10,10 +10,15 @@ import { dueWork, marksSoFar, myBatches, portalOwners } from '../server/home';
  */
 export default async function StudentOverview(_props: StudentHomeWidgetProps) {
   const ctx = await getStudentContext();
-  const [asg, quiz] = await Promise.all([portalOwners(ctx, 'assignments'), portalOwners(ctx, 'quizzes')]);
+  const [asg, quiz, todoOwners] = await Promise.all([
+    portalOwners(ctx, 'assignments'),
+    portalOwners(ctx, 'quizzes'),
+    portalOwners(ctx, 'summaries'),
+  ]);
   const work = asg.length > 0 || quiz.length > 0;
+  const toDo = work || todoOwners.length > 0;
   const [due, marks, batches] = await Promise.all([
-    work ? dueWork(ctx) : Promise.resolve([]),
+    toDo ? dueWork(ctx) : Promise.resolve([]),
     work ? marksSoFar(ctx) : Promise.resolve(null),
     myBatches(ctx),
   ]);
@@ -21,14 +26,14 @@ export default async function StudentOverview(_props: StudentHomeWidgetProps) {
   return (
     <div className="md:col-span-2" data-widget="student_portal.overview">
       <StatGrid>
-        {work && (
+        {toDo && (
           <Stat
             label="To do"
             value={due.length}
             hint={overdue ? `${overdue} overdue` : 'none overdue'}
             tone={overdue ? 'danger' : due.length ? 'warning' : 'success'}
             icon={<ClipboardList aria-hidden />}
-            info="Assignments and quizzes your teachers shared that you haven't handed in yet."
+            info="Assignments and quizzes your teachers shared that you haven't handed in yet, and class to-dos with a due date you haven't ticked off."
           />
         )}
         {work && marks && (

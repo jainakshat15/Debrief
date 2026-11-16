@@ -48,6 +48,7 @@ export const ID_PREFIXES = {
   classQuestionReply: 'cqr',
   studentNote: 'snt',
   studentFlag: 'sfl',
+  studentProgress: 'spg',
   assistantThread: 'ath',
   assistantMessage: 'amg',
   assistantAction: 'aac',
