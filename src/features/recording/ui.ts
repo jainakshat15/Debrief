@@ -14,6 +14,7 @@ export {
   type PlayerTopic,
 } from './components/media-player';
 export { TranscriptPanel, type TranscriptLine } from './components/transcript-panel';
+export { SpeakerLanes, type SpeakerLaneView } from './components/speaker-lanes';
 export { AutoRefresh, LiveStatusCard, type LiveStage } from './components/live-status';
 export { RecordingReplay, type ReplaySpeaker } from './components/recording-replay';
 export { FeatureOff, platformLabel, tabErrorState, withSignIn } from './components/shared';

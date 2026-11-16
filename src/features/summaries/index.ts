@@ -7,7 +7,13 @@ import 'server-only';
  */
 export { manifest } from './manifest';
 export { detectTopicsJob, generateSummaryJob } from './jobs';
-export { loadStudentClass, loadTeacherClass, teacherContextForTab, type ClassRow } from '@/features/recording';
+export {
+  currentRecording,
+  loadStudentClass,
+  loadTeacherClass,
+  teacherContextForTab,
+  type ClassRow,
+} from '@/features/recording';
 export {
   classesToReview,
   getStudentSummary,

@@ -24,12 +24,14 @@ import {
   getStudentRecordingData,
   isRecordingSharedWith,
   loadSegments,
+  loadSpeakerLanes,
   loadStudentClass,
   loadTeacherClass,
   playbackFor,
   type ClassRow,
   type PlaybackSource,
   type SegmentView,
+  type SpeakerLane,
 } from '@/features/recording';
 import type { StudentContext, TeacherContext } from '@/lib/context';
 import { getDb, inOrg, withTransaction } from '@/lib/db';
@@ -189,6 +191,8 @@ export interface TeacherSummaryData {
     playback: PlaybackSource;
     durationSec: number;
     source: 'bot' | 'link' | 'upload';
+    /** "Who talked when" lanes (teacher only). */
+    lanes: SpeakerLane[];
   } | null;
   capture: ReviewCapture | null;
   questions: QuestionMarker[];
@@ -332,7 +336,9 @@ export async function getTeacherSummary(ctx: TeacherContext, classId: string): P
     })),
     batches: batchRows,
     recording:
-      done && rec ? { segments, playback, durationSec: rec.durationSec ?? 0, source: rec.source } : null,
+      done && rec
+        ? { segments, playback, durationSec: rec.durationSec ?? 0, source: rec.source, lanes: await loadSpeakerLanes(rec.id) }
+        : null,
     capture,
     questions: isEnabled(ctx, 'class_qa') ? await classQuestionMarkers(cls.id) : [],
     features: {

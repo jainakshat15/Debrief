@@ -197,7 +197,7 @@ export function MediaPlayer({
                 type="button"
                 onClick={() => onMarkerClick?.(m)}
                 title={`${fmtClock(m.atSec)} · ${m.label}`}
-                aria-label={`${m.kind === 'question' ? 'Question' : 'Moment'} at ${fmtClock(m.atSec)}: ${m.label}`}
+                aria-label={`${m.kind === 'question' ? 'Question' : 'Comment'} at ${fmtClock(m.atSec)}: ${m.label}`}
                 className={cn(
                   'absolute top-0 grid size-6 -translate-x-1/2 place-items-center rounded-full border border-line bg-surface text-ink-2 shadow-xs focus-visible:focus-ring [&_svg]:size-3.5',
                   m.kind === 'question' ? 'text-warning' : 'text-accent-ink',
@@ -285,7 +285,8 @@ export function MediaPlayer({
         </span>
         {markers.length > 0 && (
           <InfoTip label="Timeline marks">
-            Marks above the timeline are student questions about that moment. Click one to open it.
+            Marks above the timeline: a speech bubble is a student question about that moment
+            {markers.some((m) => m.kind === 'moment') ? ', a dot is a comment on the transcript' : ''}. Click one to open it.
           </InfoTip>
         )}
         {nowTopic && (

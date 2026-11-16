@@ -4,6 +4,7 @@ import {
   classes,
   participants,
   recordings,
+  speakerTurns,
   transcriptSegments,
   webhookEvents,
   type RecordingStatus,
@@ -405,8 +406,10 @@ export async function storeRecordingData(
   stats: readonly ParticipantStats[],
   segments: readonly TranscriptSegment[],
   base: Date | null,
+  turns: readonly SpeakerTurnInput[] = [],
 ) {
   await withTransaction(async (tx) => {
+    await tx.delete(speakerTurns).where(eq(speakerTurns.recordingId, rec.id));
     await tx.delete(transcriptSegments).where(eq(transcriptSegments.recordingId, rec.id));
     await tx.delete(participants).where(eq(participants.recordingId, rec.id));
     const at = (sec: number | null) => (base && sec !== null ? new Date(base.getTime() + sec * 1000) : null);
@@ -449,7 +452,39 @@ export async function storeRecordingData(
         })),
       );
     }
+    for (let i = 0; i < turns.length; i += 500) {
+      await tx.insert(speakerTurns).values(
+        turns.slice(i, i + 500).map((t) => ({
+          orgId: rec.orgId,
+          recordingId: rec.id,
+          classId: rec.classId,
+          participantId: idByExternal.get(t.speakerExternalId) ?? null,
+          startSec: t.startSec,
+          endSec: t.endSec,
+        })),
+      );
+    }
   });
+}
+
+/** One speaking turn from Recall's speaker timeline. */
+export interface SpeakerTurnInput {
+  speakerExternalId: string;
+  startSec: number;
+  endSec: number;
+}
+
+/** Recall's speaker timeline → turns (entries without an end last until the next one starts). */
+export function speakerTurnsFrom(timeline: readonly RecallSpeakerTimelineEntry[], endSec: number): SpeakerTurnInput[] {
+  const sorted = [...timeline].sort((a, b) => a.start_timestamp.relative - b.start_timestamp.relative);
+  return sorted
+    .map((e, i) => {
+      const start = Math.max(0, e.start_timestamp.relative);
+      const next = sorted[i + 1]?.start_timestamp.relative ?? endSec;
+      const end = e.end_timestamp?.relative ?? next;
+      return { speakerExternalId: String(e.participant.id), startSec: start, endSec: Math.max(start, Math.min(end, endSec || end)) };
+    })
+    .filter((t) => t.endSec > t.startSec);
 }
 
 /** After a recording's data is stored: class → needs_review, follow-up jobs, teacher notification. */
@@ -544,7 +579,7 @@ export async function importBotRecording(recordingId: string): Promise<{ segment
     segments,
     endSec: durationSec,
   });
-  await storeRecordingData(rec, stats, segments, started ?? null);
+  await storeRecordingData(rec, stats, segments, started ?? null, speakerTurnsFrom(timeline, durationSec));
   await getDb()
     .update(recordings)
     .set({

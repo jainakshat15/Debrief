@@ -6,6 +6,7 @@ import { Avatar, Button, Card, CardBody, CardHeader, Chip, InfoTip } from '@/com
 import { fmtMinutes } from '../format';
 import { MediaPlayer, type PlayerMarker, type PlayerTopic } from './media-player';
 import { PlayerProvider } from './player-context';
+import { SpeakerLanes, type SpeakerLaneView } from './speaker-lanes';
 import { TranscriptPanel, type TranscriptLine } from './transcript-panel';
 
 export interface ReplaySpeaker {
@@ -30,9 +31,11 @@ export function RecordingReplay({
   stageLabel,
   downloadUrl,
   speakers = [],
+  lanes = [],
   teacher,
   belowPlayer,
 }: {
+  lanes?: SpeakerLaneView[];
   src: string | null;
   mimeType: string | null;
   durationSec: number;
@@ -89,6 +92,7 @@ export function RecordingReplay({
               )}
             </div>
           )}
+          {teacher && <SpeakerLanes lanes={lanes} durationSec={durationSec} />}
           {belowPlayer}
         </div>
         <Card>

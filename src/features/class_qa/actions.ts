@@ -1,8 +1,32 @@
 'use server';
 
 import { defineAction } from '@/lib/actions';
-import { answerSchema, askSchema, questionRefSchema, visibilitySchema } from './schemas';
+import { getStudentContext, getTeacherContext } from '@/lib/context';
+import { addCommentSchema, answerSchema, askSchema, deleteCommentSchema, questionRefSchema, visibilitySchema } from './schemas';
+import { addStudentComment, addTeacherComment, deleteComment } from './server/comments';
 import { answerQuestion, askQuestion, resolveQuestion, setQuestionVisibility, suggestAnswer } from './server/service';
+
+/**
+ * Comment on a transcript line. The same thread UI runs in /teach and /learn, so it says which side (`as`); the
+ * services re-check class_qa for the class's teacher (student side for students) and the student's access.
+ */
+export const addCommentAction = defineAction({
+  name: 'class_qa.comment',
+  auth: 'user',
+  feature: 'class_qa',
+  input: addCommentSchema,
+  handler: async ({ as, ...input }) =>
+    as === 'teacher' ? addTeacherComment(await getTeacherContext(), input) : addStudentComment(await getStudentContext(), input),
+});
+
+export const deleteCommentAction = defineAction({
+  name: 'class_qa.deleteComment',
+  auth: 'user',
+  feature: 'class_qa',
+  input: deleteCommentSchema,
+  handler: async ({ as, commentId }) =>
+    deleteComment(as === 'teacher' ? await getTeacherContext() : await getStudentContext(), commentId),
+});
 
 /** Student: ask about a moment (per-resource feature check inside: the class's teacher must have class_qa on). */
 export const askQuestionAction = defineAction({

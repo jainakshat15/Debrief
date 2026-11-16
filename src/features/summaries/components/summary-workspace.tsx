@@ -2,7 +2,7 @@
 
 import { FileText, List, MessageCircle, Pencil, RefreshCw, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import {
   Badge,
   Button,
@@ -15,10 +15,19 @@ import {
   Textarea,
 } from '@/components/ui';
 import { toast } from '@/components/ui/toast';
-// eslint-disable-next-line no-restricted-imports -- optional integration: class_qa's public UI entry, rendered only when class_qa is on
-import { AskComposer } from '@/features/class_qa/ui';
+// Optional integration: class_qa's client entry, rendered only when class_qa is on for the class's teacher.
+import { AskComposer, useTranscriptComments, type CommentThreads } from '@/features/class_qa/client';
 // eslint-disable-next-line no-restricted-imports -- recording's public UI entry (see src/features/recording/ui.ts)
-import { MediaPlayer, PlayerProvider, TranscriptPanel, fmtClock, useOptionalPlayer, type PlayerMarker } from '@/features/recording/ui';
+import {
+  MediaPlayer,
+  PlayerProvider,
+  SpeakerLanes,
+  TranscriptPanel,
+  fmtClock,
+  useOptionalPlayer,
+  type PlayerMarker,
+  type SpeakerLaneView,
+} from '@/features/recording/ui';
 import { regenerateAction, updateSummaryAction } from '../actions';
 import type { MomentView, QuestionMarker, TopicView } from '../server/service';
 import { TopicCard } from './topic-card';
@@ -32,13 +41,27 @@ export interface WorkspaceProps {
   moments: MomentView[];
   todos: { id: string; text: string; audience?: 'teacher' | 'student' }[];
   questions: QuestionMarker[];
-  recording: { segments: { id: string; startSec: number; endSec: number; speaker: string; speakerKey: string; text: string }[]; src: string | null; mimeType: string | null; durationSec: number; stageLabel: string } | null;
+  recording: {
+    segments: { id: string; startSec: number; endSec: number; speaker: string; speakerKey: string; text: string }[];
+    src: string | null;
+    mimeType: string | null;
+    durationSec: number;
+    stageLabel: string;
+    /** "Who talked when" (teacher only). */
+    lanes?: SpeakerLaneView[];
+  } | null;
+  /** Per-line transcript comments (class_qa on). */
+  comments?: { threads: CommentThreads } | null;
+  /** Rendered between the publish bar and the player (student due-date strip). */
+  strip?: ReactNode;
   generatingSection: string | null;
   canAsk?: boolean;
   teacherFirstName?: string;
   /** Rendered above the layout (publish bar, status). */
   top?: ReactNode;
 }
+
+const NO_THREADS: CommentThreads = {};
 
 function TldrBlock({ classId, tldr, teacher, regenerating }: { classId: string; tldr: string | null; teacher: boolean; regenerating: boolean }) {
   const router = useRouter();
@@ -185,8 +208,27 @@ function Body({ props, marker, setMarker }: { props: WorkspaceProps; marker: Que
   const [pane, setPane] = useState<'topics' | 'transcript'>('topics');
   const [open, setOpen] = useState<Set<string>>(() => new Set());
   const [ask, setAsk] = useState<number | null>(null);
+  const [scrollTo, setScrollTo] = useState<string | null>(null);
+  const commentsOn = !!props.comments && !!recording;
+  // Deep links (`?t=754` from a chat card, a notification or a moment chip) open the recording at that moment.
+  useEffect(() => {
+    const t = Number(new URLSearchParams(window.location.search).get('t'));
+    if (player && Number.isFinite(t) && t > 0) player.seek(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once on mount
+  }, []);
+  const comments = useTranscriptComments({ classId, as: teacher ? 'teacher' : 'student', threads: props.comments?.threads ?? NO_THREADS });
   const regeneratingAll = props.generatingSection === 'all';
-  const markers: PlayerMarker[] = questions.map((q) => ({ id: q.id, atSec: q.atSec, kind: 'question', label: `${q.author.split(' ')[0]}: ${q.text.slice(0, 60)}` }));
+  const markers: PlayerMarker[] = [
+    ...questions.map((q) => ({ id: q.id, atSec: q.atSec, kind: 'question' as const, label: `${q.author.split(' ')[0]}: ${q.text.slice(0, 60)}` })),
+    ...(commentsOn
+      ? Object.entries(comments.threads).flatMap(([segmentId, list]) => {
+          const first = list[0];
+          return first
+            ? [{ id: `c:${segmentId}`, atSec: first.atSec, kind: 'moment' as const, label: `${first.author.split(' ')[0]}: ${first.body.slice(0, 60)}${list.length > 1 ? ` (+${list.length - 1})` : ''}` }]
+            : [];
+        })
+      : []),
+  ].sort((a, b) => a.atSec - b.atSec);
   const playerTopics = topics.map((t) => ({ id: t.id, title: t.title, startSec: t.startSec, endSec: t.endSec }));
   const openAsk = (t: number) => {
     player?.setPlaying(false);
@@ -271,6 +313,17 @@ function Body({ props, marker, setMarker }: { props: WorkspaceProps; marker: Que
           markers={markers}
           stageLabel={recording.stageLabel}
           onMarkerClick={(m) => {
+            if (m.id.startsWith('c:')) {
+              const segmentId = m.id.slice(2);
+              player?.setPlaying(false);
+              player?.seek(m.atSec);
+              setAsk(null);
+              setMarker(null);
+              setPane('transcript');
+              comments.openThread(segmentId);
+              setScrollTo(segmentId);
+              return;
+            }
             const q = questions.find((x) => x.id === m.id) ?? null;
             player?.setPlaying(false);
             if (q) player?.seek(q.atSec);
@@ -285,6 +338,9 @@ function Body({ props, marker, setMarker }: { props: WorkspaceProps; marker: Que
             ) : null
           }
         />
+        {teacher && recording.lanes && recording.lanes.length > 0 && (
+          <SpeakerLanes lanes={recording.lanes} durationSec={recording.durationSec} />
+        )}
         {ask !== null && props.canAsk && (
           <AskComposer
             classId={classId}
@@ -336,7 +392,25 @@ function Body({ props, marker, setMarker }: { props: WorkspaceProps; marker: Que
                 { value: 'transcript', label: 'Transcript', icon: <FileText /> },
               ]}
             />
-            {pane === 'topics' ? topicsPane : <TranscriptPanel lines={recording.segments} topics={playerTopics} copyable={teacher} />}
+            {pane === 'topics' ? (
+              topicsPane
+            ) : (
+              <TranscriptPanel
+                lines={recording.segments}
+                topics={playerTopics}
+                copyable={teacher}
+                {...(commentsOn
+                  ? {
+                      lineAction: comments.lineAction,
+                      lineBelow: comments.lineBelow,
+                      scrollToId: scrollTo,
+                      hint: `Click a line to play it · ${comments.count ? `${comments.count} comment${comments.count === 1 ? '' : 's'} · ` : ''}${
+                        teacher ? 'comment on a line to start a thread students can reply to' : 'comment on a line to ask or discuss'
+                      }`,
+                    }
+                  : {})}
+              />
+            )}
           </div>
         </CardBody>
       </Card>
@@ -353,6 +427,7 @@ export function SummaryWorkspace(props: WorkspaceProps) {
   return (
     <div className="grid gap-4">
       {props.top}
+      {props.strip}
       {props.recording ? (
         <PlayerProvider durationSec={props.recording.durationSec} hasMedia={!!props.recording.src}>
           <Body props={props} marker={marker} setMarker={setMarker} />

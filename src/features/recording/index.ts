@@ -39,6 +39,8 @@ export {
   isRecordingSharedWith,
   loadParticipants,
   loadSegments,
+  loadSpeakerLanes,
+  mergeTurns,
   playbackFor,
   recordingStatusFor,
   searchTranscripts,
@@ -47,7 +49,9 @@ export {
   type PlaybackSource,
   type RecordingView,
   type SegmentView,
+  type SpeakerLane,
 } from './server/queries';
+export { speakerTurnsFrom, type SpeakerTurnInput } from './server/lifecycle';
 export { recordAdHoc, sendBotToClass, uploadNewClass } from './server/adhoc';
 export { teacherContextForTab } from './server/context';
 export { reconcileScheduledBot, sweepPendingBots, type RecordingRow } from './server/bot';
