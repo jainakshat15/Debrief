@@ -45,7 +45,10 @@ const tabsOf = (key: FeatureKey, audience: 'teacher' | 'student') =>
   (featureManifests[key].classTabs ?? []).filter((t) => t.audience === audience).map((t) => t.label);
 
 const mainNav = (p: Page) => p.getByRole('navigation', { name: 'Main' });
-const navLink = (p: Page, label: string) => mainNav(p).getByRole('link', { name: label, exact: true });
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** A nav link by its label; the accessible name may end with a count badge ("Classes 9", "Assignments 4 to grade"). */
+const navLink = (p: Page, label: string) =>
+  mainNav(p).getByRole('link', { name: new RegExp(`^${escapeRe(label)}(?![A-Za-z])`) });
 
 let admin: Page;
 const teachers: Partial<Record<string, Page>> = {};

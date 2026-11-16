@@ -72,18 +72,28 @@ export function CalendarEventChip({
     </>
   );
   const label = eventAccessibleName({ ...event, variant }, locale);
+  // Links and buttons take their name from their content (no aria-label), so the name always contains the visible
+  // text (WCAG 2.5.3): the full description is read once, the shortened visible chip is hidden from screen readers.
+  const named = (
+    <>
+      <span className="sr-only">{label}</span>
+      <span aria-hidden className="contents">
+        {content}
+      </span>
+    </>
+  );
 
   if (event.href) {
     return (
-      <NextLink data-slot="calendar-event" data-variant={variant} href={event.href} aria-label={label} title={label} className={cn(classes, "no-underline")} style={style}>
-        {content}
+      <NextLink data-slot="calendar-event" data-variant={variant} href={event.href} title={label} className={cn(classes, "no-underline")} style={style}>
+        {named}
       </NextLink>
     );
   }
   if (onClick) {
     return (
-      <button data-slot="calendar-event" data-variant={variant} type="button" aria-label={label} title={label} className={classes} style={style} onClick={() => onClick(event)}>
-        {content}
+      <button data-slot="calendar-event" data-variant={variant} type="button" title={label} className={classes} style={style} onClick={() => onClick(event)}>
+        {named}
       </button>
     );
   }

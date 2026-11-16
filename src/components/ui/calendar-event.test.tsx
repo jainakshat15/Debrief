@@ -23,7 +23,7 @@ describe('CalendarEventChip', () => {
     const chip = screen.getByRole('button');
     expect(chip).toHaveAttribute('data-variant', 'planned');
     expect(chip.className).toContain('border-dashed');
-    expect(chip.getAttribute('aria-label')).toMatch(/Planned$/);
+    expect(chip).toHaveAccessibleName(/Planned$/);
   });
 
   it('the variant prop overrides the event; solid by default', () => {
@@ -39,13 +39,13 @@ describe('CalendarEventChip', () => {
         <CalendarEventChip event={event} onClick={() => {}} />
       </ViewerLocaleProvider>,
     );
-    expect(screen.getByRole('button').getAttribute('aria-label')).toContain('9:00 to 10:00');
-    expect(screen.getByRole('button').getAttribute('aria-label')).not.toMatch(/\d\s?(am|pm)/i);
+    expect(screen.getByRole('button')).toHaveAccessibleName(/9:00 to 10:00/);
+    expect(screen.getByRole('button')).not.toHaveAccessibleName(/\d\s?(am|pm)/i);
   });
 
   it('defaults to the app locale (en-IN, 12-hour) outside a provider', () => {
     renderUI(<CalendarEventChip event={event} onClick={() => {}} />);
-    expect(screen.getByRole('button').getAttribute('aria-label')).toMatch(/9:00\s?am/i);
+    expect(screen.getByRole('button')).toHaveAccessibleName(/9:00\s?am/i);
   });
 });
 

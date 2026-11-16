@@ -260,7 +260,11 @@ export function LibraryBrowser({
       >
         {extra}
         <span className="min-w-0 flex-1 truncate">{label}</span>
-        {c ? <span className="font-mono text-caption text-ink-3 tabular">{c}</span> : null}
+        {c ? (
+          <span className={`font-mono text-caption tabular ${node === n ? 'text-accent-ink' : 'text-ink-3'}`}>
+            {c}
+          </span>
+        ) : null}
       </button>
     );
   };

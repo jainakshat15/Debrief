@@ -51,14 +51,16 @@ export function ClassPage({
 }) {
   const upcoming = c.phase === 'upcoming';
   const registered = getClassTabs(features, audience, { status: c.status });
-  // Once a class happened its own tabs (Summary, Action items, Attendance, …) lead and the class details move to the
-  // end, as in the prototype; upcoming classes keep Details first.
-  const tabs = upcoming
-    ? registered
-    : [
-        ...registered.filter((t) => t.slug !== DETAILS_TAB_SLUG),
-        ...registered.filter((t) => t.slug === DETAILS_TAB_SLUG),
-      ];
+  // Teachers: once a class happened its own tabs (Summary, Action items, Attendance, …) lead and the class details move
+  // to the end, as in the prototype; upcoming classes keep Details first. Students keep Overview first (prototype
+  // order Overview · Summary · …) and still open on Summary once the class happened (see pickClassTab).
+  const tabs =
+    upcoming || audience === 'student'
+      ? registered
+      : [
+          ...registered.filter((t) => t.slug !== DETAILS_TAB_SLUG),
+          ...registered.filter((t) => t.slug === DETAILS_TAB_SLUG),
+        ];
   const active = pickClassTab(tabs, requestedTab, upcoming);
   const defaultTab = pickClassTab(tabs, null, upcoming);
   const wall = wallClock(c.startsAt, c.timeZone);

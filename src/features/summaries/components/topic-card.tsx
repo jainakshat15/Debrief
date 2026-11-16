@@ -117,7 +117,7 @@ export function TopicCard({
         </button>
         <div className="flex flex-wrap items-center gap-1.5">
           {hasRecording && player ? (
-            <Button size="sm" variant="ghost" iconLeft={<Play />} className="font-mono" onClick={() => player.seek(topic.startSec, true)} aria-label={`Play ${topic.title} from ${fmtClock(topic.startSec)}`}>
+            <Button size="sm" variant="ghost" iconLeft={<Play />} className="font-mono" onClick={() => player.seek(topic.startSec, true)} aria-label={`${range}, play ${topic.title}`}>
               {range}
             </Button>
           ) : (

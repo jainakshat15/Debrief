@@ -47,9 +47,10 @@ export function ClassRow({ c, href, timeZone }: { c: ClassRowData; href: string;
       <AvatarGroup people={c.studentNames.map((name) => ({ name }))} size="sm" max={4} />
     ) : null;
   const toReview = c.phase === 'to_review';
-  // The whole row is one link, so the call to action looks like a button instead of nesting a second control.
+  // The whole row is one link, so the call to action looks like a button instead of nesting a second control. Its text
+  // is part of the link's name (named from its content, so the name contains everything visible).
   const reviewCta = toReview ? (
-    <span aria-hidden className={cn(buttonVariants({ variant: 'primary', size: 'sm' }), 'pointer-events-none')}>
+    <span className={cn(buttonVariants({ variant: 'primary', size: 'sm' }), 'pointer-events-none')}>
       Review class <ChevronRight />
     </span>
   ) : null;
@@ -57,7 +58,6 @@ export function ClassRow({ c, href, timeZone }: { c: ClassRowData; href: string;
     <li className="border-b border-line last:border-b-0">
       <NextLink
         href={href}
-        aria-label={toReview ? `${c.title}: review class` : undefined}
         className={cn(
           'group grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-4 py-3 hover:bg-surface-2 focus-visible:focus-ring-inset',
           'max-sm:grid-cols-[auto_minmax(0,1fr)] max-sm:items-start max-sm:px-3',

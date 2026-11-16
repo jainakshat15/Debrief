@@ -482,11 +482,13 @@ export function InviteStudentButton({
       variant="ghost"
       iconLeft={<Mail aria-hidden />}
       loading={invite.isPending}
-      aria-label={`${invitedAt ? 'Send the invite again to' : 'Invite'} ${student.name}`}
       onClick={() => void invite.execute({ studentId: student.id })}
       data-row-ignore
     >
       {label ?? (invitedAt ? 'Send again' : 'Invite')}
+      <span className="sr-only">
+        {label ? ` (${student.name})` : invitedAt ? ` the invite to ${student.name}` : ` ${student.name}`}
+      </span>
     </Button>
   );
 }
