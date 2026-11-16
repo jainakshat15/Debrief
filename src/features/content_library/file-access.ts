@@ -1,6 +1,6 @@
 import 'server-only';
 import { and, eq, inArray, isNull, lte, or, type SQL } from 'drizzle-orm';
-import { contentItems, contentShares, enrollments, students } from '@/db/schema';
+import { batches, batchTeachers, contentItems, contentShares, enrollments, students } from '@/db/schema';
 import { getDb } from '@/lib/db';
 import { studentFeaturesFor } from '@/lib/features';
 import type { FileAccessRequest } from '@/lib/features/types';
@@ -34,25 +34,41 @@ export async function canReadFile(req: FileAccessRequest): Promise<boolean> {
     );
   const studentIds = roster.map((r) => r.id);
   if (studentIds.length === 0) return false;
+  // Active enrollments in batches that aren't archived (same rule as the student context).
   const batchRows = await db
     .select({ batchId: enrollments.batchId })
     .from(enrollments)
+    .innerJoin(batches, eq(batches.id, enrollments.batchId))
     .where(
       and(
         eq(enrollments.orgId, file.orgId),
         inArray(enrollments.studentId, studentIds),
         eq(enrollments.status, 'active'),
+        isNull(batches.archivedAt),
       ),
     );
-  const audience: SQL[] = [inArray(contentShares.studentId, studentIds)];
-  if (batchRows.length) {
-    audience.push(
-      inArray(
-        contentShares.batchId,
-        batchRows.map((b) => b.batchId),
-      ),
-    );
-  }
+  if (batchRows.length === 0) return false;
+  // The item's teacher must still teach this student (one of those batches).
+  const teachers = new Set(
+    (
+      await db
+        .select({ userId: batchTeachers.userId })
+        .from(batchTeachers)
+        .where(
+          inArray(
+            batchTeachers.batchId,
+            batchRows.map((b) => b.batchId),
+          ),
+        )
+    ).map((r) => r.userId),
+  );
+  const audience: SQL[] = [
+    inArray(contentShares.studentId, studentIds),
+    inArray(
+      contentShares.batchId,
+      batchRows.map((b) => b.batchId),
+    ),
+  ];
   const shared = await db
     .select({ itemId: contentShares.contentItemId })
     .from(contentShares)
@@ -70,7 +86,7 @@ export async function canReadFile(req: FileAccessRequest): Promise<boolean> {
     );
   for (const s of shared) {
     const item = items.find((i) => i.id === s.itemId);
-    if (!item) continue;
+    if (!item || !teachers.has(item.ownerId)) continue;
     const { features } = await studentFeaturesFor({ teacherId: item.ownerId, orgId: file.orgId });
     if (features.has('content_library')) return true;
   }
