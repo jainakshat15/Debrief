@@ -71,3 +71,4 @@ student loses access when the teacher turns it off while data is kept).
 | Class sections dialog | Quick review step 3 / Review again | partial |
 | Student summary (`student/30-summary.js`) with "Before the next class" | Student Summary tab | done ("Mark as watched" belongs to assignments) |
 | Edit / regenerate / versions / publish | (not in prototype) | added |
+| Action items tab (`#class-actions`): your follow-ups ("Only you see these") and student to-dos per student or everyone, add / tick / remove, due date, sharing state | class tab **Action items** (teacher) | done |

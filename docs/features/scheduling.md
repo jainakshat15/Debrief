@@ -169,7 +169,7 @@ Actions (confirmed first): `scheduling_schedule_class`, `scheduling_reschedule_c
 | Prototype (`admin.html` / `participant.html`) | Route | Status |
 |---|---|---|
 | `#classes` — header, Classes to review, filters, status chips, Upcoming / Past rows with date block, batch pills, crumb, avatars, status | `/teach/classes` | Done |
-| `#classes` — "Record by link", "Upload a recording" | — | Gap: owned by `recording` (needs a classes-page actions contribution point; see platform requests) |
+| `#classes` — "Record by link", "Upload a recording" | classes header (`classesHeaderActions` from `recording`) | Done |
 | Schedule-a-class modal — batch → subject → chapter → topics, title, date/time/duration, link with platform detection, invite students, calendar invites, class context | dialog | Done (+ weekly repeat, live clash check) |
 | `#scheduled-details` — header, Details & invites (invites with replies, Invite more, joining details, bot note) | `/teach/classes/[id]` | Done. "Pre-class material" / "Assignments for this class" cards belong to content/assignments tabs. "Start class now (demo)" not built (demo only). |
 | Class page tabs (Summary, Action items, Attendance, Content, Q&A, AI context) | tab registry | Shell done; tabs come from other features |
