@@ -48,7 +48,7 @@ function appUrl(path: string) {
   return `${getEnv().appUrl.replace(/\/$/, '')}${path}`;
 }
 
-async function assertBatchesInOrg(orgId: string, batchIds: readonly string[], db: Db) {
+export async function assertBatchesInOrg(orgId: string, batchIds: readonly string[], db: Db) {
   if (batchIds.length === 0) return [];
   const rows = await db
     .select({ id: batches.id, name: batches.name })
@@ -58,7 +58,7 @@ async function assertBatchesInOrg(orgId: string, batchIds: readonly string[], db
   return rows;
 }
 
-async function assertStudentsInOrg(orgId: string, studentIds: readonly string[], db: Db) {
+export async function assertStudentsInOrg(orgId: string, studentIds: readonly string[], db: Db) {
   if (studentIds.length === 0) return;
   const rows = await db
     .select({ id: students.id })
@@ -68,7 +68,7 @@ async function assertStudentsInOrg(orgId: string, studentIds: readonly string[],
 }
 
 /** Subject/chapter/topics must belong to the workspace; dropped silently when `syllabus` is off. */
-async function resolveSyllabus(
+export async function resolveSyllabus(
   ctx: TeacherContext,
   input: { subjectId?: string | null; chapterId?: string | null; topicIds: string[] },
   db: Db,

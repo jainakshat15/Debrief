@@ -23,6 +23,7 @@ export interface CalendarAgendaProps {
 }
 
 function durationLabel(event: CalendarEvent): string {
+  if (event.due) return "Due";
   const mins = Math.max(0, Math.round((event.end.getTime() - event.start.getTime()) / 60000));
   if (mins < 60) return `${mins} min`;
   const h = Math.floor(mins / 60);

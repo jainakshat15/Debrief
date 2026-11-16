@@ -14,9 +14,30 @@ export const attachUploadSchema = z.object({
   fileId: zId('fil'),
 });
 
+/** Who and what a recorded class is about: batches, subject › chapter and the students expected in it. */
+const recordedClassFields = {
+  /** Optional: a blank title gets a plain default ("Recorded class · 16 Nov", or the file name for uploads). */
+  title: z.string().trim().max(160).default(''),
+  batchIds: z.array(zId('bat')).max(20).default([]),
+  /** Students on top of the batches (or instead of them). */
+  studentIds: z.array(zId()).max(500).default([]),
+  /** Batch students who are not expected in this class. */
+  excludedStudentIds: z.array(zId()).max(500).default([]),
+  subjectId: zId().nullable().optional(),
+  chapterId: zId().nullable().optional(),
+};
+
 /** Ad-hoc "Record by link": a class is created for a meeting that is happening now. */
 export const recordAdHocSchema = z.object({
-  title: z.string().trim().min(1, 'Give the class a name').max(200),
   meetingUrl: zHttpUrl,
-  batchIds: z.array(zId('bat')).max(20).default([]),
+  ...recordedClassFields,
 });
+export type RecordAdHocInput = z.input<typeof recordAdHocSchema>;
+
+/** "Upload a recording" from the classes page: a new class is created for the uploaded file. */
+export const uploadNewClassSchema = z.object({
+  fileId: zId('fil'),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Pick the date of the class.'),
+  ...recordedClassFields,
+});
+export type UploadNewClassInput = z.input<typeof uploadNewClassSchema>;

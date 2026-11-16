@@ -18,14 +18,14 @@ export const manifest = {
     {
       id: 'attendance.attendance',
       label: 'Attendance',
-      order: 40,
+      order: 30,
       audience: 'teacher',
       component: () => import('./attendance-tab.contribution'),
     },
     {
       id: 'attendance.my-attendance',
       label: 'My attendance',
-      order: 40,
+      order: 30,
       audience: 'student',
       component: () => import('./attendance-tab.contribution'),
     },

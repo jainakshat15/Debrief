@@ -13,6 +13,7 @@ import {
   EmptyState,
   IconButton,
   InfoTip,
+  Link,
   SegmentedControl,
   Select,
   startOfWeek,
@@ -39,6 +40,8 @@ export interface CalendarItem {
   subtitle?: string;
   href?: string;
   status?: string;
+  /** A deadline (a moment in time): "Due: …" chip, the week's "Due" row. */
+  due?: boolean;
   batchIds: string[];
   subjectId: string | null;
 }
@@ -54,6 +57,11 @@ function toLocal(wall: string) {
 }
 
 const ALL = 'all';
+const AGENDA_DAYS = 42;
+
+function addDaysTo(d: Date, days: number) {
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() + days);
+}
 
 /**
  * Calendar (month / week / agenda, agenda by default on phones). Classes are filled, planned rows from the planner
@@ -127,23 +135,46 @@ export function CalendarView({
             subtitle: i.subtitle,
             href: i.href,
             status: i.kind === 'planned' ? 'Planned' : i.status,
+            due: i.due,
           };
         }),
     [items, batch, subject],
   );
   const todayDate = dateFromKey(today);
   const canSchedule = (d: Date) => Boolean(scheduleData) && keyFromDate(d) >= today;
-  const label =
+  const weekStart = startOfWeek(cursor, 1);
+  const agendaFrom = cursor < todayDate ? cursor : todayDate;
+  // The range on screen: the heading and the counts describe it.
+  const [rangeFrom, rangeTo] =
     view === 'week'
-      ? `Week of ${startOfWeek(cursor, 1).toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' })}`
-      : cursor.toLocaleDateString(locale, { month: 'long', year: 'numeric' });
+      ? [weekStart, addDaysTo(weekStart, 7)]
+      : view === 'agenda'
+        ? [agendaFrom, addDaysTo(agendaFrom, AGENDA_DAYS)]
+        : [new Date(cursor.getFullYear(), cursor.getMonth(), 1), new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1)];
+  const label =
+    view === 'month'
+      ? cursor.toLocaleDateString(locale, { month: 'long', year: 'numeric' })
+      : new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', year: 'numeric' }).formatRange(
+          rangeFrom,
+          addDaysTo(rangeTo, -1),
+        );
   const step = (dir: 1 | -1) =>
     setCursor((c) =>
       view === 'week' ? new Date(c.getFullYear(), c.getMonth(), c.getDate() + 7 * dir) : addMonths(c, dir),
     );
-  const classes = events.filter((e) => e.kind === 'class').length;
-  const planned = events.filter((e) => e.kind === 'planned').length;
-  const others = events.length - classes - planned;
+  const inRange = events.filter((e) => e.start >= rangeFrom && e.start < rangeTo);
+  const classes = inRange.filter((e) => e.kind === 'class').length;
+  const planned = inRange.filter((e) => e.kind === 'planned').length;
+  const deadlines = inRange.filter((e) => e.kind === 'event' && e.due).length;
+  const others = inRange.length - classes - planned - deadlines;
+  const hasPlanned = events.some((e) => e.kind === 'planned');
+  const hasDeadlines = events.some((e) => e.due);
+  // The week grid starts at 7:00 unless something that week starts earlier.
+  const weekEnd = addDaysTo(weekStart, 7);
+  const weekStartHour = Math.min(
+    7,
+    ...events.filter((e) => !e.due && e.start >= weekStart && e.start < weekEnd).map((e) => e.start.getHours()),
+  );
 
   return (
     <Card padding="md" className="grid gap-4">
@@ -205,19 +236,42 @@ export function CalendarView({
               {b.name}
             </span>
           ))}
-          {planned > 0 && (
-            <span className="inline-flex items-center gap-1.5 text-ink-3">
-              <span aria-hidden className="inline-block h-2.5 w-4 rounded-[3px] border border-dashed border-ink-3" />
-              Planned (a draft row from the planner)
-            </span>
+          {(hasDeadlines || hasPlanned) && (
+            <>
+              {batches.length > 0 && <span aria-hidden className="h-4 w-px bg-line" />}
+              <span className="inline-flex items-center gap-1.5">
+                <span aria-hidden className="inline-block h-2.5 w-4 rounded-[3px] bg-ink-3/60" />
+                Class
+              </span>
+              {hasDeadlines && (
+                <span className="inline-flex items-center gap-1.5">
+                  <span aria-hidden className="inline-block h-2.5 w-4 rounded-[3px] border border-ink-3" />
+                  Deadline
+                </span>
+              )}
+              {hasPlanned && (
+                <span className="inline-flex items-center gap-1.5">
+                  <span
+                    aria-hidden
+                    className="inline-block h-2.5 w-4 rounded-[3px] border border-dashed border-ink-3"
+                  />
+                  Planned
+                </span>
+              )}
+            </>
           )}
           <InfoTip label="About the calendar">
             Colour shows the batch. Times are in {timeZone}.
+            {hasDeadlines ? ' Deadlines are the due dates of work you shared.' : ''}
+            {hasPlanned
+              ? ' Dashed rows are planned in the planner and not scheduled yet: students don’t see them.'
+              : ''}
             {scheduleData ? ' Click an empty day or hour from today onwards to schedule a class.' : ''}
           </InfoTip>
         </div>
         <span className="text-ink-3">
           {classes} class{classes === 1 ? '' : 'es'}
+          {deadlines ? ` · ${deadlines} deadline${deadlines === 1 ? '' : 's'}` : ''}
           {planned ? ` · ${planned} planned` : ''}
           {others ? ` · ${others} other event${others === 1 ? '' : 's'}` : ''}
         </span>
@@ -239,8 +293,9 @@ export function CalendarView({
       )}
       {view === 'week' && (
         <CalendarWeek
-          weekStart={startOfWeek(cursor, 1)}
+          weekStart={weekStart}
           events={events}
+          startHour={weekStartHour}
           onEventClick={(e) => e.href && router.push(e.href)}
           onSlotClick={
             scheduleData
@@ -259,10 +314,19 @@ export function CalendarView({
       {view === 'agenda' && (
         <CalendarAgenda
           events={events}
-          from={cursor < todayDate ? cursor : todayDate}
-          days={42}
+          from={agendaFrom}
+          days={AGENDA_DAYS}
           today={todayDate}
           onEventClick={(e) => e.href && router.push(e.href)}
+          renderActions={(e) =>
+            e.href ? (
+              <Button asChild size="sm">
+                <Link href={e.href} variant="plain" aria-label={`Open ${e.title}`}>
+                  Open
+                </Link>
+              </Button>
+            ) : null
+          }
           emptyState={
             <EmptyState
               size="compact"

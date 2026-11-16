@@ -80,4 +80,20 @@ export const publishSchema = z.object({
 
 export const classRefSchema = z.object({ classId: zId('cls') });
 
-export const versionRefSchema = z.object({ classId: zId('cls'), versionId: z.string().regex(/^smv_[0-9a-z]+$/) });
+export const addActionItemSchema = z.object({
+  classId: zId('cls'),
+  audience: z.enum(['teacher', 'student']),
+  text: z.string().trim().min(1, 'Write the action item').max(300),
+  /** A student of the class; empty = everyone. */
+  studentId: zId().nullable().optional(),
+  dueDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .nullable()
+    .optional(),
+});
+
+export const actionItemDoneSchema = z.object({ id: zId('act'), done: z.boolean() });
+export const actionItemRefSchema = z.object({ id: zId('act') });
+
+export const versionRefSchema =z.object({ classId: zId('cls'), versionId: z.string().regex(/^smv_[0-9a-z]+$/) });

@@ -9,16 +9,23 @@ import { builderLookups } from '@/features/quizzes/server/teacher-views';
 
 export const metadata: Metadata = { title: 'Edit quiz' };
 
-export default function EditQuizPage({ params }: PageProps<'/teach/quizzes/[itemId]/edit'>) {
+export default function EditQuizPage({ params, searchParams }: PageProps<'/teach/quizzes/[itemId]/edit'>) {
   return (
     <Suspense fallback={<SkeletonPage />}>
-      <EditQuiz params={params} />
+      <EditQuiz params={params} searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function EditQuiz({ params }: { params: PageProps<'/teach/quizzes/[itemId]/edit'>['params'] }) {
+async function EditQuiz({
+  params,
+  searchParams,
+}: {
+  params: PageProps<'/teach/quizzes/[itemId]/edit'>['params'];
+  searchParams: PageProps<'/teach/quizzes/[itemId]/edit'>['searchParams'];
+}) {
   const { itemId } = await params;
+  const initialPreview = (await searchParams).preview === '1';
   const guard = await teacherPage(`/teach/quizzes/${itemId}/edit`, ['content_library', 'quizzes']);
   if (!guard.ok) return guard.node;
   const { ctx } = guard;
@@ -50,6 +57,7 @@ async function EditQuiz({ params }: { params: PageProps<'/teach/quizzes/[itemId]
         draftQuestions={aiOn ? draftQuestionsAction : undefined}
         regenerateQuestion={aiOn ? regenerateQuestionAction : undefined}
         backHref={`/teach/quizzes/${quiz.itemId}`}
+        initialPreview={initialPreview}
       />
     </Page>
   );

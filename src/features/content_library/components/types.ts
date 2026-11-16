@@ -36,6 +36,31 @@ export interface LibraryItemDTO {
   createdAt: string;
 }
 
+/**
+ * An assignment listed in the library next to content (as in the prototype), when `assignments` is on. Same shape as
+ * a content row where it overlaps, so filters and sorts treat both alike; opens the assignment's own pages.
+ */
+export interface LibraryAssignmentDTO extends Omit<
+  LibraryItemDTO,
+  'type' | 'source' | 'phase' | 'count' | 'generating'
+> {
+  type: 'assignment';
+  source: 'manual';
+  phase: null;
+  count: null;
+  generating: null;
+  closed: boolean;
+  /** Handed in and waiting for a mark. */
+  toGrade: number;
+  marks: number;
+  dueAt: string | null;
+  files: number;
+  material: number;
+}
+
+/** One library row: a content item or an assignment. */
+export type LibraryRowDTO = LibraryItemDTO | LibraryAssignmentDTO;
+
 export interface SyllabusDTO {
   subjects: {
     id: string;

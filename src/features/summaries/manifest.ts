@@ -12,6 +12,15 @@ export const manifest = {
       component: () => import('./summary-tab.contribution'),
     },
     {
+      id: 'summaries.action-items',
+      label: 'Action items',
+      order: 15,
+      audience: 'teacher',
+      // Once the class happened: the AI suggests items with the summary, the teacher can add their own.
+      statuses: ['needs_review', 'ready'],
+      component: () => import('./action-items-tab.contribution'),
+    },
+    {
       id: 'summaries.summary-student',
       label: 'Summary',
       order: 10,

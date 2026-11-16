@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
+import { connection } from 'next/server';
 import { Suspense } from 'react';
 import { AuthLayout } from '@/components/shell';
 import { Link, SkeletonText } from '@/components/ui';
@@ -31,6 +32,8 @@ export default function SignUpPage({ searchParams }: PageProps<'/sign-up'>) {
 }
 
 async function SignUpContent({ searchParams }: Pick<PageProps<'/sign-up'>, 'searchParams'>) {
+  // Request-time only (the session, the invite's expiry against the clock): never part of a prerendered shell.
+  await connection();
   const sp = await searchParams;
   const invite = typeof sp.invite === 'string' ? normaliseInviteInput(sp.invite) : null;
   const viewer = await getOptionalViewer();

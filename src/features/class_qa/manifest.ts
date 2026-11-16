@@ -27,14 +27,14 @@ export const manifest = {
     {
       id: 'class_qa.questions',
       label: 'Questions',
-      order: 30,
+      order: 50,
       audience: 'teacher',
       component: () => import('./questions-tab.contribution'),
     },
     {
       id: 'class_qa.questions-student',
       label: 'Questions',
-      order: 30,
+      order: 50,
       audience: 'student',
       component: () => import('./questions-tab.contribution'),
     },

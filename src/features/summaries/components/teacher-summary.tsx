@@ -279,7 +279,8 @@ export function TeacherSummary({ data, timeZone }: { data: TeacherSummaryData; t
         followUps={s?.followUps ?? []}
         topics={data.topics}
         moments={data.moments}
-        todos={data.actionItems}
+        // Action items have their own tab (Action items), as in the prototype.
+        todos={[]}
         questions={data.questions}
         recording={recording}
         generatingSection={s?.status === 'generating' ? s.generatingSection : null}

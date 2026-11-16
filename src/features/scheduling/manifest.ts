@@ -59,6 +59,7 @@ export const manifest = {
   studentHomeWidgets: [
     {
       id: 'scheduling.upcoming-classes',
+      column: 'side',
       order: 11,
       load: () => import('./upcoming-classes.contribution'),
     },

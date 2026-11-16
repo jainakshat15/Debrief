@@ -1,8 +1,8 @@
 import { Suspense } from 'react';
-import { CalendarDays, Clock, Users } from 'lucide-react';
+import { CalendarDays, Clock, Link2, Upload, Users } from 'lucide-react';
 import { EmptyState, Page, PageHeader, SkeletonCard } from '@/components/ui';
 import type { FeatureKey } from '@/lib/features/keys';
-import { getClassTabs, pickClassTab } from '../class-tabs';
+import { DETAILS_TAB_SLUG, getClassTabs, pickClassTab } from '../class-tabs';
 import { wallClock } from '../lib/recurrence';
 import type { ClassDetail } from '../server/queries';
 import { ClassActions } from './class-actions';
@@ -49,8 +49,18 @@ export function ClassPage({
   viewerTimeZone: string;
   subjects: PickerSubject[] | null;
 }) {
-  const tabs = getClassTabs(features, audience, { status: c.status });
   const upcoming = c.phase === 'upcoming';
+  const registered = getClassTabs(features, audience, { status: c.status });
+  // Teachers: once a class happened its own tabs (Summary, Action items, Attendance, …) lead and the class details move
+  // to the end, as in the prototype; upcoming classes keep Details first. Students keep Overview first (prototype
+  // order Overview · Summary · …) and still open on Summary once the class happened (see pickClassTab).
+  const tabs =
+    upcoming || audience === 'student'
+      ? registered
+      : [
+          ...registered.filter((t) => t.slug !== DETAILS_TAB_SLUG),
+          ...registered.filter((t) => t.slug === DETAILS_TAB_SLUG),
+        ];
   const active = pickClassTab(tabs, requestedTab, upcoming);
   const defaultTab = pickClassTab(tabs, null, upcoming);
   const wall = wallClock(c.startsAt, c.timeZone);
@@ -64,6 +74,7 @@ export function ClassPage({
         backLabel="All classes"
         eyebrow={undefined}
         title={c.title}
+        description={c.description ?? undefined}
         meta={
           <div className="grid gap-2">
             <div className="flex flex-wrap gap-1.5">
@@ -79,7 +90,18 @@ export function ClassPage({
                 <Clock aria-hidden className="size-4 text-ink-3" />
                 {timeRange(c.startsAt, c.durationMin, viewerTimeZone)} · {c.durationMin} min
               </span>
-              {c.meetingPlatform && <span>{PLATFORM_LABEL[c.meetingPlatform]}</span>}
+              {c.recordingSource === 'link' || c.recordingSource === 'upload' ? (
+                <span className="inline-flex items-center gap-1.5">
+                  {c.recordingSource === 'link' ? (
+                    <Link2 aria-hidden className="size-4 text-ink-3" />
+                  ) : (
+                    <Upload aria-hidden className="size-4 text-ink-3" />
+                  )}
+                  {c.recordingSource === 'link' ? 'Recorded from a meeting link' : 'Uploaded recording'}
+                </span>
+              ) : (
+                c.meetingPlatform && <span>{PLATFORM_LABEL[c.meetingPlatform]}</span>
+              )}
               {audience === 'teacher' && (
                 <span className="inline-flex items-center gap-1.5">
                   <Users aria-hidden className="size-4 text-ink-3" />

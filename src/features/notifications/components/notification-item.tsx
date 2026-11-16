@@ -72,7 +72,7 @@ export function NotificationItem({ item, now, page, onRead, onDismiss, onNavigat
     <article
       data-testid="notification"
       data-read={item.read ? 'true' : 'false'}
-      className={cn('relative flex gap-3 border-b border-line py-3 last:border-b-0', item.read && 'opacity-80')}
+      className="relative flex gap-3 border-b border-line py-3 last:border-b-0"
     >
       <span aria-hidden className={cn('grid size-8 shrink-0 place-items-center rounded-sm', TONE[item.tone])}>
         <Icon className="size-4" />
@@ -97,6 +97,19 @@ export function NotificationItem({ item, now, page, onRead, onDismiss, onNavigat
               }}
             >
               {item.actionLabel}
+            </Button>
+          )}
+          {item.secondary && (
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={async () => {
+                if (!item.read) await onRead(item.id);
+                onNavigate?.();
+                router.push(item.secondary?.href as string);
+              }}
+            >
+              {item.secondary.label}
             </Button>
           )}
           {!item.read && (

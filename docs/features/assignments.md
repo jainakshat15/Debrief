@@ -117,4 +117,4 @@ see only what's shared with them; features off → no pickers, stored values kep
 | Student Assignments list, detail, submit/resubmit, late note, toasts | `/learn/assignments(/[id])` | done |
 | Study material on the student detail | `/learn/assignments/[id]` | done (only items the library lets the student see) |
 | My marks | `/learn/marks` | done |
-| Class tab "Assign & share" / "Submissions" grid | — | owned by the class page (agent C/K via `classTabs`); not built here |
+| Class tab "Submissions" grid (`#class-grades`) | class tab **Submissions** (teacher) | done: KPIs (assignments sent, average score, waiting for your grade, missed deadlines), the class’s assignments with hand-in counts and Grade, and the student × assignment grid with state, mark and total. "Assign & share" is split: assignments here (New assignment for this class), content on the Content tab |

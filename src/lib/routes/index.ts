@@ -80,6 +80,20 @@ export type RouteHandler = (
 
 const DEFAULT_MAX_BODY = 1024 * 1024;
 
+/** What a route handler was declared with — read by the security and feature-matrix tests. */
+export interface RouteInfo {
+  name: string;
+  auth: RouteAuth;
+  feature: FeatureKey | undefined;
+}
+
+const routeInfo = new WeakMap<object, RouteInfo>();
+
+/** The declaration behind a handler made with `defineRoute`, or undefined for anything else. */
+export function describeRoute(value: unknown): RouteInfo | undefined {
+  return typeof value === 'function' ? routeInfo.get(value) : undefined;
+}
+
 export function defineRoute<
   A extends RouteAuth,
   O,
@@ -88,7 +102,7 @@ export function defineRoute<
   PS extends z.ZodType | undefined = undefined,
   Raw extends boolean = false,
 >(def: RouteDefinition<A, QS, BS, PS, Raw, O>): RouteHandler {
-  return async (request, context) => {
+  const handler: RouteHandler = async (request, context) => {
     const requestId = request.headers.get('x-request-id')?.slice(0, 64) || newRequestId();
     let log = childLogger({ requestId, route: def.name, feature: def.feature });
     try {
@@ -141,6 +155,8 @@ export function defineRoute<
       return res;
     }
   };
+  routeInfo.set(handler, { name: def.name, auth: def.auth, feature: def.feature });
+  return handler;
 }
 
 async function resolveRouteAuth(auth: RouteAuth, feature: FeatureKey | undefined, request: Request) {

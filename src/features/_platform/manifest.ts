@@ -94,6 +94,12 @@ export const manifest = {
       load: () => import('./ai-tier-settings.contribution'),
     },
     {
+      id: '_platform.context',
+      label: 'AI context',
+      order: 35,
+      load: () => import('./ai-context-settings.contribution'),
+    },
+    {
       id: '_platform.workspaces',
       label: 'Workspaces',
       order: 50,

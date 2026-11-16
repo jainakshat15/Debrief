@@ -32,6 +32,21 @@ export interface ActionDefinition<S extends z.ZodType, O, A extends AuthKind> {
 /** The callable server action. Accepts a plain object (or FormData, converted to an object). */
 export type ServerAction<I, O> = (input: I | FormData) => Promise<ActionResult<O>>;
 
+/** What an action was declared with — read by the security and feature-matrix tests that enumerate every action. */
+export interface ActionInfo {
+  name: string;
+  auth: AuthKind;
+  feature: FeatureKey | undefined;
+  input: z.ZodType;
+}
+
+const actionInfo = new WeakMap<object, ActionInfo>();
+
+/** The declaration behind a server action made with `defineAction`, or undefined for anything else. */
+export function describeAction(value: unknown): ActionInfo | undefined {
+  return typeof value === 'function' ? actionInfo.get(value) : undefined;
+}
+
 /**
  * The only way to write a server action:
  *
@@ -48,7 +63,7 @@ export type ServerAction<I, O> = (input: I | FormData) => Promise<ActionResult<O
 export function defineAction<S extends z.ZodType, O, A extends AuthKind>(
   def: ActionDefinition<S, O, A>,
 ): ServerAction<z.input<S>, O> {
-  return async function action(rawInput) {
+  const action: ServerAction<z.input<S>, O> = async function action(rawInput) {
     const requestId = newRequestId();
     let log = childLogger({ requestId, action: def.name, feature: def.feature });
     try {
@@ -66,6 +81,8 @@ export function defineAction<S extends z.ZodType, O, A extends AuthKind>(
       return { ok: false, error: mapError(error, requestId, log) };
     }
   };
+  actionInfo.set(action, { name: def.name, auth: def.auth, feature: def.feature, input: def.input });
+  return action;
 }
 
 function mapError(error: unknown, requestId: string, log: Logger): PublicError {

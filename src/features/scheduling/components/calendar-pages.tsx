@@ -68,6 +68,7 @@ function contributedItem(e: ContributedCalendarEvent, timeZone: string): Calenda
     subtitle: e.subtitle,
     href: e.href,
     status: e.status,
+    due: e.durationMin === 0,
     batchIds: e.batchIds,
     subjectId: e.subjectId,
   };
@@ -85,6 +86,12 @@ function subjectsOf(classes: ClassSummary[]) {
   const m = new Map<string, string>();
   for (const c of classes) if (c.subject) m.set(c.subject.id, c.subject.name);
   return [...m].map(([id, name]) => ({ id, name }));
+}
+
+/** "Classes, deadlines and planned lessons": only what this teacher's features put on the calendar. */
+function calendarScope(deadlines: boolean, planned: boolean) {
+  const parts = ['Classes', ...(deadlines ? ['deadlines'] : []), ...(planned ? ['planned lessons'] : [])];
+  return parts.length === 1 ? 'Your classes' : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`;
 }
 
 /** /teach/calendar */
@@ -122,7 +129,7 @@ export async function TeacherCalendarPage({ d }: { d: string | undefined }) {
     <Page width="wide">
       <PageHeader
         title="Calendar"
-        description="Classes and planned lessons in one view. Click an empty day or hour to schedule a class."
+        description={`${calendarScope(contributed.length > 0, isEnabled(ctx, 'planner'))} in one view. Click an empty day or hour to schedule a class.`}
         actions={<ScheduleButton data={scheduleData} />}
       />
       <CalendarView

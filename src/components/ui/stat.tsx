@@ -42,6 +42,8 @@ export interface StatProps {
   hint?: ReactNode;
   /** InfoTip text: what is counted and what to do. */
   info?: ReactNode;
+  /** Block content between the value and the hint (e.g. a ProgressBar). */
+  footer?: ReactNode;
   /** Makes the whole tile a link. */
   href?: string;
   icon?: ReactNode;
@@ -70,7 +72,7 @@ function DeltaView({ delta }: { delta: StatDelta }) {
 }
 
 /** A KPI tile: label, big number, optional delta, hint, InfoTip and link. */
-export function Stat({ label, value, unit, delta, hint, info, href, icon, tone, className }: StatProps) {
+export function Stat({ label, value, unit, delta, hint, info, footer, href, icon, tone, className }: StatProps) {
   const classes = cn(
     "relative grid min-w-0 content-start gap-1.5 rounded-md border border-line bg-surface p-4 text-ink max-sm:px-3.5 max-sm:py-3",
     tone && cn("border-l-[3px]", BORDER[tone]),
@@ -104,6 +106,7 @@ export function Stat({ label, value, unit, delta, hint, info, href, icon, tone, 
         </span>
         {delta && <DeltaView delta={delta} />}
       </div>
+      {footer && <div className="min-w-0">{footer}</div>}
       {hint && <p className="text-small text-ink-3">{hint}</p>}
     </div>
   );

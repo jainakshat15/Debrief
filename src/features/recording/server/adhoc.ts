@@ -1,61 +1,80 @@
 import 'server-only';
-import { inArray } from 'drizzle-orm';
-import { batches, classBatches, classes } from '@/db/schema';
+import { createRecordedClass } from '@/features/scheduling';
 import type { TeacherContext } from '@/lib/context';
-import { getDb, inOrg } from '@/lib/db';
-import { AppError } from '@/lib/errors';
+import { formatDate, fromZonedDateTime, toDateKey } from '@/lib/dates';
+import { AppError, validation } from '@/lib/errors';
 import { requireFeature } from '@/lib/features/engine';
-import { detectMeetingPlatform, isSupportedMeetingUrl } from '@/lib/recall';
+import { isSupportedMeetingUrl } from '@/lib/recall';
 import { track } from '@/lib/usage';
+import {
+  recordAdHocSchema,
+  uploadNewClassSchema,
+  type RecordAdHocInput,
+  type UploadNewClassInput,
+} from '../schemas';
 import { sendBotNow } from './bot';
 import { loadTeacherClass } from './classes';
+import { assertUploadableFile, attachUpload } from './upload';
 
 const LINK_ERROR = 'Use a Zoom, Google Meet, Microsoft Teams or Webex meeting link.';
 
 /**
- * "Record by link" for a meeting that is happening now: creates a class for it (the scheduling feature owns the
- * classes table; this is the one row we insert, flagged `recordingSource = 'link'`) and sends the bot right away.
+ * "Record by link" for a meeting that is happening now: creates a class for it (through scheduling's
+ * `createRecordedClass`, flagged `recordingSource = 'link'`) and sends the bot right away.
  */
-export async function recordAdHoc(
-  ctx: TeacherContext,
-  input: { title: string; meetingUrl: string; batchIds: string[] },
-) {
+export async function recordAdHoc(ctx: TeacherContext, raw: RecordAdHocInput) {
   requireFeature(ctx, 'recording');
+  const input = recordAdHocSchema.parse(raw);
   if (!isSupportedMeetingUrl(input.meetingUrl)) {
     throw new AppError('VALIDATION', { message: LINK_ERROR, fieldErrors: { meetingUrl: [LINK_ERROR] } });
   }
-  const db = getDb();
-  const batchIds = [...new Set(input.batchIds)];
-  if (batchIds.length) {
-    const found = await db
-      .select({ id: batches.id })
-      .from(batches)
-      .where(inOrg(batches, ctx.orgId, inArray(batches.id, batchIds)));
-    if (found.length !== batchIds.length) {
-      throw new AppError('VALIDATION', { message: 'Pick batches from this workspace.', fieldErrors: { batchIds: ['Pick batches from this workspace.'] } });
-    }
-  }
-  const platform = detectMeetingPlatform(input.meetingUrl);
-  const [cls] = await db
-    .insert(classes)
-    .values({
-      orgId: ctx.orgId,
-      teacherId: ctx.userId,
-      title: input.title,
-      startsAt: new Date(),
-      durationMin: 60,
-      meetingUrl: input.meetingUrl,
-      meetingPlatform: platform,
-      recordingSource: 'link',
-      status: 'scheduled',
-    })
-    .returning();
-  if (!cls) throw new AppError('INTERNAL');
-  if (batchIds.length) {
-    await db.insert(classBatches).values(batchIds.map((batchId) => ({ classId: cls.id, batchId, orgId: ctx.orgId })));
-  }
+  const now = new Date();
+  const cls = await createRecordedClass(ctx, {
+    title: input.title || `Recorded class · ${formatDate(now, { timeZone: ctx.timeZone })}`,
+    batchIds: input.batchIds,
+    studentIds: input.studentIds,
+    excludedStudentIds: input.excludedStudentIds,
+    subjectId: input.subjectId,
+    chapterId: input.chapterId,
+    startsAt: now,
+    durationMin: 60,
+    meetingUrl: input.meetingUrl,
+    recordingSource: 'link',
+  });
   await sendBotNow(cls, input.meetingUrl);
   await track(ctx, 'recording.record_by_link', { classId: cls.id });
+  return { classId: cls.id };
+}
+
+function titleFromFilename(filename: string) {
+  const base = filename.replace(/\.[a-z0-9]{2,5}$/i, '').replace(/[_-]+/g, ' ').trim();
+  return base.slice(0, 160) || 'Uploaded class';
+}
+
+/**
+ * "Upload a recording" from the classes page: the file is already uploaded (presigned PUT); this creates the class
+ * (batches, subject › chapter, students) and attaches the file, which starts transcription.
+ */
+export async function uploadNewClass(ctx: TeacherContext, raw: UploadNewClassInput) {
+  requireFeature(ctx, 'recording');
+  const input = uploadNewClassSchema.parse(raw);
+  const today = toDateKey(new Date(), ctx.timeZone);
+  if (input.date > today) throw validation({ date: ['The class date can’t be in the future.'] });
+  // Check the file before creating anything, so a bad file leaves no empty class behind.
+  const file = await assertUploadableFile(ctx, input.fileId);
+  const startsAt = input.date === today ? new Date() : fromZonedDateTime(input.date, '12:00', ctx.timeZone);
+  const cls = await createRecordedClass(ctx, {
+    title: input.title || titleFromFilename(file.filename),
+    batchIds: input.batchIds,
+    studentIds: input.studentIds,
+    excludedStudentIds: input.excludedStudentIds,
+    subjectId: input.subjectId,
+    chapterId: input.chapterId,
+    startsAt,
+    durationMin: 60,
+    recordingSource: 'upload',
+  });
+  await attachUpload(ctx, { classId: cls.id, fileId: file.id });
   return { classId: cls.id };
 }
 

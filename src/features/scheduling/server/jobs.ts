@@ -1,7 +1,7 @@
 import 'server-only';
 import { and, eq, inArray, isNotNull } from 'drizzle-orm';
 import { z } from 'zod';
-import { classes, classInvites, students } from '@/db/schema';
+import { batches, classBatches, classes, classInvites, students } from '@/db/schema';
 import { getDb, type Db } from '@/lib/db';
 import { formatDateTime, formatTime } from '@/lib/dates';
 import { isAppError } from '@/lib/errors';
@@ -32,10 +32,26 @@ export const classReminderJob = defineJob({
       .where(and(eq(classes.id, p.classId), eq(classes.orgId, p.orgId)))
       .limit(1);
     if (!row || row.status !== 'scheduled' || row.startsAt.toISOString() !== p.startsAt) return { skipped: 'stale' };
-    const invited = await db
-      .select({ studentId: classInvites.studentId })
-      .from(classInvites)
-      .where(eq(classInvites.classId, row.id));
+    const [invited, batchRows] = await Promise.all([
+      db
+        .select({ studentId: classInvites.studentId, status: classInvites.status })
+        .from(classInvites)
+        .where(eq(classInvites.classId, row.id)),
+      db
+        .select({ name: batches.name })
+        .from(classBatches)
+        .innerJoin(batches, eq(batches.id, classBatches.batchId))
+        .where(eq(classBatches.classId, row.id)),
+    ]);
+    const accepted = invited.filter((r) => r.status === 'accepted').length;
+    // "Sun, 15 Nov 2026, 8:00 pm · DSA Batch 7 · 3 of 6 accepted" (the teacher's line; students get the time).
+    const teacherBody = [
+      formatDateTime(row.startsAt, { timeZone: row.timeZone }),
+      batchRows.map((b) => b.name).join(', '),
+      invited.length ? `${accepted} of ${invited.length} accepted` : '',
+    ]
+      .filter(Boolean)
+      .join(' · ');
     const when =
       p.kind === '24h'
         ? `tomorrow at ${formatTime(row.startsAt, { timeZone: row.timeZone })}`
@@ -60,6 +76,7 @@ export const classReminderJob = defineJob({
     const toTeacher = await notify({
       ...common,
       audience: 'teacher',
+      body: teacherBody,
       userIds: [row.teacherId],
       href: `/teach/classes/${row.id}`,
     });

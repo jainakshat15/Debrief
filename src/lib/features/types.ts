@@ -84,6 +84,12 @@ export interface StudentHomeWidgetProps {
 export interface StudentHomeWidget {
   id: string;
   order: number;
+  /**
+   * Where it sits on wide screens: `full` spans both columns (above the columns when it comes first in `order`,
+   * below them otherwise), `side` is the narrow right column, `main` (default) the wide left one. Phones show one
+   * column in `order`.
+   */
+  column?: 'main' | 'side' | 'full';
   load: LazyComponent<StudentHomeWidgetProps>;
 }
 

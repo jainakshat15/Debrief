@@ -1,5 +1,5 @@
 import { Award, ClipboardList, Users } from 'lucide-react';
-import { Chip, Stat, StatGrid } from '@/components/ui';
+import { Chip, ProgressBar, Stat, StatGrid } from '@/components/ui';
 import { getStudentContext } from '@/lib/context';
 import type { StudentHomeWidgetProps } from '@/lib/features/types';
 import { dueWork, marksSoFar, myBatches, portalOwners } from '../server/home';
@@ -38,6 +38,12 @@ export default async function StudentOverview(_props: StudentHomeWidgetProps) {
             unit={`/ ${marks.possible}`}
             icon={<Award aria-hidden />}
             info="Marks you've earned out of the marks available on work that's been marked. Work still waiting for a mark isn't counted yet."
+            href={asg.length > 0 ? '/learn/marks' : undefined}
+            footer={
+              marks.possible > 0 ? (
+                <ProgressBar label="Marks so far" hideLabel value={marks.earned} max={marks.possible} size="sm" />
+              ) : undefined
+            }
             hint={
               marks.possible > 0
                 ? `${Math.round((marks.earned / marks.possible) * 100)}% of the marks available`

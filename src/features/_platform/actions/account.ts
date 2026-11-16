@@ -11,6 +11,7 @@ import { conflict, forbidden, validation } from '@/lib/errors';
 import { zId } from '@/lib/validation';
 import {
   accountSchema,
+  aiContextSchema,
   aiTierSchema,
   createInstituteSchema,
   featureSelectionSchema,
@@ -27,6 +28,7 @@ import {
   saveFeatureSelection,
   saveTeacherProfile,
 } from '../server/account';
+import { saveAiContext } from '../server/ai-context';
 import { createTeacherBatch } from '../server/batches';
 import { createInstituteFor, leaveInstitute } from '../server/institutes';
 import { getOrCreateLinkInvite, importRosterCsv, inviteToBatch } from '../server/invites';
@@ -42,6 +44,17 @@ export const switchWorkspaceAction = defineAction({
     await setActiveWorkspace(orgId);
     refresh();
     return { orgId };
+  },
+});
+
+/** Settings → AI context: the teacher's layer (+ workspace notes for owners/admins). */
+export const saveAiContextAction = defineAction({
+  name: '_platform.saveAiContext',
+  auth: 'teacher',
+  input: aiContextSchema,
+  handler: async (input, ctx) => {
+    await saveAiContext(ctx, input);
+    return { saved: true };
   },
 });
 

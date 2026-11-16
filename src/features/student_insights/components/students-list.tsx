@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { ArrowRight, Users } from 'lucide-react';
 import type { FlagReason } from '@/db/schema/insights';
 import {
@@ -20,6 +20,14 @@ import {
   Stack,
   type ColumnDef,
 } from '@/components/ui';
+import {
+  BulkBatchActions,
+  EditBatchButton,
+  InviteStudentButton,
+  NewBatchButton,
+  RowBatches,
+  type RosterBatch,
+} from '@/features/_platform/client';
 import { NOT_IN_BATCH } from './list-filter';
 import { reasonsText, RiskBadge } from './risk-badge';
 
@@ -33,6 +41,8 @@ export interface StudentListRow {
   work: { done: number; assigned: number; overdue: number };
   marksPct: number | null;
   portal: boolean;
+  /** ISO time of the last portal invite email, or null. */
+  invitedAt: string | null;
   flag: { status: 'open' | 'dismissed' | 'resolved'; riskScore: number; reasons: FlagReason[] } | null;
 }
 
@@ -77,11 +87,14 @@ export function StudentsList({
   batches,
   attendanceOn,
   initial,
+  manageBatches = [],
 }: {
   rows: StudentListRow[];
   batches: StudentListBatch[];
   attendanceOn: boolean;
   initial: StudentListState;
+  /** Batches the teacher can manage (edit, add to, remove from). */
+  manageBatches?: RosterBatch[];
 }) {
   const router = useRouter();
   const [state, setState] = useState<StudentListState>(initial);
@@ -114,6 +127,13 @@ export function StudentsList({
   }, [rows, state]);
 
   const behind = rows.filter((r) => r.flag?.status === 'open').length;
+  // Every batch the teacher manages gets a card, empty ones too (so a new batch shows up straight away).
+  const cards: StudentListBatch[] = [
+    ...batches,
+    ...manageBatches
+      .filter((m) => !batches.some((b) => b.id === m.id))
+      .map((m) => ({ id: m.id, name: m.name, kind: m.kind, count: 0 })),
+  ].sort((a, b) => (a.kind === 'cohort' ? 0 : 1) - (b.kind === 'cohort' ? 0 : 1) || a.name.localeCompare(b.name));
   const selectedBatch = batches.find((b) => b.id === state.batch);
   const notInBatch = rows.filter((r) => r.batches.length === 0).length;
   const showingNotInBatch = state.batch === NOT_IN_BATCH;
@@ -124,7 +144,7 @@ export function StudentsList({
       id: 'student',
       header: 'Student',
       cell: (r) => (
-        <span className="flex min-w-0 items-center gap-2.5">
+        <span className="flex min-w-0 items-center gap-2.5 sm:min-w-40">
           <Avatar name={r.name} size="sm" decorative />
           <span className="grid min-w-0">
             <Link href={`/teach/students/${r.id}`} className="truncate font-semibold">
@@ -139,7 +159,9 @@ export function StudentsList({
       id: 'batches',
       header: 'Batches',
       cell: (r) =>
-        r.batches.length ? (
+        manageBatches.length ? (
+          <RowBatches student={{ id: r.id, name: r.name }} batches={r.batches} allBatches={manageBatches} />
+        ) : r.batches.length ? (
           <span className="flex flex-wrap gap-1">
             {r.batches.map((b) => (
               <Chip key={b.id} tone="accent">
@@ -215,22 +237,15 @@ export function StudentsList({
         r.portal ? (
           <Badge tone="success">Has access</Badge>
         ) : (
-          <Badge tone="neutral" variant="outline">
-            Not invited
-          </Badge>
+          <span className="flex flex-wrap items-center gap-1">
+            <Badge tone="neutral" variant="outline">
+              {r.invitedAt ? 'Invited' : 'Not invited'}
+            </Badge>
+            {r.batches.some((b) => manageBatches.some((m) => m.id === b.id)) && (
+              <InviteStudentButton student={{ id: r.id, name: r.name }} invitedAt={r.invitedAt} />
+            )}
+          </span>
         ),
-    },
-    {
-      id: 'action',
-      header: <span className="sr-only">Actions</span>,
-      align: 'right',
-      cell: (r) => (
-        <Button asChild size="sm" variant="ghost">
-          <Link href={`/teach/students/${r.id}`} variant="plain">
-            View profile
-          </Link>
-        </Button>
-      ),
     },
   ];
 
@@ -241,29 +256,36 @@ export function StudentsList({
       <Section
         title="Batches"
         actions={
-          <Button asChild size="sm" variant="ghost" iconRight={<ArrowRight aria-hidden />}>
-            <Link href="/teach/batches" variant="plain">
-              Manage batches
-            </Link>
-          </Button>
+          <span className="flex flex-wrap items-center gap-2">
+            <Button asChild size="sm" variant="ghost" iconRight={<ArrowRight aria-hidden />}>
+              <Link href="/teach/batches" variant="plain">
+                Invite links
+              </Link>
+            </Button>
+            <NewBatchButton />
+          </span>
         }
       >
         <div className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(210px,1fr))]">
           <BatchCard
             selected={state.batch === null}
             title="All students"
-            meta={`${rows.length} student${rows.length === 1 ? '' : 's'} · ${batches.length} batch${batches.length === 1 ? '' : 'es'}`}
+            meta={`${rows.length} student${rows.length === 1 ? '' : 's'} · ${cards.length} batch${cards.length === 1 ? '' : 'es'}`}
             onSelect={() => update({ batch: null })}
           />
-          {batches.map((b) => (
-            <BatchCard
-              key={b.id}
-              selected={state.batch === b.id}
-              title={b.name}
-              meta={`${b.kind === 'cohort' ? 'Whole class' : 'Small group'} · ${b.count} student${b.count === 1 ? '' : 's'}`}
-              onSelect={() => update({ batch: b.id })}
-            />
-          ))}
+          {cards.map((b) => {
+            const editable = manageBatches.find((m) => m.id === b.id);
+            return (
+              <BatchCard
+                key={b.id}
+                selected={state.batch === b.id}
+                title={b.name}
+                meta={`${b.kind === 'cohort' ? 'Whole class' : 'Small group'} · ${b.count} student${b.count === 1 ? '' : 's'}`}
+                onSelect={() => update({ batch: b.id })}
+                edit={editable ? <EditBatchButton batch={editable} /> : undefined}
+              />
+            );
+          })}
           {notInBatch > 0 && (
             <BatchCard
               selected={showingNotInBatch}
@@ -331,6 +353,8 @@ export function StudentsList({
             caption="Your students"
             captionHidden
             onRowClick={(r) => router.push(`/teach/students/${r.id}`)}
+            selectable={manageBatches.length > 0}
+            bulkActions={(sel) => <BulkBatchActions selected={sel} allBatches={manageBatches} />}
             emptyState={
               <EmptyState
                 icon={<Users />}
@@ -357,23 +381,26 @@ function BatchCard({
   meta,
   selected,
   onSelect,
+  edit,
 }: {
   title: string;
   meta: string;
   selected: boolean;
   onSelect: () => void;
+  edit?: ReactNode;
 }) {
   return (
-    <Card
-      asChild
-      variant="interactive"
-      padding="sm"
-      className={cn(selected && 'border-accent bg-accent-soft')}
-    >
-      <button type="button" aria-pressed={selected} onClick={onSelect} className="grid gap-1 text-left">
-        <span className="font-semibold text-ink">{title}</span>
+    <Card variant="interactive" padding="sm" className={cn('relative', selected && 'border-accent bg-accent-soft')}>
+      <button
+        type="button"
+        aria-pressed={selected}
+        onClick={onSelect}
+        className={cn('grid w-full gap-1 text-left after:absolute after:inset-0', edit && 'pe-8')}
+      >
+        <span className="truncate font-semibold text-ink">{title}</span>
         <span className="text-small text-ink-2">{meta}</span>
       </button>
+      {edit && <span className="absolute end-1.5 top-1.5 z-1">{edit}</span>}
     </Card>
   );
 }

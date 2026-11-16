@@ -13,19 +13,24 @@ import { finishProcessing, storeRecordingData } from './lifecycle';
 import { buildParticipantStats } from './participants';
 import { getTranscriber } from './transcriber';
 
+/** The uploaded recording file, checked (this workspace, the uploader or an admin, a recording) and marked ready. */
+export async function assertUploadableFile(ctx: TeacherContext, fileId: string) {
+  const file = await getFileRow(fileId);
+  if (!file || file.orgId !== ctx.orgId || file.status === 'deleted') throw notFound('File');
+  if (file.purpose !== 'recording') {
+    throw new AppError('VALIDATION', { message: 'Upload a video or audio recording.', fieldErrors: { file: ['Upload a video or audio recording.'] } });
+  }
+  if (file.ownerId !== ctx.userId && !ctx.isOrgAdmin) throw notFound('File');
+  return file.status === 'ready' ? file : await markFileReady(file.id);
+}
+
 /**
  * "Upload a recording": the browser uploads the file with a presigned URL (`POST /api/files/upload-url` with
  * purpose `recording`, feature `recording`, then `PATCH /api/files/<id>`), then calls `attachUpload`.
  */
 export async function attachUpload(ctx: TeacherContext, input: { classId: string; fileId: string }) {
   const cls = await loadTeacherClass(ctx, input.classId);
-  const file = await getFileRow(input.fileId);
-  if (!file || file.orgId !== ctx.orgId || file.status === 'deleted') throw notFound('File');
-  if (file.purpose !== 'recording') {
-    throw new AppError('VALIDATION', { message: 'Upload a video or audio recording.', fieldErrors: { file: ['Upload a video or audio recording.'] } });
-  }
-  if (file.ownerId !== ctx.userId && !ctx.isOrgAdmin) throw notFound('File');
-  const ready = file.status === 'ready' ? file : await markFileReady(file.id);
+  const ready = await assertUploadableFile(ctx, input.fileId);
   if (cls.status === 'cancelled') throw new AppError('CONFLICT', { message: 'This class was cancelled.' });
   if (cls.status === 'recording') {
     throw new AppError('CONFLICT', { message: 'The bot is recording this class right now. Upload after it finishes.' });

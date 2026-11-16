@@ -7,9 +7,9 @@ export const metadata: Metadata = {
 };
 
 /**
- * The console resolves the admin before anything streams, so signed-out visitors get a real redirect and non-admins
- * a real 404 (not a 200 with a not-found body). That makes the layout blocking, which is fine for a console that is
- * per-request anyway; pages below still stream behind `loading.tsx`.
+ * The console resolves the admin in the layout: signed-out visitors are redirected to sign in and non-admins get the
+ * not-found page (noindex; the status stays 200 because the static shell has already streamed). The layout blocks,
+ * which is fine for a per-request console; pages below still stream behind `loading.tsx`.
  */
 export const instant = false;
 

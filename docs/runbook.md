@@ -278,12 +278,25 @@ Notes:
 ## End-to-end tests (Playwright)
 
 ```bash
-npx playwright install chromium
-npm run test:e2e
+npx playwright install chromium          # once; or use an installed Chrome with PW_CHANNEL=chrome
+npm run test:e2e                         # build, seed a fresh database, start the app, run every spec
+PW_CHANNEL=chrome npm run test:e2e       # installed Google Chrome instead of Playwright's Chromium
+E2E_SKIP_BUILD=1 npm run test:e2e        # reuse the last `npm run build` (faster reruns)
+npx playwright test tests/e2e/journeys-class.spec.ts --project=desktop   # one spec, one project
+E2E_BASE_URL=http://localhost:3000 npx playwright test                   # against an app you started yourself
 ```
 
-The Playwright config builds and starts the app (`npm run build && npm start`) on port 3100 with PGlite and the fake
-AI/Recall/console email providers, so no external service is needed.
+Each run starts its own production server (`npm run db:seed && npm start`) on a **free port** with a **fresh data
+directory** in the OS temp folder (PGlite + local files), the fake AI and Recall providers, console email and the
+sign-in rate limit off, so runs never share state, never collide with a dev server and need no external service.
+
+Projects: `desktop` (Desktop Chrome) and `phone` (Pixel 7) run every `*.spec.ts` in parallel; `global` runs the
+`*.global.spec.ts` specs afterwards, one at a time, because they flip platform-wide switches (a feature off for
+everyone: the admin console changes and the feature matrix). `E2E_WORKERS` overrides the worker count (default 4,
+2 in CI). Failures keep a trace and a screenshot in `test-results/` (`npx playwright show-trace <zip>`).
+
+The fast half of the feature matrix and the authorization sweep are Vitest integration tests
+(`tests/unit/feature-matrix.test.ts`, `tests/unit/security.test.ts`) and run with `npm run check`.
 
 ## Troubleshooting
 

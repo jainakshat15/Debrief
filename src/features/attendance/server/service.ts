@@ -446,3 +446,24 @@ export async function batchAttendanceRate(ctx: TeacherContext, batchId: string) 
     .where(and(eq(attendance.orgId, ctx.orgId), eq(classBatches.batchId, batchId)));
   return attendanceRate(countOf(rows));
 }
+
+/**
+ * "5/6 attended" per class for the classes list. Only classes in the teacher's workspace; classes nobody has taken
+ * attendance for are left out.
+ */
+export async function attendanceByClass(ctx: TeacherContext, classIds: readonly string[]) {
+  requireFeature(ctx, 'attendance');
+  const out = new Map<string, { attended: number; total: number }>();
+  if (classIds.length === 0) return out;
+  const rows = await getDb()
+    .select({ classId: attendance.classId, status: attendance.status })
+    .from(attendance)
+    .where(inOrg(attendance, ctx.orgId, inArray(attendance.classId, [...classIds])));
+  const byClass = new Map<string, { status: AttendanceStatus }[]>();
+  for (const r of rows) byClass.set(r.classId, [...(byClass.get(r.classId) ?? []), r]);
+  for (const [classId, list] of byClass) {
+    const { attended, total } = attendanceRate(countOf(list));
+    out.set(classId, { attended, total });
+  }
+  return out;
+}

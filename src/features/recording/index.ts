@@ -48,6 +48,6 @@ export {
   type RecordingView,
   type SegmentView,
 } from './server/queries';
-export { recordAdHoc, sendBotToClass } from './server/adhoc';
+export { recordAdHoc, sendBotToClass, uploadNewClass } from './server/adhoc';
 export { teacherContextForTab } from './server/context';
 export { reconcileScheduledBot, sweepPendingBots, type RecordingRow } from './server/bot';

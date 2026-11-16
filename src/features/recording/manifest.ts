@@ -7,17 +7,20 @@ export const manifest = {
     {
       id: 'recording.recording',
       label: 'Recording',
-      order: 20,
+      order: 55,
       audience: 'teacher',
       component: () => import('./recording-tab.contribution'),
     },
     {
       id: 'recording.recording-student',
       label: 'Recording',
-      order: 20,
+      order: 55,
       audience: 'student',
       component: () => import('./recording-tab.contribution'),
     },
+  ],
+  classesHeaderActions: [
+    { id: 'recording.new-recorded-class', order: 10, load: () => import('./new-class.contribution') },
   ],
   assistantTools: () => import('./assistant'),
   fileAccess: () => import('./file-access'),

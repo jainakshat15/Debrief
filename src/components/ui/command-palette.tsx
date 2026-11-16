@@ -163,7 +163,6 @@ export function CommandPaletteTrigger({ label = "Search", className, ...props }:
     <button
       type="button"
       data-slot="command-palette-trigger"
-      aria-label={label}
       aria-keyshortcuts="Meta+K Control+K"
       className={cn(
         "inline-flex h-(--control-h) items-center gap-2 rounded-sm border border-line bg-surface-2 px-3 text-small text-ink-3 transition-colors",

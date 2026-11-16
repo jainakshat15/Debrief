@@ -4,10 +4,12 @@ import {
   BookOpen,
   ChevronRight,
   Copy,
+  FileText,
   Layers,
   LayoutGrid,
   List as ListIcon,
   Pencil,
+  Play,
   Send,
   Tag,
   Trash2,
@@ -48,7 +50,7 @@ import {
 import { toast } from '@/components/ui/toast';
 import { useAction } from '@/lib/actions/use-action';
 import { deleteItemsAction, duplicateItemAction } from '../actions';
-import { CONTENT_SOURCE_LABELS, CONTENT_TYPE_META, LIBRARY_STATUS, visibleTypes } from '../lib/content-types';
+import { CONTENT_SOURCE_LABELS, CONTENT_TYPE_META, visibleTypes } from '../lib/content-types';
 import {
   ALL,
   DEFAULT_LIBRARY_QUERY,
@@ -59,25 +61,28 @@ import {
   type LibraryQuery,
   type LibrarySort,
 } from '../lib/library-query';
-import { ContentTypeBadge } from './content-type-badge';
 import { CreateMenu } from './create-menu';
+import { isAssignment, RowStatus, RowTypeBadge, rowEditHref, rowHref, typeLabel } from './library-row';
 import { MoveDialog } from './move-dialog';
 import { ShareDialog } from './share-dialog';
 import {
   editHref,
+  formatShortDate,
   itemHref,
   timeAgo,
   type BatchDTO,
   type ClassDTO,
   type CreateContext,
+  type LibraryAssignmentDTO,
   type LibraryFlags,
   type LibraryItemDTO,
+  type LibraryRowDTO,
   type SyllabusDTO,
 } from './types';
 
 type Node = string; // 'all' | 'none' | 'sj:<id>' | 'ch:<id>' | 'tp:<id>'
 
-function inNode(r: LibraryItemDTO, node: Node): boolean {
+function inNode(r: LibraryRowDTO, node: Node): boolean {
   if (node === ALL) return true;
   if (node === 'none') return !r.subjectId && !r.chapterId && r.topicIds.length === 0;
   const [k, id] = node.split(':');
@@ -92,15 +97,6 @@ function nodeContext(node: Node): CreateContext {
   if (k === 'ch') return { chapterId: id };
   if (k === 'tp') return { topicId: id };
   return {};
-}
-
-function StatusPill({ status }: { status: LibraryItemDTO['status'] }) {
-  const s = LIBRARY_STATUS[status];
-  return (
-    <Badge tone={s.tone} title={s.tip}>
-      {s.label}
-    </Badge>
-  );
 }
 
 function GenBadge({ g }: { g: LibraryItemDTO['generating'] }) {
@@ -122,12 +118,18 @@ function GenBadge({ g }: { g: LibraryItemDTO['generating'] }) {
 
 export interface LibraryBrowserProps {
   items: LibraryItemDTO[];
+  /** The teacher's assignments, listed next to content (only passed when `assignments` is on). */
+  assignments?: LibraryAssignmentDTO[];
+  /** The teacher's time zone, for due dates. */
+  timeZone?: string;
   syllabus: SyllabusDTO;
   classes: ClassDTO[];
   batches: BatchDTO[];
   flags: LibraryFlags;
   /** Filters, sort and view parsed from the URL (`parseLibraryQuery`); changes are written back to the URL. */
   initialQuery?: LibraryQuery;
+  /** Server render time (ms) for "6 min ago", so server and client render the same text. */
+  now?: number;
 }
 
 /**
@@ -135,21 +137,32 @@ export interface LibraryBrowserProps {
  * detail panel showing where each item is used.
  */
 export function LibraryBrowser({
-  items,
+  items: contentItems,
+  assignments = [],
+  timeZone,
   syllabus,
   classes,
   batches,
   flags,
   initialQuery = DEFAULT_LIBRARY_QUERY,
+  now,
 }: LibraryBrowserProps) {
   const router = useRouter();
+  const items: LibraryRowDTO[] = useMemo(
+    () => [...contentItems, ...assignments],
+    [contentItems, assignments],
+  );
   const [query, setQuery] = useState<LibraryQuery>(initialQuery);
   const { node, q, type, batch, cls, status, diff, source, sort, view } = query;
   /** Updates the view and mirrors it in the URL (no server round trip; reloads and links keep the filters). */
   const update = (patch: Partial<LibraryQuery>) => {
     const next = { ...query, ...patch };
     setQuery(next);
-    window.history.replaceState(window.history.state, '', `${window.location.pathname}${libraryQueryString(next)}`);
+    window.history.replaceState(
+      window.history.state,
+      '',
+      `${window.location.pathname}${libraryQueryString(next)}`,
+    );
   };
   const setNode = (v: Node) => update({ node: v });
   const setQ = (v: string) => update({ q: v });
@@ -189,7 +202,7 @@ export function LibraryBrowser({
         (!flags.difficultyOn || diff === ALL || (diff === 'none' ? !r.difficulty : r.difficulty === diff)) &&
         (source === ALL || r.source === source) &&
         (!needle ||
-          [r.title, CONTENT_TYPE_META[r.type].label, r.classTitle ?? '', ...r.topicNames]
+          [r.title, typeLabel(r), r.classTitle ?? '', ...r.topicNames]
             .join(' ')
             .toLowerCase()
             .includes(needle)),
@@ -198,8 +211,7 @@ export function LibraryBrowser({
   }, [items, node, q, type, batch, cls, status, diff, source, sort, flags.difficultyOn]);
 
   const filtersOn = !!q || [type, batch, cls, status, diff, source].some((v) => v !== ALL);
-  const reset = () =>
-    update({ q: '', type: ALL, batch: ALL, cls: ALL, status: ALL, diff: ALL, source: ALL });
+  const reset = () => update({ q: '', type: ALL, batch: ALL, cls: ALL, status: ALL, diff: ALL, source: ALL });
   const count = (n: Node) => items.filter((r) => inNode(r, n)).length;
   const nodeLabel = (() => {
     if (node === ALL) return '';
@@ -215,13 +227,14 @@ export function LibraryBrowser({
     }
     return '';
   })();
-  const crumb = (r: LibraryItemDTO) => {
+  const crumb = (r: LibraryRowDTO) => {
     const s = syllabus.subjects.find((x) => x.id === r.subjectId);
     const c = s?.chapters.find((x) => x.id === r.chapterId);
     return [s?.name, c?.name].filter(Boolean).join(' › ');
   };
 
-  const visibleIds = filtered.map((r) => r.id);
+  // Bulk actions (share, move, delete) are for content; assignments have their own pages.
+  const visibleIds = filtered.filter((r) => !isAssignment(r)).map((r) => r.id);
   const allOn = visibleIds.length > 0 && visibleIds.every((id) => selected.includes(id));
   const toggle = (id: string, on: boolean) =>
     setSelected((cur) => (on ? [...new Set([...cur, id])] : cur.filter((x) => x !== id)));
@@ -247,7 +260,11 @@ export function LibraryBrowser({
       >
         {extra}
         <span className="min-w-0 flex-1 truncate">{label}</span>
-        {c ? <span className="font-mono text-caption text-ink-3 tabular">{c}</span> : null}
+        {c ? (
+          <span className={`font-mono text-caption tabular ${node === n ? 'text-accent-ink' : 'text-ink-3'}`}>
+            {c}
+          </span>
+        ) : null}
       </button>
     );
   };
@@ -315,9 +332,25 @@ export function LibraryBrowser({
       value: t,
       label: t === 'file' ? 'Uploaded files' : CONTENT_TYPE_META[t].label,
     })),
+    ...(flags.assignmentsOn ? [{ value: 'assignment', label: 'Assignments' }] : []),
   ];
 
-  const statsLine = (r: LibraryItemDTO) =>
+  const due = (r: LibraryAssignmentDTO) =>
+    r.dueAt ? `Due ${formatShortDate(r.dueAt, timeZone)}` : 'No deadline';
+  const doneLine = (r: LibraryRowDTO) =>
+    isAssignment(r) ? (
+      <span>
+        {r.toGrade ? <span className="font-semibold text-warning-ink">{r.toGrade} to grade · </span> : null}
+        {r.done}/{r.audience} handed in
+      </span>
+    ) : (
+      <span>
+        {Math.round((r.done / r.audience) * 100)}% done
+        {r.averagePercent !== null ? ` · average ${r.averagePercent}%` : ''}
+      </span>
+    );
+
+  const statsLine = (r: LibraryRowDTO) =>
     r.audience ? (
       <span className="inline-flex items-center gap-1">
         <Users aria-hidden className="size-3.5" />
@@ -328,7 +361,7 @@ export function LibraryBrowser({
       'Not shared yet'
     );
 
-  const card = (r: LibraryItemDTO) => {
+  const card = (r: LibraryRowDTO) => {
     const on = selected.includes(r.id);
     return (
       <li key={r.id}>
@@ -336,22 +369,24 @@ export function LibraryBrowser({
           padding="none"
           className={`relative h-full transition-colors ${on ? 'border-accent ring-1 ring-accent' : ''}`}
         >
-          <div className="absolute top-3 right-3 z-10">
-            <Checkbox
-              checked={on}
-              onCheckedChange={(v) => toggle(r.id, v === true)}
-              aria-label={`Select ${r.title}`}
-            />
-          </div>
+          {isAssignment(r) ? null : (
+            <div className="absolute top-3 right-3 z-10">
+              <Checkbox
+                checked={on}
+                onCheckedChange={(v) => toggle(r.id, v === true)}
+                aria-label={`Select ${r.title}`}
+              />
+            </div>
+          )}
           <button
             type="button"
             onClick={() => setOpenId(r.id)}
-            className="grid h-full w-full content-start gap-2 rounded-md p-4 pr-11 text-left focus-visible:focus-ring-inset"
+            className="grid h-full w-full min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-2 rounded-md p-4 pr-11 text-left focus-visible:focus-ring-inset"
           >
             <span className="flex flex-wrap items-center gap-1.5">
-              <ContentTypeBadge type={r.type} />
+              <RowTypeBadge r={r} />
               {r.difficulty ? <DifficultyBadge level={r.difficulty} /> : null}
-              <StatusPill status={r.status} />
+              <RowStatus r={r} />
               <GenBadge g={r.generating} />
               {r.phase === 'pre' ? <Badge tone="info">Pre-class</Badge> : null}
             </span>
@@ -371,12 +406,14 @@ export function LibraryBrowser({
                 ))}
               </span>
             ) : null}
-            <span className="inline-flex items-center gap-1 text-small text-ink-2">
+            <span className="flex min-w-0 items-center gap-1 text-small text-ink-2">
               {r.classTitle ? (
                 <>
                   <Video aria-hidden className="size-3.5 shrink-0" />
                   <span className="truncate">{r.classTitle}</span>
                 </>
+              ) : isAssignment(r) ? (
+                <span className="text-ink-3">No class</span>
               ) : (
                 <>
                   <BookOpen aria-hidden className="size-3.5 shrink-0" />
@@ -386,12 +423,7 @@ export function LibraryBrowser({
             </span>
             <span className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2 text-small text-ink-2">
               <span>{statsLine(r)}</span>
-              {r.audience ? (
-                <span>
-                  {Math.round((r.done / r.audience) * 100)}% done
-                  {r.averagePercent !== null ? ` · average ${r.averagePercent}%` : ''}
-                </span>
-              ) : null}
+              {r.audience ? doneLine(r) : null}
             </span>
             {r.audience ? (
               <ProgressBar
@@ -404,7 +436,9 @@ export function LibraryBrowser({
               />
             ) : null}
             <span className="text-caption text-ink-3">
-              {CONTENT_SOURCE_LABELS[r.source]} · {timeAgo(r.createdAt)}
+              {isAssignment(r)
+                ? `${due(r)} · ${r.marks} marks`
+                : `${CONTENT_SOURCE_LABELS[r.source]} · ${timeAgo(r.createdAt, now)}`}
             </span>
           </button>
         </Card>
@@ -439,7 +473,7 @@ export function LibraryBrowser({
     if (view === 'list') {
       return (
         <TableContainer stickyFirstColumn>
-          <Table className="min-w-[860px]">
+          <Table className="min-w-[960px]">
             <TableHeader>
               <TableRow>
                 <TableHead className="w-10">
@@ -456,7 +490,17 @@ export function LibraryBrowser({
                   <span className="inline-flex items-center gap-1">
                     Work done
                     <InfoTip label="About work done">
-                      Students who finished it (or took the quiz), out of everyone it was shared with.
+                      Students who finished it, took the quiz or handed the assignment in, out of everyone it
+                      was given to.
+                    </InfoTip>
+                  </span>
+                </TableHead>
+                <TableHead>
+                  <span className="inline-flex items-center gap-1">
+                    Average score
+                    <InfoTip label="About average score">
+                      Quizzes: the average of each student’s best finished attempt. Assignments: the average
+                      mark of graded work. As a percentage of the marks.
                     </InfoTip>
                   </span>
                 </TableHead>
@@ -466,11 +510,13 @@ export function LibraryBrowser({
               {filtered.map((r) => (
                 <TableRow key={r.id} selected={selected.includes(r.id)}>
                   <TableCell>
-                    <Checkbox
-                      checked={selected.includes(r.id)}
-                      onCheckedChange={(v) => toggle(r.id, v === true)}
-                      aria-label={`Select ${r.title}`}
-                    />
+                    {isAssignment(r) ? null : (
+                      <Checkbox
+                        checked={selected.includes(r.id)}
+                        onCheckedChange={(v) => toggle(r.id, v === true)}
+                        aria-label={`Select ${r.title}`}
+                      />
+                    )}
                   </TableCell>
                   <TableCell>
                     <button
@@ -483,7 +529,7 @@ export function LibraryBrowser({
                     <GenBadge g={r.generating} />
                   </TableCell>
                   <TableCell>
-                    <ContentTypeBadge type={r.type} />
+                    <RowTypeBadge r={r} />
                   </TableCell>
                   {flags.difficultyOn ? (
                     <TableCell>
@@ -494,8 +540,14 @@ export function LibraryBrowser({
                       )}
                     </TableCell>
                   ) : null}
-                  <TableCell className="text-small">
+                  <TableCell className="min-w-[180px] text-small">
                     {crumb(r) || <span className="text-ink-3">—</span>}
+                    {r.topicNames.length ? (
+                      <span className="block text-caption text-ink-3">
+                        {r.topicNames.slice(0, 2).join(', ')}
+                        {r.topicNames.length > 2 ? ` +${r.topicNames.length - 2}` : ''}
+                      </span>
+                    ) : null}
                   </TableCell>
                   <TableCell className="max-w-[200px] truncate text-small">
                     {r.classTitle ?? <span className="text-ink-3">—</span>}
@@ -504,7 +556,7 @@ export function LibraryBrowser({
                     {r.batches.map((b) => b.name).join(', ') || <span className="text-ink-3">—</span>}
                   </TableCell>
                   <TableCell>
-                    <StatusPill status={r.status} />
+                    <RowStatus r={r} />
                   </TableCell>
                   <TableCell className="min-w-[120px] text-small">
                     {r.audience ? (
@@ -521,6 +573,13 @@ export function LibraryBrowser({
                       </span>
                     ) : (
                       <span className="text-ink-3">Not shared</span>
+                    )}
+                  </TableCell>
+                  <TableCell className="font-mono text-small tabular">
+                    {r.averagePercent === null ? (
+                      <span className="text-ink-3">—</span>
+                    ) : (
+                      `${r.averagePercent}%`
                     )}
                   </TableCell>
                 </TableRow>
@@ -700,7 +759,7 @@ export function LibraryBrowser({
               iconLeft={<Send aria-hidden />}
               onClick={() => setShareIds(selected)}
             >
-              Share
+              Share or assign
             </Button>
             <Button size="sm" iconLeft={<Tag aria-hidden />} onClick={() => setMoveIds(selected)}>
               Move to topic
@@ -754,50 +813,66 @@ export function LibraryBrowser({
           <SheetContent side="right" size="md">
             <SheetHeader>
               <div className="flex flex-wrap gap-1.5">
-                <ContentTypeBadge type={open.type} />
+                <RowTypeBadge r={open} />
                 {open.difficulty ? <DifficultyBadge level={open.difficulty} /> : null}
-                <StatusPill status={open.status} />
+                <RowStatus r={open} />
                 <GenBadge g={open.generating} />
               </div>
               <SheetTitle>{open.title}</SheetTitle>
               <SheetDescription>{crumb(open) || 'Not linked to the syllabus'}</SheetDescription>
             </SheetHeader>
             <SheetBody className="grid content-start gap-5">
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  size="sm"
-                  variant="primary"
-                  iconLeft={<Send aria-hidden />}
-                  onClick={() => setShareIds([open.id])}
-                >
-                  Share
-                </Button>
-                <Button size="sm" asChild>
-                  <Link href={itemHref(open)}>{open.type === 'quiz' ? 'Open results' : 'Open'}</Link>
-                </Button>
-                <Button size="sm" asChild iconLeft={<Pencil aria-hidden />}>
-                  <Link href={editHref(open)}>Edit</Link>
-                </Button>
-                <Button
-                  size="sm"
-                  iconLeft={<Copy aria-hidden />}
-                  loading={dup.isPending}
-                  onClick={() => void dup.execute({ itemId: open.id })}
-                >
-                  Duplicate
-                </Button>
-                <Button size="sm" iconLeft={<Tag aria-hidden />} onClick={() => setMoveIds([open.id])}>
-                  Move
-                </Button>
-                <Button
-                  size="sm"
-                  variant="danger-ghost"
-                  iconLeft={<Trash2 aria-hidden />}
-                  onClick={() => setDeleteIds([open.id])}
-                >
-                  Delete
-                </Button>
-              </div>
+              {isAssignment(open) ? (
+                <div className="flex flex-wrap gap-2">
+                  <Button size="sm" variant="primary" asChild iconLeft={<FileText aria-hidden />}>
+                    <Link href={rowHref(open)}>Open assignment</Link>
+                  </Button>
+                  <Button size="sm" asChild iconLeft={<Pencil aria-hidden />}>
+                    <Link href={rowEditHref(open)}>Edit</Link>
+                  </Button>
+                </div>
+              ) : (
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    iconLeft={<Send aria-hidden />}
+                    onClick={() => setShareIds([open.id])}
+                  >
+                    Share or assign
+                  </Button>
+                  <Button size="sm" asChild>
+                    <Link href={itemHref(open)}>{open.type === 'quiz' ? 'Open results' : 'Open'}</Link>
+                  </Button>
+                  <Button size="sm" asChild iconLeft={<Pencil aria-hidden />}>
+                    <Link href={editHref(open)}>Edit</Link>
+                  </Button>
+                  {open.type === 'quiz' ? (
+                    <Button size="sm" asChild iconLeft={<Play aria-hidden />}>
+                      <Link href={`${editHref(open)}?preview=1`}>Preview as a student</Link>
+                    </Button>
+                  ) : null}
+                  <Button
+                    size="sm"
+                    iconLeft={<Copy aria-hidden />}
+                    loading={dup.isPending}
+                    onClick={() => void dup.execute({ itemId: open.id })}
+                  >
+                    Duplicate
+                  </Button>
+                  <Button size="sm" iconLeft={<Tag aria-hidden />} onClick={() => setMoveIds([open.id])}>
+                    Move
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="danger-ghost"
+                    iconLeft={<Trash2 aria-hidden />}
+                    onClick={() => setDeleteIds([open.id])}
+                  >
+                    Delete
+                  </Button>
+                </div>
+              )}
               <section className="grid gap-2">
                 <span className="eyebrow">Where it’s used</span>
                 <dl className="grid grid-cols-[96px_minmax(0,1fr)] gap-x-3 gap-y-2 text-small">
@@ -827,7 +902,7 @@ export function LibraryBrowser({
                       <span className="text-ink-3">None yet</span>
                     )}
                   </dd>
-                  {open.count !== null && CONTENT_TYPE_META[open.type].unit ? (
+                  {!isAssignment(open) && open.count !== null && CONTENT_TYPE_META[open.type].unit ? (
                     <>
                       <dt className="text-ink-3">Size</dt>
                       <dd className="text-ink">
@@ -838,8 +913,44 @@ export function LibraryBrowser({
                 </dl>
               </section>
               <section className="grid gap-2">
-                <span className="eyebrow">Shared with</span>
-                {open.audience ? (
+                <span className="eyebrow">{isAssignment(open) ? 'Submissions' : 'Shared with'}</span>
+                {isAssignment(open) ? (
+                  open.audience ? (
+                    <div className="grid gap-2 rounded-sm border border-line p-3 text-small">
+                      <div className="flex flex-wrap justify-between gap-2">
+                        <span className="font-semibold text-ink">
+                          {open.batches.map((b) => b.name).join(', ') ||
+                            `${open.audience} student${open.audience === 1 ? '' : 's'}`}
+                        </span>
+                        <span className="text-ink-2">
+                          {due(open)} · {open.marks} marks
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap justify-between gap-2 text-ink-2">
+                        <span>
+                          {open.done}/{open.audience} handed in
+                          {open.toGrade ? ` · ${open.toGrade} to grade` : ''}
+                        </span>
+                        <span>
+                          {open.averagePercent === null
+                            ? 'Not graded yet'
+                            : `Average ${open.averagePercent}%`}
+                        </span>
+                      </div>
+                      <ProgressBar
+                        label="Handed in"
+                        hideLabel
+                        value={open.done}
+                        max={open.audience}
+                        tone="success"
+                      />
+                    </div>
+                  ) : (
+                    <p className="text-small text-ink-3">
+                      A draft. Students see it once you send it from the assignment page.
+                    </p>
+                  )
+                ) : open.audience ? (
                   <div className="grid gap-2 rounded-sm border border-line p-3 text-small">
                     <div className="flex flex-wrap justify-between gap-2">
                       <span className="font-semibold text-ink">
@@ -849,6 +960,9 @@ export function LibraryBrowser({
                         {open.opened} opened · {open.done} {open.type === 'quiz' ? 'took it' : 'done'}
                       </span>
                     </div>
+                    {open.averagePercent !== null ? (
+                      <span className="text-ink-2">Average score {open.averagePercent}%</span>
+                    ) : null}
                     <ProgressBar
                       label="Done"
                       hideLabel
@@ -864,12 +978,12 @@ export function LibraryBrowser({
                 )}
               </section>
               <p className="text-caption text-ink-3">
-                {CONTENT_SOURCE_LABELS[open.source]} · {timeAgo(open.createdAt)}
+                {CONTENT_SOURCE_LABELS[open.source]} · {timeAgo(open.createdAt, now)}
               </p>
             </SheetBody>
             <SheetFooter>
               <Button asChild variant="primary">
-                <Link href={itemHref(open)}>Open {CONTENT_TYPE_META[open.type].label.toLowerCase()}</Link>
+                <Link href={rowHref(open)}>Open {typeLabel(open).toLowerCase()}</Link>
               </Button>
             </SheetFooter>
           </SheetContent>

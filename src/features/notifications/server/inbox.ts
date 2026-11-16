@@ -30,6 +30,8 @@ export interface InboxItem {
   body: string | null;
   href: string | null;
   actionLabel: string;
+  /** Optional second action ("Open calendar"). */
+  secondary: { label: string; href: string } | null;
   icon: string;
   tone: NotificationTone;
   createdAt: string;
@@ -167,6 +169,12 @@ function toItem(r: Row): InboxItem {
     body: r.body,
     href: r.href,
     actionLabel: actionLabelOf(r.type),
+    secondary: info?.secondary
+      ? {
+          label: info.secondary.label,
+          href: r.data?.audience === 'student' ? info.secondary.studentHref : info.secondary.teacherHref,
+        }
+      : null,
     icon: info?.icon ?? 'Bell',
     tone: info?.tone ?? 'neutral',
     createdAt: r.createdAt.toISOString(),

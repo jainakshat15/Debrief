@@ -75,7 +75,7 @@ teacher and platform level; cross-workspace NOT_FOUND; not-in-a-batch listing, p
 | Import / Add student / New batch / Add to / Remove from batch / Invite | buttons link to `/teach/batches` | owned by the platform agent (P) |
 | "Not in a batch" card | `/teach/students?batch=none` | done (owners/admins: whole roster; teachers: students they added) |
 | Profile hero, KPIs, Work and marks, Topic understanding, Score by difficulty, Classes | `/teach/students/[id]` | done |
-| Action items KPI/card, Share with <Name> modal | — | gap: owned by summaries / content |
+| Action items KPI/card, Share with <Name> modal | — | gap: action items live on the class page (summaries’ Action items tab); a per-student roll-up and "Share with <Name>" are not built |
 | Private notes (compose, class link, pin, edit, inline delete, toasts, empty copy) | profile right column | done |
 | Recent activity | profile | done (submissions, quizzes, attendance, joined) |
 | Falling-behind flags, dismiss/snooze, thresholds | profile alert, settings section | new (plan) |

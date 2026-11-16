@@ -12,7 +12,7 @@ test('a student sees their classes and the class page', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1, name: 'Persuasive writing: claims and evidence' })).toBeVisible();
   await page.getByRole('tab', { name: 'Overview' }).click();
   await expect(page.getByRole('heading', { name: 'About this class' })).toBeVisible();
-  await expect(page.getByText('Elena Brooks').first()).toBeVisible();
+  await expect(page.getByText(/Elena Brooks/).filter({ visible: true }).first()).toBeVisible();
   // Teacher-only tab never shows for students.
   await expect(page.getByRole('tab', { name: 'Details & invites' })).toHaveCount(0);
 });

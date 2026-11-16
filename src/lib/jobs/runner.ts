@@ -145,16 +145,7 @@ export async function runClaimedJob(
     return 'dead';
   }
 
-  const parsed = def.schema.safeParse(row.payload);
-  if (!parsed.success) {
-    log.error({ issues: parsed.error.issues.length }, 'jobs: invalid payload, dead-lettering');
-    await finish(row, workerId, {
-      status: 'dead',
-      lastError: `Invalid payload: ${parsed.error.message}`.slice(0, ERROR_MAX),
-    });
-    return 'dead';
-  }
-
+  // Feature first: a job for a feature that is off is skipped whatever its payload.
   try {
     const allowed = await jobAllowed(def, row);
     if (!allowed.ok) {
@@ -164,6 +155,16 @@ export async function runClaimedJob(
     }
   } catch (error) {
     return fail(row, def, workerId, error, log);
+  }
+
+  const parsed = def.schema.safeParse(row.payload);
+  if (!parsed.success) {
+    log.error({ issues: parsed.error.issues.length }, 'jobs: invalid payload, dead-lettering');
+    await finish(row, workerId, {
+      status: 'dead',
+      lastError: `Invalid payload: ${parsed.error.message}`.slice(0, ERROR_MAX),
+    });
+    return 'dead';
   }
 
   const controller = new AbortController();

@@ -105,7 +105,7 @@ export function QuestionCard({
             onValueChange={(v) => onKind(v as QuestionKindKey)}
           />
         </div>
-        <div className="w-28">
+        <div className="w-40">
           <NumberInput
             aria-label={`Marks for question ${n}`}
             value={q.marks}
@@ -116,7 +116,7 @@ export function QuestionCard({
           />
         </div>
         {perQuestionTimer ? (
-          <div className="w-32">
+          <div className="w-36">
             <NumberInput
               aria-label={`Seconds for question ${n}`}
               value={q.timeLimitSec ?? null}

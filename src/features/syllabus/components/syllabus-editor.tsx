@@ -330,14 +330,15 @@ export function SyllabusEditor({
         >
           <TabsList aria-label="Subjects">
             {subjects.map((s) => (
-              <TabsTrigger key={s.id} value={s.id} count={s.chapters.length}>
+              // One outline below follows the chosen subject (no separate panels).
+              <TabsTrigger key={s.id} value={s.id} count={s.chapters.length} aria-controls="syllabus-outline">
                 {s.name}
               </TabsTrigger>
             ))}
           </TabsList>
         </Tabs>
       )}
-      <Card>
+      <Card id="syllabus-outline">
         <CardHeader
           titleAs="h2"
           title={current.name}

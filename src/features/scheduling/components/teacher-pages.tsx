@@ -31,6 +31,14 @@ export async function TeacherClassesPage() {
     ),
   ]);
   const toReview = classes.filter((c) => c.phase === 'to_review');
+  // "5/6 attended" on classes that happened (cross-feature: only when attendance is on; loaded lazily so scheduling
+  // keeps no static dependency on it).
+  const attended = isEnabled(ctx, 'attendance')
+    ? await (await import('@/features/attendance')).attendanceByClass(
+        ctx,
+        classes.filter((c) => c.phase !== 'upcoming').map((c) => c.id),
+      )
+    : null;
   return (
     <Page>
       <PageHeader
@@ -102,6 +110,7 @@ export async function TeacherClassesPage() {
           batches: c.batches,
           studentCount: c.studentCount,
           studentNames: c.studentNames,
+          attendance: attended?.get(c.id) ?? null,
           meetingPlatform: c.meetingPlatform,
           recordingSource: c.recordingSource,
           searchText: searchTextOf(c, c.studentNames),

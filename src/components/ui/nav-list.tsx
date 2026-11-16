@@ -67,7 +67,8 @@ export function NavListItem({ item, active, collapsed = false, iconMap, onNaviga
           "ml-auto shrink-0 text-caption font-semibold tabular",
           item.badgeTone === "danger" && "rounded-full bg-danger px-1.5 text-danger-contrast",
           item.badgeTone === "accent" && "rounded-full bg-accent-soft px-1.5 text-accent-ink",
-          (item.badgeTone ?? "neutral") === "neutral" && "text-ink-3",
+          // On the active item's tinted background the muted ink is below 4.5:1, so the count takes the active ink.
+          (item.badgeTone ?? "neutral") === "neutral" && (active ? "text-accent-ink" : "text-ink-3"),
           collapsed && "absolute right-1 top-1 ml-0 size-2 overflow-hidden rounded-full bg-danger p-0 text-[0] text-transparent",
         )}
       >

@@ -67,6 +67,10 @@ export function CalendarWeek({
   const nowMin = minutesFromMidnight(now);
   const showNow = nowMin >= gridMinStart && nowMin <= gridMinEnd;
   const currentDay = days[dayIndex];
+  // Deadlines are moments, not slots: they sit in a "Due" row above the hours.
+  const timed = events.filter((e) => !e.due);
+  const dueByDay = shownDays.map((day) => events.filter((e) => e.due && sameDay(e.start, day)));
+  const hasDue = dueByDay.some((list) => list.length > 0);
 
   return (
     <div data-slot="calendar-week" className={cn("grid min-w-0 gap-2", className)}>
@@ -103,6 +107,19 @@ export function CalendarWeek({
             );
           })}
 
+          {hasDue && (
+            <>
+              <div className="border-b border-line bg-surface-2 px-1.5 py-1.5 text-right text-caption text-ink-2">Due</div>
+              {shownDays.map((day, i) => (
+                <div key={`d-${dateKey(day)}`} className="grid min-w-0 content-start gap-1 border-b border-l border-line p-1">
+                  {dueByDay[i]?.map((event) => (
+                    <CalendarEventChip key={event.id} event={event} onClick={onEventClick} locale={locale} />
+                  ))}
+                </div>
+              ))}
+            </>
+          )}
+
           {/* hour labels */}
           <div aria-hidden className="grid" style={{ gridAutoRows: `${hourHeight}px` }}>
             {hours.map((h) => (
@@ -115,7 +132,7 @@ export function CalendarWeek({
           {/* day columns */}
           {shownDays.map((day) => {
             const isToday = sameDay(day, now);
-            const positioned = layoutDayEvents(events, day).filter((p) => p.endMin > gridMinStart && p.startMin < gridMinEnd);
+            const positioned = layoutDayEvents(timed, day).filter((p) => p.endMin > gridMinStart && p.startMin < gridMinEnd);
             return (
               <div
                 key={`c-${dateKey(day)}`}
