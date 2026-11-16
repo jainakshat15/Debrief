@@ -374,11 +374,13 @@ export async function resendBatchInvite(scope: BatchScope, inviteId: string): Pr
 // ---------------------------------------------------------------- institute (workspace) invites
 
 export async function inviteToInstitute(
-  actor: { userId: string; orgId: string },
+  actor: { userId: string; orgId: string; role: 'owner' | 'admin' | 'platform_admin' },
   emails: string[],
   role: 'teacher' | 'admin',
   message?: string,
 ): Promise<{ invited: string[]; alreadyMembers: string[] }> {
+  // Only the owner (or a platform admin) decides who becomes an admin — same rule as `setMemberAdmin`.
+  if (role === 'admin' && actor.role === 'admin') throw forbidden('Only the owner can invite admins.');
   const db = getDb();
   const [org] = await db
     .select({ name: organizations.name, type: organizations.type })
@@ -503,9 +505,13 @@ export async function listInstituteInvites(orgId: string): Promise<InstituteInvi
   }));
 }
 
-export async function revokeInstituteInvite(orgId: string, inviteId: string): Promise<void> {
-  const invite = await requireInviteInOrg(orgId, inviteId);
+export async function revokeInstituteInvite(
+  actor: { orgId: string; role: 'owner' | 'admin' | 'platform_admin' },
+  inviteId: string,
+): Promise<void> {
+  const invite = await requireInviteInOrg(actor.orgId, inviteId);
   if (invite.kind !== 'workspace') throw notFound('Invite');
+  if (invite.role === 'admin' && actor.role === 'admin') throw forbidden('Only the owner can revoke an admin invite.');
   await getDb().update(invites).set({ revokedAt: new Date() }).where(eq(invites.id, inviteId));
 }
 

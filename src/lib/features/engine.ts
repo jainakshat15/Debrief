@@ -1,7 +1,14 @@
 import 'server-only';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { cache } from 'react';
-import { organizations, orgFeaturePolicies, platformFeatures, teacherFeatures } from '@/db/schema';
+import {
+  memberships,
+  organizations,
+  orgFeaturePolicies,
+  platformFeatures,
+  teacherFeatures,
+  users,
+} from '@/db/schema';
 import { getDb } from '@/lib/db';
 import { featureDisabled } from '@/lib/errors';
 import { isFeatureKey, type FeatureKey } from './keys';
@@ -92,23 +99,59 @@ export function resolveEffectiveFeatures({
   return resolveCached(userId, orgId);
 }
 
-/** True when `key` is effective for `teacherId` in `orgId` (jobs, webhooks, notifications). */
+const accessCached = cache(async (teacherId: string, orgId: string): Promise<boolean> => {
+  const [row] = await getDb()
+    .select({ disabledAt: users.disabledAt, orgStatus: organizations.status })
+    .from(memberships)
+    .innerJoin(users, eq(users.id, memberships.userId))
+    .innerJoin(organizations, eq(organizations.id, memberships.orgId))
+    .where(
+      and(
+        eq(memberships.userId, teacherId),
+        eq(memberships.orgId, orgId),
+        eq(memberships.role, 'teacher'),
+        eq(memberships.status, 'active'),
+      ),
+    )
+    .limit(1);
+  return !!row && !row.disabledAt && row.orgStatus !== 'suspended';
+});
+
+/**
+ * True while `teacherId` may still work in `orgId`: an active `teacher` membership, the account isn't disabled and
+ * the workspace isn't suspended. Background work (jobs, webhooks, notifications) for anyone else stops.
+ */
+export function teacherHasAccess({ teacherId, orgId }: { teacherId: string; orgId: string }): Promise<boolean> {
+  return accessCached(teacherId, orgId);
+}
+
+/**
+ * True when `key` is effective for `teacherId` in `orgId` (jobs, webhooks, notifications, widgets) **and** the teacher
+ * still has access there (`teacherHasAccess`): a teacher who left, was disabled or whose institute is suspended has no
+ * features for background work.
+ */
 export async function isFeatureEnabledFor(
   { teacherId, orgId }: { teacherId: string; orgId: string | null },
   key: FeatureKey,
 ): Promise<boolean> {
+  if (orgId && !(await teacherHasAccess({ teacherId, orgId }))) return false;
   const r = await resolveCached(teacherId, orgId);
   return r.effective.has(key);
 }
 
-/** Student-facing features a teacher's students get in a workspace; `portal: false` = email-only. */
+/**
+ * The student side of a teacher in a workspace — the one check for "this teacher's student side is visible to this
+ * student". `features` is what students may see in the portal (empty when the teacher has `student_portal` off, so
+ * every student-side read that checks it also enforces the per-teacher portal); `deliverable` is for email-only
+ * delivery; `portal: false` = email-only.
+ */
 export async function studentFeaturesFor({
   teacherId,
   orgId,
 }: {
   teacherId: string;
   orgId: string;
-}): Promise<{ features: Set<FeatureKey>; portal: boolean }> {
+}): Promise<{ features: Set<FeatureKey>; deliverable: Set<FeatureKey>; portal: boolean }> {
   const r = await resolveCached(teacherId, orgId);
   return studentSide(r.effective);
 }

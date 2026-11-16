@@ -5,7 +5,7 @@ import { jobs } from '@/db/schema';
 import { getDb } from '@/lib/db';
 import { getEnv } from '@/lib/env';
 import { isAppError } from '@/lib/errors';
-import { isFeatureEnabledFor, isPlatformEnabled } from '@/lib/features/engine';
+import { isFeatureEnabledFor, isPlatformEnabled, teacherHasAccess } from '@/lib/features/engine';
 import { isFeatureKey } from '@/lib/features/keys';
 import { idFor } from '@/lib/ids';
 import { childLogger, errorForLog, logger } from '@/lib/logger';
@@ -112,12 +112,23 @@ function toJsonValue(value: unknown): unknown {
   }
 }
 
-/** Feature re-check: a job for a disabled feature completes as `skipped`. */
-async function featureAllows(def: JobDefinition, row: JobRow): Promise<boolean> {
+/**
+ * Access + feature re-check before running. A job that belongs to a teacher in a workspace (`teacherId` + `orgId`)
+ * is skipped once the teacher lost access (membership ended, account disabled, workspace suspended); a feature job is
+ * skipped when its feature is off for that teacher (or on the platform, without a teacher). `alwaysRun` jobs decide
+ * for themselves.
+ */
+async function jobAllowed(def: JobDefinition, row: JobRow): Promise<{ ok: true } | { ok: false; reason: string }> {
+  if (def.alwaysRun) return { ok: true };
+  if (row.teacherId && row.orgId && !(await teacherHasAccess({ teacherId: row.teacherId, orgId: row.orgId }))) {
+    return { ok: false, reason: 'no_access' };
+  }
   const feature = def.feature ?? (row.feature && isFeatureKey(row.feature) ? row.feature : null);
-  if (!feature) return true;
-  if (row.teacherId) return isFeatureEnabledFor({ teacherId: row.teacherId, orgId: row.orgId }, feature);
-  return isPlatformEnabled(feature, { orgId: row.orgId });
+  if (!feature) return { ok: true };
+  const on = row.teacherId
+    ? await isFeatureEnabledFor({ teacherId: row.teacherId, orgId: row.orgId }, feature)
+    : await isPlatformEnabled(feature, { orgId: row.orgId });
+  return on ? { ok: true } : { ok: false, reason: 'feature_off' };
 }
 
 /** Runs one claimed job to completion and records the outcome. Never throws. */
@@ -145,9 +156,10 @@ export async function runClaimedJob(
   }
 
   try {
-    if (!(await featureAllows(def, row))) {
-      log.info({ feature: def.feature }, 'jobs: feature off, skipping');
-      await finish(row, workerId, { status: 'skipped', finishedAt: new Date() });
+    const allowed = await jobAllowed(def, row);
+    if (!allowed.ok) {
+      log.info({ feature: def.feature, reason: allowed.reason }, 'jobs: not allowed any more, skipping');
+      await finish(row, workerId, { status: 'skipped', result: { skipped: allowed.reason }, finishedAt: new Date() });
       return 'skipped';
     }
   } catch (error) {

@@ -1,6 +1,6 @@
 import 'server-only';
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
-import { notificationPreferences, notifications, users } from '@/db/schema';
+import { memberships, notificationPreferences, notifications, organizations, users } from '@/db/schema';
 import { getDb, type Db } from '@/lib/db';
 import { getEnv } from '@/lib/env';
 import { isFeatureEnabledFor, studentFeaturesFor } from '@/lib/features/engine';
@@ -58,6 +58,35 @@ export type NotifyResult =
       reason: 'feature_off' | 'notifications_off' | 'no_recipients' | 'muted';
     };
 
+/**
+ * Recipients who still belong to the workspace: an active membership (a `student` membership for student recipients),
+ * an account that isn't disabled and a workspace that isn't suspended. Ex-members get nothing.
+ */
+async function activeMembers(
+  db: Db,
+  orgId: string,
+  userIds: readonly string[],
+  audience: 'teacher' | 'student',
+): Promise<string[]> {
+  const rows = await db
+    .selectDistinct({ userId: memberships.userId })
+    .from(memberships)
+    .innerJoin(users, eq(users.id, memberships.userId))
+    .innerJoin(organizations, eq(organizations.id, memberships.orgId))
+    .where(
+      and(
+        eq(memberships.orgId, orgId),
+        inArray(memberships.userId, [...userIds]),
+        eq(memberships.status, 'active'),
+        audience === 'student' ? eq(memberships.role, 'student') : undefined,
+        isNull(users.disabledAt),
+        sql`${organizations.status} <> 'suspended'`,
+      ),
+    );
+  const ok = new Set(rows.map((r) => r.userId));
+  return userIds.filter((id) => ok.has(id));
+}
+
 /** Delivery per recipient: their preference rows for the type or its feature, else the caller's defaults. */
 async function deliveries(
   db: Db,
@@ -90,14 +119,14 @@ async function deliveries(
 
 /**
  * Notifies people. Suppressed entirely when the emitting feature is not effective for the teacher (student side for
- * student recipients) or when `notifications` is off for that teacher. Then each recipient's preferences apply:
+ * student recipients, which needs the teacher's student portal on) or when `notifications` is off for that teacher
+ * (or the teacher lost access). Recipients who are no longer active members of the workspace are dropped. Then each recipient's preferences apply:
  * an in-app row for people who keep the type on, an instant email copy (queued) for people who get email, nothing
  * for people who turned both off. Notifications emailed instantly are marked `emailedAt` so the daily digest skips
  * them.
  */
 export async function notify(input: NotifyInput): Promise<NotifyResult> {
-  const recipients = [...new Set(input.userIds)];
-  if (recipients.length === 0) return { delivered: 0, emailed: 0, suppressed: true, reason: 'no_recipients' };
+  if (new Set(input.userIds).size === 0) return { delivered: 0, emailed: 0, suppressed: true, reason: 'no_recipients' };
   const owner = { teacherId: input.teacherId, orgId: input.orgId };
 
   const studentSide = input.audience === 'student' ? (await studentFeaturesFor(owner)).features : null;
@@ -109,6 +138,8 @@ export async function notify(input: NotifyInput): Promise<NotifyResult> {
   if (!notificationsOn) return { delivered: 0, emailed: 0, suppressed: true, reason: 'notifications_off' };
 
   const db = input.db ?? getDb();
+  const recipients = await activeMembers(db, input.orgId, [...new Set(input.userIds)], input.audience);
+  if (recipients.length === 0) return { delivered: 0, emailed: 0, suppressed: true, reason: 'no_recipients' };
   const emailOpts = typeof input.email === 'object' ? input.email : {};
   const defaults: Delivery = {
     inApp: true,

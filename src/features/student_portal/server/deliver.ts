@@ -49,7 +49,7 @@ export interface DeliverToStudentsResult {
 export async function deliverToStudents(input: DeliverToStudentsInput): Promise<DeliverToStudentsResult> {
   const db = input.db ?? getDb();
   const side = await studentFeaturesFor({ teacherId: input.teacherId, orgId: input.orgId });
-  if (!side.features.has(input.feature)) return { mode: 'suppressed', inApp: 0, emailed: 0 };
+  if (!side.deliverable.has(input.feature)) return { mode: 'suppressed', inApp: 0, emailed: 0 };
 
   const roster = await rosterRecipients(input, db);
   if (roster.length === 0) return { mode: side.portal ? 'portal' : 'email_only', inApp: 0, emailed: 0 };
