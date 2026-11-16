@@ -17,6 +17,7 @@ import {
   workState,
 } from '../policy';
 import { audienceMatches } from './roster';
+import { quizItemsWithVisibleResults } from '@/features/quizzes';
 
 /**
  * Student-side assignment services. A student sees an assignment when it is shared (or closed) in a workspace where
@@ -308,7 +309,11 @@ export async function studentMarks(ctx: StudentContext) {
     const feature: FeatureKey = r.source === 'quiz' ? 'quizzes' : r.source === 'assignment' ? 'assignments' : 'content_library';
     if (features.has(feature)) out.push(r);
   }
-  return out;
+  // A quiz that hides results (never / until everyone's close date) hides its grade too.
+  const quizIds = out.filter((r) => r.source === 'quiz').map((r) => r.sourceId);
+  if (!quizIds.length) return out;
+  const visible = await quizItemsWithVisibleResults(quizIds);
+  return out.filter((r) => r.source !== 'quiz' || visible.has(r.sourceId));
 }
 
 /** Names of the syllabus topics an assignment is linked to (same workspace). */

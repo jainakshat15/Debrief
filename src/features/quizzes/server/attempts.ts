@@ -1,6 +1,6 @@
 import 'server-only';
-import { and, asc, desc, eq, inArray, ne } from 'drizzle-orm';
-import { contentItems, grades, quizAttempts, topics, type QuizAnswer } from '@/db/schema';
+import { and, asc, desc, eq, inArray, isNull, ne } from 'drizzle-orm';
+import { contentItems, contentShares, grades, quizAttempts, quizzes, topics, type QuizAnswer } from '@/db/schema';
 import type { StudentContext } from '@/lib/context';
 import { requireStudentFeature } from '@/lib/context';
 import { getDb, withTransaction, type Db, type Tx } from '@/lib/db';
@@ -51,11 +51,49 @@ export function closesAt(quiz: Pick<QuizRow, 'closedAt'>, share: { dueAt: Date |
   return dates.reduce((a, b) => (a < b ? a : b));
 }
 
-/** Whether a student may see their score and the answers now. */
-export function resultsVisible(showResults: QuizRow['showResults'], closes: Date | null, now: Date): boolean {
+/**
+ * Whether a student may see their score and the answers now. For `after_due`, pass `revealAt(quiz)` — the time the
+ * quiz is closed for **everyone** — never one student's own close date (another batch may still be taking it).
+ */
+export function resultsVisible(showResults: QuizRow['showResults'], reveal: Date | null, now: Date): boolean {
   if (showResults === 'immediately') return true;
   if (showResults === 'never') return false;
-  return closes !== null && closes <= now;
+  return reveal !== null && reveal <= now;
+}
+
+/**
+ * When an `after_due` quiz may reveal results: the teacher closed it, or every active share has a close date and the
+ * last one passed. Null while some share is still open-ended (or nothing is shared).
+ */
+export async function revealAt(quiz: Pick<QuizRow, 'closedAt' | 'contentItemId'>, db: Db = getDb()): Promise<Date | null> {
+  if (quiz.closedAt) return quiz.closedAt;
+  const rows = await db
+    .select({ dueAt: contentShares.dueAt })
+    .from(contentShares)
+    .where(and(eq(contentShares.contentItemId, quiz.contentItemId), isNull(contentShares.revokedAt)));
+  if (!rows.length || rows.some((r) => !r.dueAt)) return null;
+  return rows.reduce<Date>((a, r) => (r.dueAt && r.dueAt > a ? r.dueAt : a), new Date(0));
+}
+
+async function visibleNow(quiz: QuizRow, now: Date, db: Db = getDb()): Promise<boolean> {
+  if (quiz.showResults !== 'after_due') return resultsVisible(quiz.showResults, null, now);
+  return resultsVisible(quiz.showResults, await revealAt(quiz, db), now);
+}
+
+/**
+ * Quiz content items (ids) whose results students may see now — for gradebook reads ("My marks", the student home):
+ * a quiz grade stays hidden while the quiz hides results.
+ */
+export async function quizItemsWithVisibleResults(itemIds: readonly string[], db: Db = getDb()): Promise<Set<string>> {
+  const ids = [...new Set(itemIds)];
+  if (!ids.length) return new Set();
+  const rows = await db.select().from(quizzes).where(inArray(quizzes.contentItemId, ids));
+  const now = new Date();
+  const out = new Set<string>();
+  for (const q of rows) if (await visibleNow(q, now, db)) out.add(q.contentItemId);
+  // Items without a quiz row (e.g. practice sets graded elsewhere) have nothing to hide.
+  for (const id of ids) if (!rows.some((q) => q.contentItemId === id)) out.add(id);
+  return out;
 }
 
 interface Access {
@@ -581,7 +619,7 @@ export async function getAttemptResult(ctx: StudentContext, attemptId: string): 
   const showDifficulty = features.has('difficulty');
   const [shared] = await loadStudentItems(ctx, { itemId: item.id, kind: 'quiz' });
   const closes = closesAt(quiz, shared?.share ?? null);
-  const visible = resultsVisible(quiz.showResults, closes, now);
+  const visible = await visibleNow(quiz, now);
   const all = await getDb()
     .select({ id: quizAttempts.id })
     .from(quizAttempts)
@@ -679,7 +717,7 @@ export async function listStudentQuizzes(ctx: StudentContext): Promise<StudentQu
       .where(and(eq(quizAttempts.quizId, quiz.id), eq(quizAttempts.studentId, s.studentId)))
       .orderBy(asc(quizAttempts.attemptNo));
     const closes = closesAt(quiz, s.share);
-    const visible = resultsVisible(quiz.showResults, closes, now);
+    const visible = await visibleNow(quiz, now, db);
     let inProgress = attempts.find((a) => a.status === 'in_progress') ?? null;
     if (inProgress) {
       const after = await expireIfDue(inProgress, questions, quiz, now);
@@ -763,7 +801,7 @@ export async function getQuizIntro(ctx: StudentContext, itemId: string): Promise
   if (inProgress && (await expireIfDue(inProgress, questions, quiz, now)).status !== 'in_progress')
     inProgress = null;
   const closes = closesAt(quiz, shared.share);
-  const visible = resultsVisible(quiz.showResults, closes, now);
+  const visible = await visibleNow(quiz, now, db);
   const used = attempts.filter((a) => a.id !== inProgress?.id).length;
   const closed = !!closes && closes <= now;
   const outOfAttempts = quiz.attemptsAllowed > 0 && used >= quiz.attemptsAllowed;

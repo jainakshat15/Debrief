@@ -14,7 +14,7 @@ import {
   users,
 } from '@/db/schema';
 import { listStudentWork, type WorkState } from '@/features/assignments';
-import { listStudentQuizzes } from '@/features/quizzes';
+import { listStudentQuizzes, quizItemsWithVisibleResults } from '@/features/quizzes';
 import type { StudentContext } from '@/lib/context';
 import { getDb, type Db } from '@/lib/db';
 import { notFound } from '@/lib/errors';
@@ -191,12 +191,16 @@ export async function marksSoFar(ctx: StudentContext, db: Db = getDb()): Promise
       score: grades.score,
       maxScore: grades.maxScore,
       gradedAt: grades.gradedAt,
+      sourceId: grades.sourceId,
     })
     .from(grades)
     .where(inArray(grades.studentId, ctx.studentIds))
     .orderBy(desc(grades.gradedAt));
+  // Quiz grades stay hidden while the quiz hides results.
+  const quizVisible = await quizItemsWithVisibleResults(rows.filter((r) => r.source === 'quiz').map((r) => r.sourceId));
   const visible = rows.filter((r) => {
     if (!r.teacherId) return false;
+    if (r.source === 'quiz' && !quizVisible.has(r.sourceId)) return false;
     const k = ownerKey({ teacherId: r.teacherId, orgId: r.orgId });
     return r.source === 'quiz' || r.source === 'practice' ? quizOk.has(k) : asgOk.has(k);
   });
