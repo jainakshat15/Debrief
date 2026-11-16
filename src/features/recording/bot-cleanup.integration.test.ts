@@ -1,6 +1,6 @@
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { recordings } from '@/db/schema';
+import { classes, jobs, recordings } from '@/db/schema';
 import { getAdminContext, getInstituteContextById, getTeacherContext } from '@/lib/context';
 import { getDb } from '@/lib/db';
 import { createTestDb, type TestDb } from '@/lib/db/test-db';
@@ -125,5 +125,37 @@ describe('scheduled bots leave when they are no longer wanted (review #1)', () =
     const { sweepPendingBots } = await import('./server/bot');
     expect(await sweepPendingBots({})).toMatchObject({ removed: 1 });
     expect((await botOf(cls.id)).status).toBe('deleted');
+  });
+});
+
+describe('acting on a colleague\'s class (review #16)', () => {
+  it("an institute admin moving a teacher's class syncs the bot as that teacher; class status changes are compare-and-set", async () => {
+    const owner = await makeTeacher({ features: ALL_RECORDING_FEATURES });
+    const { orgId } = await makeInstitute(owner.userId);
+    await addMember(orgId, owner.userId, 'teacher');
+    const teacher = await makeTeacher({ features: ALL_RECORDING_FEATURES });
+    await addMember(orgId, teacher.userId, 'teacher');
+    const cls = await makeClass({ userId: teacher.userId, orgId }, null);
+    actAs(owner.user, { workspace: orgId });
+    const later = new Date(cls.startsAt.getTime() + 2 * 86_400_000);
+    await rescheduleClass(
+      await getTeacherContext(),
+      { classId: cls.id, date: later.toISOString().slice(0, 10), time: '10:00', durationMin: 50, notifyStudents: false, allowClashes: true },
+      { timeZone: 'UTC' },
+    );
+    const queued = await getDb()
+      .select()
+      .from(jobs)
+      .where(and(eq(jobs.name, 'recording.schedule-bot'), eq(jobs.orgId, orgId)));
+    expect(queued.map((j) => j.teacherId)).toEqual([teacher.userId]);
+    const [moved] = await getDb().select().from(classes).where(eq(classes.id, cls.id));
+    expect(moved?.startsAt.toISOString()).toBe(`${later.toISOString().slice(0, 10)}T10:00:00.000Z`);
+
+    // A webhook-driven status change can't overwrite a cancellation that happened in between.
+    const { setClassStatus } = await import('./server/classes');
+    await getDb().update(classes).set({ status: 'cancelled' }).where(eq(classes.id, cls.id));
+    expect(await setClassStatus({ orgId, classId: cls.id }, 'bot_joining')).toBe(false);
+    const [still] = await getDb().select().from(classes).where(eq(classes.id, cls.id));
+    expect(still?.status).toBe('cancelled');
   });
 });

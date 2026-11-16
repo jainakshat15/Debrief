@@ -104,7 +104,9 @@ export async function setClassStatus(
   if (cls.status === to && extra.failureReason === undefined && !extra.endedAt && !extra.reviewedAt) {
     return false;
   }
-  await db
+  // Compare-and-set on the status we checked: a concurrent change (the teacher cancelling while a webhook
+  // arrives) wins instead of being overwritten.
+  const moved = await db
     .update(classes)
     .set({
       status: to,
@@ -116,6 +118,8 @@ export async function setClassStatus(
       ...(extra.endedAt !== undefined ? { endedAt: extra.endedAt } : {}),
       ...(extra.reviewedAt !== undefined ? { reviewedAt: extra.reviewedAt } : {}),
     })
-    .where(inOrg(classes, ref.orgId, eq(classes.id, ref.classId)));
-  return true;
+    .where(inOrg(classes, ref.orgId, eq(classes.id, ref.classId), eq(classes.status, cls.status)))
+    .returning({ id: classes.id });
+  if (!moved.length) logger.info({ classId: ref.classId, from: cls.status, to }, 'class status: changed concurrently, skipped');
+  return moved.length > 0;
 }

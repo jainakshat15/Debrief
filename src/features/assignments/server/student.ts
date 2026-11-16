@@ -208,7 +208,7 @@ export async function submitWork(
   const late = view.window.late;
   const penaltyPct = view.window.penaltyPct;
   await withTransaction(async (tx) => {
-    await tx
+    const saved = await tx
       .insert(submissions)
       .values({
         orgId: a.orgId,
@@ -234,7 +234,11 @@ export async function submitWork(
           penaltyPct,
           attempts: (s?.attempts ?? 0) + 1,
         },
-      });
+        // Compare-and-set: if the teacher graded (or returned) it meanwhile, don't silently replace that.
+        setWhere: s ? eq(submissions.status, s.status) : undefined,
+      })
+      .returning({ id: submissions.id });
+    if (!saved.length) throw conflict('Your teacher just updated this work. Reload to see it, then hand in again.');
   });
   await notify({
     feature: 'assignments',

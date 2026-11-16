@@ -173,11 +173,16 @@ function occurrencesOf(
 }
 
 /** Clash check for a planned timing (used live by the schedule form and by the planner). */
-export async function checkClashes(ctx: TeacherContext, raw: ClashCheckInput): Promise<OccurrenceCheck[]> {
+export async function checkClashes(
+  ctx: TeacherContext,
+  raw: ClashCheckInput,
+  /** Whose timetable to check and the zone of date/time (default: the caller's) — e.g. an admin moving a colleague's class. */
+  as: { teacherId?: string; timeZone?: string } = {},
+): Promise<OccurrenceCheck[]> {
   requireFeature(ctx, 'scheduling');
   const input = clashCheckSchema.parse(raw);
   const db = getDb();
-  const occ = occurrencesOf(input, ctx.timeZone);
+  const occ = occurrencesOf(input, as.timeZone ?? ctx.timeZone);
   const studentIds = [...new Set([...input.studentIds, ...(await studentsOfBatches(ctx.orgId, input.batchIds, db))])];
   const first = occ[0];
   const last = occ[occ.length - 1];
@@ -195,7 +200,7 @@ export async function checkClashes(ctx: TeacherContext, raw: ClashCheckInput): P
     time: input.time,
     startsAt: o.startsAt,
     clashes: clashesFor(
-      { id: '_new', title: '', start: o.startsAt, durationMin: input.durationMin, teacherId: ctx.userId, batchIds: input.batchIds, studentIds },
+      { id: '_new', title: '', start: o.startsAt, durationMin: input.durationMin, teacherId: as.teacherId ?? ctx.userId, batchIds: input.batchIds, studentIds },
       existing,
       names,
     ),
@@ -496,27 +501,36 @@ export async function updateClass(ctx: TeacherContext, raw: UpdateClassInput) {
   return { classId: row.id };
 }
 
-export async function rescheduleClass(ctx: TeacherContext, raw: RescheduleClassInput) {
+/**
+ * Moves an upcoming class. `date`/`time` are in the class's zone (the class page) unless `options.timeZone` says
+ * otherwise (the assistant speaks the teacher's zone).
+ */
+export async function rescheduleClass(ctx: TeacherContext, raw: RescheduleClassInput, options: { timeZone?: string } = {}) {
   const input = rescheduleClassSchema.parse(raw);
   const db = getDb();
   const row = await loadManageable(ctx, input.classId, db);
   if (row.status !== 'scheduled') throw conflict('Only upcoming classes can be moved.');
-  const startsAt = occurrencesOf({ ...input, repeat: false }, row.timeZone)[0]?.startsAt;
+  const startsAt = occurrencesOf({ ...input, repeat: false }, options.timeZone ?? row.timeZone)[0]?.startsAt;
   if (!startsAt) throw validation({ date: ['Pick a date.'] });
   if (startsAt.getTime() < Date.now() - 5 * 60_000) throw validation({ date: ['Pick a time in the future.'] });
   const [batchRows, invitees] = await Promise.all([
     db.select({ id: classBatches.batchId }).from(classBatches).where(eq(classBatches.classId, row.id)),
     inviteeIds(row.id, db),
   ]);
-  const wall = wallClock(startsAt, ctx.timeZone);
-  const checks = await checkClashes(ctx, {
-    date: wall.date,
-    time: wall.time,
-    durationMin: input.durationMin,
-    batchIds: batchRows.map((b) => b.id),
-    studentIds: invitees,
-    excludeClassId: row.id,
-  });
+  const wall = wallClock(startsAt, row.timeZone);
+  const checks = await checkClashes(
+    ctx,
+    {
+      date: wall.date,
+      time: wall.time,
+      durationMin: input.durationMin,
+      batchIds: batchRows.map((b) => b.id),
+      studentIds: invitees,
+      excludeClassId: row.id,
+    },
+    // The class's teacher's timetable (an admin may be moving a colleague's class).
+    { teacherId: row.teacherId, timeZone: row.timeZone },
+  );
   if (!input.allowClashes && checks.some((c) => hasBlockingClash(c.clashes))) throw clashError(checks, row.timeZone);
   const updated = await withTransaction(async (tx) => {
     const [u] = await tx
