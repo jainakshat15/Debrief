@@ -720,10 +720,24 @@ export async function acceptInvite(viewer: Viewer, token: string): Promise<Accep
       if (teaches) throw forbidden('You teach this batch, so you can’t join it as a student.');
       // A roster row for this account (any email) wins; else upsert by the viewer's email.
       const [linked] = await tx
-        .select({ id: students.id })
+        .select({ id: students.id, archivedAt: students.archivedAt })
         .from(students)
         .where(and(eq(students.orgId, orgId), eq(students.userId, viewer.userId)))
         .limit(1);
+      // A shared batch link must not undo a removal: someone taken off the batch (or the roster) needs the teacher
+      // to add them again (an email invite addressed to them, or the roster).
+      if (!details.email) {
+        const [prior] = linked
+          ? await tx
+              .select({ status: enrollments.status })
+              .from(enrollments)
+              .where(and(eq(enrollments.batchId, batchId), eq(enrollments.studentId, linked.id)))
+              .limit(1)
+          : [];
+        if (linked?.archivedAt || prior?.status === 'removed') {
+          throw forbidden('You were removed from this batch. Ask your teacher to add you again.');
+        }
+      }
       const studentId =
         linked?.id ??
         (

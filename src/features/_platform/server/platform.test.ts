@@ -308,6 +308,7 @@ describe('institutes', () => {
     actAs(s.user);
     const ctx = await getStudentContext();
     expect(ctx.portal).toBe(false);
-    expect(ctx.features.has('scheduling')).toBe(true);
+    // The portal is per teacher: with it off, none of this teacher's student side shows in /learn.
+    expect(ctx.features.has('scheduling')).toBe(false);
   });
 });

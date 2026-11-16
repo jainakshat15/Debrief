@@ -20,6 +20,7 @@ import { getDb, type Db } from '@/lib/db';
 import { notFound } from '@/lib/errors';
 import { studentFeaturesFor } from '@/lib/features/engine';
 import type { FeatureKey } from '@/lib/features/keys';
+import { endEnrollment } from '@/lib/tenancy';
 
 /**
  * Data for the blocks on the student home (/learn). Every query is scoped to the student's own roster ids and
@@ -267,7 +268,7 @@ export async function myBatches(ctx: StudentContext, db: Db = getDb()): Promise<
 /** Student leaves a batch (their enrollment is marked removed; their past work stays with the teacher). */
 export async function leaveBatch(ctx: StudentContext, batchId: string, db: Db = getDb()): Promise<{ name: string }> {
   const [row] = await db
-    .select({ studentId: enrollments.studentId, name: batches.name })
+    .select({ studentId: enrollments.studentId, orgId: enrollments.orgId, name: batches.name })
     .from(enrollments)
     .innerJoin(batches, eq(batches.id, enrollments.batchId))
     .innerJoin(students, eq(students.id, enrollments.studentId))
@@ -281,9 +282,7 @@ export async function leaveBatch(ctx: StudentContext, batchId: string, db: Db = 
     )
     .limit(1);
   if (!row) throw notFound('Batch');
-  await db
-    .update(enrollments)
-    .set({ status: 'removed', removedAt: new Date() })
-    .where(and(eq(enrollments.batchId, batchId), eq(enrollments.studentId, row.studentId)));
+  // Ends the enrollment and withdraws the invites to the batch's upcoming classes.
+  await endEnrollment({ orgId: row.orgId, batchId, studentId: row.studentId }, db);
   return { name: row.name };
 }
