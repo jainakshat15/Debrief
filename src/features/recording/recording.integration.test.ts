@@ -184,7 +184,8 @@ describe('Recall webhooks', () => {
     expect(res.status).toBe(200);
     await drainAll();
     const [job] = await getDb().select().from(jobs).where(and(eq(jobs.name, 'recording.webhook'), eq(jobs.teacherId, teacher.userId)));
-    expect(job?.status).toBe('skipped');
+    // The webhook job always runs (it re-checks the class's teacher itself) and ignores the event.
+    expect(job).toMatchObject({ status: 'succeeded', result: { handled: false, reason: 'feature_off' } });
     expect((await recordingOf(cls.id)).status).toBe('pending');
   });
 

@@ -127,13 +127,18 @@ email, name, emailVerified, image } }`. Client: `authClient`, `signIn`, `signUp`
   states: Record<key, { available, selected, effective, reason, missingDependencies }> }`; reasons:
   `platform_off | not_in_beta | institute_blocked | dependency_unavailable | not_selected | dependency_off`.
   `validateSelection(requested, available) → { selection, added, rejected, ok }`, `dependantsToDeselect(key,
-  selection)`, `studentSide(effective) → { features, portal }`, `platformAllows(...)`, `FEATURE_TOPO_ORDER`.
+  selection)`, `studentSide(effective) → { features, deliverable, portal }` (`features` is empty when the teacher's
+  `student_portal` is off — what students may see; `deliverable` is for email-only delivery), `platformAllows(...)`,
+  `FEATURE_TOPO_ORDER`.
 
 ### Server — `@/lib/features`
 
 `isEnabled(scope, key)`, `requireFeature(scope, key)` (throws `FEATURE_DISABLED`), `resolveEffectiveFeatures({ userId,
-orgId })`, `isFeatureEnabledFor({ teacherId, orgId }, key)`, `studentFeaturesFor({ teacherId, orgId }) → { features,
-portal }`, `isPlatformEnabled(key, { userId?, orgId? })`, `validateTeacherSelection({ userId, orgId }, requested)`,
+orgId })`, `isFeatureEnabledFor({ teacherId, orgId }, key)` (false once the teacher lost access — see
+`teacherHasAccess`), `teacherHasAccess({ teacherId, orgId })` (active `teacher` membership, account not disabled,
+workspace not suspended), `studentFeaturesFor({ teacherId, orgId }) → { features, deliverable, portal }` (the one check
+for "this teacher's student side is visible to this student": `features` already requires the teacher's portal),
+`isPlatformEnabled(key, { userId?, orgId? })`, `validateTeacherSelection({ userId, orgId }, requested)`,
 `loadPlatformFeatures()`, `loadTeacherSelection(userId)`. A `FeatureScope` is anything with `features: ReadonlySet`
 (TeacherContext, StudentContext).
 
@@ -181,7 +186,7 @@ Aggregators (server-only): `@/features/jobs` (`featureJobs`, `allJobs`, `jobRegi
 `@/lib/jobs`:
 
 ```ts
-defineJob({ name, feature?, schema, handler(payload, ctx: JobContext), maxAttempts? = 5, timeoutMs? = 5min,
+defineJob({ name, feature?, alwaysRun?, schema, handler(payload, ctx: JobContext), maxAttempts? = 5, timeoutMs? = 5min,
             backoff?: (attempt) => ms | { baseMs, maxMs } })            // default exponential 15s → 1h ± 20%
 enqueue(job | name, payload, { runAt?, delayMs?, dedupeKey?, orgId?, teacherId?, maxAttempts?, db? })
   → { id, deduped }
@@ -194,8 +199,11 @@ claimJobs, runClaimedJob, reapStuckJobs(lockTimeoutMs?), createJobRegistry(list)
 JobContext = { jobId, name, attempt, maxAttempts, orgId, teacherId, log, signal }
 ```
 
-Statuses: `queued → running → succeeded | failed (retry at runAt) | dead | skipped | cancelled`. Feature jobs re-check
-the feature for `teacherId` (or the platform switch without one) and complete as `skipped` when off. Non-retryable
+Statuses: `queued → running → succeeded | failed (retry at runAt) | dead | skipped | cancelled`. A job queued with
+`teacherId` + `orgId` completes as `skipped` (`result: { skipped: 'no_access' }`) once that teacher lost access
+(`teacherHasAccess`). Feature jobs re-check the feature for `teacherId` (or the platform switch without one) and
+complete as `skipped` (`feature_off`) when off. `alwaysRun: true` skips both checks — for cleanup that must happen when
+a feature is off or access is gone (removing a scheduled recording bot); such handlers gate creation themselves. Non-retryable
 `AppError`s and invalid payloads dead-letter immediately. `dedupeKey` makes enqueue idempotent across all states.
 Pass `db: tx` to enqueue inside a transaction. Platform jobs: `platform.send_email`, `notifications.send_email`.
 Register feature jobs in the feature's `jobs.ts`; `recording.webhook` exists as a stub.
@@ -345,7 +353,7 @@ status?)`, `setBeta(key, { userIds?, orgIds? })`, `actAs(user | null, { workspac
 | `GET/POST /api/auth/[...all]` | Better Auth handler | the one route not built with `defineRoute` |
 | `GET /api/health` | `auth: 'none'` | `{ status, db, version }`; 503 when the DB is down |
 | `GET/POST /api/cron/jobs` | `auth: 'cron'` | ticks the schedule registry, then drains jobs (`?max=`), `maxDuration = 60` |
-| `POST /api/webhooks/recall` | `auth: 'none'`, raw body (no route `feature`: the job re-checks per teacher, so beta works) | verify → `webhook_events` (unique per delivery id) → enqueue `recording.webhook` (dedupe key) → 200 |
+| `POST /api/webhooks/recall` | `auth: 'none'`, raw body (403 only when recording is platform-`off`; beta works, the job re-checks per teacher) | verify → `webhook_events` (unique per delivery id) → enqueue `recording.webhook` (dedupe key) → 200 |
 | `POST /api/files/upload-url` | `auth: 'user'` | `{ orgId, filename, mimeType, sizeBytes, purpose, feature? }` → presigned PUT |
 | `GET/PATCH/DELETE /api/files/[id]` | `auth: 'user'` | download (302 to a signed URL), confirm upload, delete |
 | `GET/PUT /api/files/local/[key]` | `auth: 'none'` + HMAC | dev-only object store for `local-fs` |
