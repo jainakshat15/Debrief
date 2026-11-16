@@ -44,7 +44,7 @@ test('teacher creates → student submits → teacher grades → student sees th
 
   // Teacher: the work shows up to grade; grade it.
   await teacher.goto(assignmentUrl);
-  await expect(teacher.getByText('To grade').first()).toBeVisible();
+  await expect(teacher.getByRole('main').getByText('To grade', { exact: true }).first()).toBeVisible();
   await teacher.goto('/teach/grading');
   const row = teacher.getByRole('row', { name: new RegExp(title) }).or(teacher.locator('li, article', { hasText: title }));
   await row.first().getByRole('link', { name: 'Grade' }).click();
