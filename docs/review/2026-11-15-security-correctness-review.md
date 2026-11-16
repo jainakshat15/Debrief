@@ -82,4 +82,32 @@ quizzes; student content and summaries visibility; class_qa visibility; institut
 
 ## Fix status
 
-(Updated by the fix agent.)
+(Updated by the fix agent; in progress.)
+
+1. Fixed — `recording.schedule-bot` / `recording.webhook` / new `recording.sweep-bots` are `alwaysRun` (only bot
+   creation is gated); scheduling always queues the bot sync on cancel/reschedule/link change (as the class's
+   teacher); turning recording off at platform/institute/teacher level, removing a teacher, suspending a user or
+   institute queue a sweep; the 15-min reconcile sweeps too. Tests: `recording/bot-cleanup.integration.test.ts`.
+2. Fixed — runner skips jobs with `teacherId`+`orgId` when the teacher lost access (`teacherHasAccess`: active
+   teacher membership, user not disabled, org not suspended); `isFeatureEnabledFor` includes it; `notify` drops
+   recipients who aren't active members and sends nothing for a teacher without access. Tests: `lib/jobs/jobs.test.ts`
+   "skips work for teachers who lost access…", `lib/platform.test.ts` "notify: who still gets notifications".
+3. Fixed — `inviteToInstitute` / `revokeInstituteInvite` forbid admin-role invites unless owner/platform admin.
+   Test: `_platform/server/review-fixes.test.ts` "only the owner can invite…".
+4. Fixed centrally — `studentSide()` / `studentFeaturesFor().features` is empty when the teacher's portal is off
+   (`deliverable` keeps email-only delivery), so every student read, `requireStudentFeature`, the student context,
+   bell visibility and `notify(audience:'student')` enforce the per-teacher portal. Tests: `resolve.test.ts`,
+   `lib/platform.test.ts` "student notifications need the teacher's student portal on", `platform.test.ts`.
+5. Fixed — `endEnrollment()` (lib/tenancy) withdraws invites to the batch's upcoming classes (unless another active
+   batch covers the class); used by leave and remove. Test: `review-fixes.test.ts` "a student who leaves…".
+6. Fixed — quiz grades are filtered by `quizItemsWithVisibleResults` in "My marks" and the student home. Test:
+   `quizzes/results-visibility.integration.test.ts`.
+7. Fixed — `safeNext` rejects control chars/whitespace/backslashes and resolves with `new URL`, same origin only.
+   Test: `safe-next.test.ts`.
+8. Fixed — webhook route has no `feature`; the job re-checks per class teacher. Test:
+   `recording/webhook-order.integration.test.ts` "accepted while recording is in beta".
+9. Fixed — `in_call_recording` after a call_ended-inferred failure, or `done` with recording evidence in history,
+   recovers to processing and imports. Tests: `webhook-order.integration.test.ts`.
+13. Fixed — `after_due` reveals once the quiz is closed for everyone (`revealAt`: teacher closed it or every share's
+   close date passed); per-question timers send unreached questions without content (`advanceQuestion` returns the
+   next one). Tests: `results-visibility.integration.test.ts`.
