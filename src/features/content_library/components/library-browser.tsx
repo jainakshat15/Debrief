@@ -62,14 +62,7 @@ import {
   type LibrarySort,
 } from '../lib/library-query';
 import { CreateMenu } from './create-menu';
-import {
-  isAssignment,
-  RowStatus,
-  RowTypeBadge,
-  rowEditHref,
-  rowHref,
-  typeLabel,
-} from './library-row';
+import { isAssignment, RowStatus, RowTypeBadge, rowEditHref, rowHref, typeLabel } from './library-row';
 import { MoveDialog } from './move-dialog';
 import { ShareDialog } from './share-dialog';
 import {
@@ -135,6 +128,8 @@ export interface LibraryBrowserProps {
   flags: LibraryFlags;
   /** Filters, sort and view parsed from the URL (`parseLibraryQuery`); changes are written back to the URL. */
   initialQuery?: LibraryQuery;
+  /** Server render time (ms) for "6 min ago", so server and client render the same text. */
+  now?: number;
 }
 
 /**
@@ -150,6 +145,7 @@ export function LibraryBrowser({
   batches,
   flags,
   initialQuery = DEFAULT_LIBRARY_QUERY,
+  now,
 }: LibraryBrowserProps) {
   const router = useRouter();
   const items: LibraryRowDTO[] = useMemo(
@@ -438,7 +434,7 @@ export function LibraryBrowser({
             <span className="text-caption text-ink-3">
               {isAssignment(r)
                 ? `${due(r)} · ${r.marks} marks`
-                : `${CONTENT_SOURCE_LABELS[r.source]} · ${timeAgo(r.createdAt)}`}
+                : `${CONTENT_SOURCE_LABELS[r.source]} · ${timeAgo(r.createdAt, now)}`}
             </span>
           </button>
         </Card>
@@ -978,7 +974,7 @@ export function LibraryBrowser({
                 )}
               </section>
               <p className="text-caption text-ink-3">
-                {CONTENT_SOURCE_LABELS[open.source]} · {timeAgo(open.createdAt)}
+                {CONTENT_SOURCE_LABELS[open.source]} · {timeAgo(open.createdAt, now)}
               </p>
             </SheetBody>
             <SheetFooter>

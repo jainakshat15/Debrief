@@ -12,6 +12,11 @@ import { parseLibraryQuery } from '@/features/content_library/lib/library-query'
 
 export const metadata: Metadata = { title: 'Content library' };
 
+/** Request time for relative dates ("6 min ago"); read after the request's dynamic data, as Next requires. */
+function renderedAt(): number {
+  return Date.now();
+}
+
 export default function LibraryRoute({ searchParams }: PageProps<'/teach/library'>) {
   return (
     <Suspense fallback={<SkeletonPage label="Loading your library" />}>
@@ -51,6 +56,7 @@ async function LibraryPage({ searchParams }: { searchParams: PageProps<'/teach/l
         batches={batches}
         flags={flags}
         initialQuery={initialQuery}
+        now={renderedAt()}
       />
     </Page>
   );

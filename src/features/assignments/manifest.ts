@@ -33,6 +33,13 @@ export const manifest = {
   },
   classTabs: [
     {
+      id: 'assignments.submissions',
+      label: 'Submissions',
+      order: 45,
+      audience: 'teacher',
+      component: () => import('./class-tab-teacher.contribution'),
+    },
+    {
       id: 'assignments.assignments-student',
       label: 'Assignments',
       order: 45,

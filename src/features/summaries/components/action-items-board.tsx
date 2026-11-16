@@ -158,7 +158,7 @@ function ItemRow({ item, timeZone, extra }: { item: ActionItemView; timeZone: st
         )}
       </div>
       <IconButton
-        label="Remove"
+        label={`Remove “${item.text}”`}
         icon={<X />}
         variant="ghost"
         size="sm"
