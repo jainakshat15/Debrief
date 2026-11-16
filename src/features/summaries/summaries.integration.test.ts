@@ -213,3 +213,42 @@ describe('gating and tenancy', () => {
     expect(s?.publishedAt).not.toBeNull(); // data is kept
   });
 });
+
+describe('regenerating a published summary (review #10)', () => {
+  it('students keep the published version while it regenerates and after a failed run; a second run is refused', async () => {
+    const { cls, teacher, aarav } = await processedClass();
+    actAs(teacher.user, { workspace: teacher.orgId });
+    const review = await submitReviewAction({
+      classId: cls.id,
+      mode: 'auto',
+      topics: [],
+      notes: '',
+      sections: { summary: true, recording: true, todos: true, content: false, qa: true },
+      contentTypes: [],
+      difficulty: 'mixed',
+    });
+    expect(review.ok).toBe(true);
+    await drainAll();
+    actAs(teacher.user, { workspace: teacher.orgId });
+    expect((await publishSummaryAction({ classId: cls.id, batchIds: [] })).ok).toBe(true);
+
+    // A regeneration is queued (not yet run): students still see the published summary.
+    registerAiFixture('summaries.tldr', () => {
+      throw new Error('model down');
+    });
+    actAs(teacher.user, { workspace: teacher.orgId });
+    expect((await regenerateAction({ classId: cls.id, section: 'tldr' })).ok).toBe(true);
+    actAs(teacher.user, { workspace: teacher.orgId });
+    expect(await regenerateAction({ classId: cls.id, section: 'tldr' })).toMatchObject({ ok: false, error: { code: 'CONFLICT' } });
+    actAs(aarav.user);
+    expect(await getStudentSummary(await getStudentContext(), cls.id)).toMatchObject({ status: 'ready', tldr: SUMMARY.tldr });
+
+    // The run fails: the summary goes back to ready (error noted) and stays visible.
+    await drainAll();
+    const [row] = await getDb().select().from(classSummaries).where(eq(classSummaries.classId, cls.id));
+    expect(row).toMatchObject({ status: 'ready', tldr: SUMMARY.tldr });
+    expect(row?.error).toBeTruthy();
+    actAs(aarav.user);
+    expect((await getStudentSummary(await getStudentContext(), cls.id)).status).toBe('ready');
+  });
+});

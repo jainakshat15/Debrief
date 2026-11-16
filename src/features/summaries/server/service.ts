@@ -393,10 +393,13 @@ export async function regenerate(ctx: TeacherContext, input: { classId: string; 
     throw new AppError('CONFLICT', { message: 'The summary is being written. Try again in a moment.' });
   }
   if (input.section !== 'all' && input.section !== 'tldr' && !(await topicsOf(cls.id)).some((t) => t.id === input.section)) throw notFound('Topic');
-  await getDb()
+  // Compare-and-set: two clicks (or two teachers) can't start two runs.
+  const claimed = await getDb()
     .update(classSummaries)
     .set({ status: 'generating', generatingSection: input.section, error: null })
-    .where(eq(classSummaries.classId, cls.id));
+    .where(and(eq(classSummaries.classId, cls.id), inArray(classSummaries.status, ['ready', 'failed'])))
+    .returning({ id: classSummaries.classId });
+  if (!claimed.length) throw new AppError('CONFLICT', { message: 'The summary is being written. Try again in a moment.' });
   await enqueue(
     'summaries.generate',
     { classId: cls.id, section: input.section, requestedBy: ctx.userId },
@@ -595,9 +598,11 @@ export async function getStudentSummary(ctx: StudentContext, classId: string): P
   const { cls, studentId, batchIds } = await loadStudentClass(ctx, classId, 'summaries');
   const summary = await summaryOf(cls.id);
   const sections = sectionsOf(cls.sections);
+  // While a published summary is regenerated (or after a failed regeneration) students keep the published version:
+  // runs write their result in one transaction, so the stored content is always a complete version.
   const published =
     !!summary?.publishedAt &&
-    summary.status === 'ready' &&
+    (summary.status === 'ready' || (summary.status !== 'pending' && !!summary.tldr)) &&
     cls.status === 'ready' &&
     sections.summary &&
     (summary.audienceBatchIds.length === 0 || summary.audienceBatchIds.some((b) => batchIds.includes(b)));
