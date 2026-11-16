@@ -94,8 +94,10 @@ export default defineConfig({
   webServer: external
     ? undefined
     : {
-        // Build → seed the fresh data directory → start the production server.
-        command: [...build, 'npm run db:seed', 'npm start'].join(' && '),
+        // Build → seed the fresh data directory → start the production server. The server keeps idle connections
+        // longer than Playwright's request client does, so a reused keep-alive socket is never closed mid-request
+        // (Node's 5 s default caused rare ECONNRESETs in polling specs).
+        command: [...build, 'npm run db:seed', 'npm start -- --keepAliveTimeout 75000'].join(' && '),
         url: `${baseURL}/api/health`,
         timeout: 600_000,
         reuseExistingServer: false,

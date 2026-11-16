@@ -41,9 +41,10 @@ test.describe('notifications', () => {
     await teacher.getByRole('textbox', { name: 'Write a message' }).press('Enter');
     await expect
       .poll(async () => {
-        const data = (await (await student.request.get('/api/notifications/bell')).json()).data as {
-          items: { title: string }[];
-        };
+        // A dropped connection is "not yet", not a failure: the poll asks again.
+        const res = await student.request.get('/api/notifications/bell').catch(() => null);
+        if (!res?.ok()) return false;
+        const data = (await res.json()).data as { items: { title: string }[] };
         return data.items.some((i) => i.title.includes('Priya Sharma'));
       })
       .toBe(true);
