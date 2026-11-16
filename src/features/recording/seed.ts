@@ -1,4 +1,4 @@
-import { participants, recordings, transcriptSegments } from '@/db/schema';
+import { participants, recordings, speakerTurns, transcriptSegments } from '@/db/schema';
 import { enqueue } from '@/lib/jobs';
 import type { FeatureSeed } from '@/lib/seed/types';
 import { SEED_PRESENCE, SEED_TRANSCRIPTS } from './seed-data';
@@ -135,6 +135,26 @@ export const seed: FeatureSeed = async ({ db, world, log }) => {
         };
       }),
     );
+    // Speaker timeline ("Who talked when"): bot recordings get turns as Recall reports them — the teacher talks
+    // until the next person starts (with short pauses every couple of minutes), students for their line plus a
+    // quick follow-up now and then. Uploads have no timeline (lanes come from the transcript).
+    if (!upload) {
+      const turns: { participantId: string | null; startSec: number; endSec: number }[] = [];
+      script.lines.forEach((l, i) => {
+        const nextT = script.lines[i + 1]?.t ?? script.durationSec;
+        const pid = idOf(l.s);
+        if (l.s === 'host') {
+          for (let s = l.t; s < nextT - 2; s += 150) turns.push({ participantId: pid, startSec: s, endSec: Math.min(nextT - 2, s + 138) });
+        } else {
+          const end = Math.min(nextT - 1, l.t + Math.max(6, l.text.split(' ').length * 0.45));
+          turns.push({ participantId: pid, startSec: l.t, endSec: end });
+          if (i % 2 === 0 && nextT - l.t > 40) turns.push({ participantId: pid, startSec: l.t + 30, endSec: l.t + 36 });
+        }
+      });
+      await db.insert(speakerTurns).values(
+        turns.map((t) => ({ orgId: c.orgId, recordingId: rec.id, classId: c.classId, ...t })),
+      );
+    }
   }
   // Keep the bot reconcile loop running in the app (it picks up new classes the scheduler missed).
   const slot = Math.floor(Date.now() / (15 * 60_000));

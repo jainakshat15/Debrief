@@ -218,7 +218,19 @@ export const seed: FeatureSeed = async ({ db, world, log }) => {
       ...s.studentTodos.map((text) => ({ audience: 'student' as const, text })),
     ];
     if (items.length) {
-      await db.insert(classActionItems).values(items.map((it, i) => ({ orgId: c.orgId, classId: c.classId, audience: it.audience, text: it.text, position: i, source: 'ai' as const })));
+      // The first student to-do is due before the next class (shown in the student's due-date strip).
+      const firstTodo = items.findIndex((it) => it.audience === 'student');
+      await db.insert(classActionItems).values(
+        items.map((it, i) => ({
+          orgId: c.orgId,
+          classId: c.classId,
+          audience: it.audience,
+          text: it.text,
+          position: i,
+          source: 'ai' as const,
+          dueAt: i === firstTodo ? new Date(Date.now() + 2 * 86_400_000 + 3 * 3_600_000) : null,
+        })),
+      );
     }
     if (c.key === 'graphs-1') {
       await db.insert(classSummaryVersions).values({

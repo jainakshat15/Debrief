@@ -1,4 +1,5 @@
-import { classQuestionReplies, classQuestions } from '@/db/schema';
+import { eq } from 'drizzle-orm';
+import { classQuestionReplies, classQuestions, transcriptComments, transcriptSegments } from '@/db/schema';
 import type { FeatureSeed } from '@/lib/seed/types';
 
 /**
@@ -51,4 +52,51 @@ export const seed: FeatureSeed = async ({ db, world, log }) => {
     n++;
   }
   log(`${n} questions about moments in the Graphs class`);
+
+  // Transcript comment threads (shared with the class): Priya flags the visited-set bug, Rohan replies; Diya asks for
+  // a negative-edge example and Priya answers.
+  const lines = await db
+    .select({ id: transcriptSegments.id, startSec: transcriptSegments.startSec })
+    .from(transcriptSegments)
+    .where(eq(transcriptSegments.classId, cls.classId));
+  const lineAt = (t: number) => lines.find((l) => Math.round(l.startSec) === t);
+  const threads: { t: number; posts: { by: string; text: string; ago: number }[] }[] = [
+    {
+      t: 610,
+      posts: [
+        { by: 'priya', text: 'This bug cost marks in last year’s mid-term. Re-read this part before Thursday.', ago: 3 },
+        { by: 'rohan', text: 'I had exactly this in the lab: my BFS pushed the same node four times.', ago: 4 },
+      ],
+    },
+    {
+      t: 2700,
+      posts: [
+        { by: 'diya', text: 'Is there a small example where Dijkstra goes wrong with a negative edge?', ago: 5 },
+        { by: 'priya', text: 'Try A→B 2, A→C 5, C→B −4 by hand. Dijkstra finalises B at 2, but A→C→B costs 1.', ago: 6 },
+      ],
+    },
+  ];
+  let c = 0;
+  for (const th of threads) {
+    const line = lineAt(th.t);
+    if (!line) continue;
+    for (const p of th.posts) {
+      const teacher = p.by === 'priya';
+      const s = teacher ? null : student(p.by);
+      if (!teacher && !s?.rosterIds[cls.orgId]) continue;
+      await db.insert(transcriptComments).values({
+        orgId: cls.orgId,
+        classId: cls.classId,
+        segmentId: line.id,
+        atSec: line.startSec,
+        authorId: teacher ? priya.userId : (s?.userId ?? null),
+        authorRole: teacher ? 'teacher' : 'student',
+        studentId: teacher ? null : (s?.rosterIds[cls.orgId] ?? null),
+        body: p.text,
+        createdAt: new Date(base + p.ago * hour),
+      });
+      c++;
+    }
+  }
+  log(`${c} comments on the Graphs class transcript`);
 };
