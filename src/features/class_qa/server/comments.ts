@@ -43,17 +43,18 @@ type Viewer = { userId: string; teacher: boolean };
 
 async function loadComments(classId: string, viewer: Viewer): Promise<CommentView[]> {
   const rows = await getDb()
-    .select({ c: transcriptComments, author: users.name })
+    .select({ c: transcriptComments, user: users.name, rostered: students.name })
     .from(transcriptComments)
     .leftJoin(users, eq(users.id, transcriptComments.authorId))
+    .leftJoin(students, eq(students.id, transcriptComments.studentId))
     .where(eq(transcriptComments.classId, classId))
     .orderBy(asc(transcriptComments.atSec), asc(transcriptComments.createdAt));
-  return rows.map(({ c, author }) => ({
+  return rows.map(({ c, user, rostered }) => ({
     id: c.id,
     segmentId: c.segmentId,
     atSec: c.atSec,
     body: c.body,
-    author: author ?? (c.authorRole === 'teacher' ? 'Teacher' : 'Student'),
+    author: rostered ?? user ?? (c.authorRole === 'teacher' ? 'Teacher' : 'Student'),
     byTeacher: c.authorRole === 'teacher',
     mine: c.authorId === viewer.userId,
     canDelete: c.authorId === viewer.userId || viewer.teacher,

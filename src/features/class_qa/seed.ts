@@ -53,7 +53,7 @@ export const seed: FeatureSeed = async ({ db, world, log }) => {
   }
   log(`${n} questions about moments in the Graphs class`);
 
-  // Transcript comment threads (shared with the class): Priya flags the visited-set bug, Rohan replies; Diya asks for
+  // Transcript comment threads (shared with the class): Priya flags the visited-set bug, Kabir replies; Sneha asks for
   // a negative-edge example and Priya answers.
   const lines = await db
     .select({ id: transcriptSegments.id, startSec: transcriptSegments.startSec })
@@ -65,13 +65,13 @@ export const seed: FeatureSeed = async ({ db, world, log }) => {
       t: 610,
       posts: [
         { by: 'priya', text: 'This bug cost marks in last year’s mid-term. Re-read this part before Thursday.', ago: 3 },
-        { by: 'rohan', text: 'I had exactly this in the lab: my BFS pushed the same node four times.', ago: 4 },
+        { by: 'kabir', text: 'I had exactly this in the lab: my BFS pushed the same node four times.', ago: 4 },
       ],
     },
     {
       t: 2700,
       posts: [
-        { by: 'diya', text: 'Is there a small example where Dijkstra goes wrong with a negative edge?', ago: 5 },
+        { by: 'sneha', text: 'Is there a small example where Dijkstra goes wrong with a negative edge?', ago: 5 },
         { by: 'priya', text: 'Try A→B 2, A→C 5, C→B −4 by hand. Dijkstra finalises B at 2, but A→C→B costs 1.', ago: 6 },
       ],
     },

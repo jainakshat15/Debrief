@@ -93,5 +93,5 @@ export async function studentDueItems(ctx: StudentContext, classId: string): Pro
       out.push({ kind: 'todo', id: t.id, title: t.text, dueAt: (t.dueAt as Date).toISOString(), done: !!t.doneAt, href: null });
     }
   }
-  return out.sort((a, b) => a.dueAt.localeCompare(b.dueAt));
+  return out.sort((a, b) => Number(a.done) - Number(b.done) || a.dueAt.localeCompare(b.dueAt));
 }
