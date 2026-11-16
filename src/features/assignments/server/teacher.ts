@@ -278,12 +278,20 @@ export async function deleteAssignment(ctx: TeacherContext, id: string) {
   await track(ctx, 'assignments.deleted');
 }
 
-export async function remindStudents(ctx: TeacherContext, id: string) {
+/**
+ * Reminds students who still owe the work: everyone (`studentIds` omitted), or the given students (one row's
+ * "Remind", or the class grid's "Remind N"). At most once per student per day.
+ */
+export async function remindStudents(ctx: TeacherContext, id: string, studentIds?: readonly string[]) {
   requireFeature(ctx, 'assignments');
   const a = await loadOwnAssignment(ctx, id);
   if (a.status !== 'published') throw conflict('Only shared, open assignments can send reminders.');
-  const result = await sendReminders(ctx.orgId, id, { timeZone: ctx.timeZone });
-  await track(ctx, 'assignments.reminded', { students: result.reminded });
+  if (studentIds) {
+    const roster = new Set((await assignedStudents(ctx.orgId, a.id)).map((s) => s.id));
+    if (studentIds.some((s) => !roster.has(s))) throw notFound('Student');
+  }
+  const result = await sendReminders(ctx.orgId, id, { timeZone: ctx.timeZone, studentIds });
+  await track(ctx, 'assignments.reminded', { students: result.reminded, picked: studentIds?.length ?? null });
   return result;
 }
 

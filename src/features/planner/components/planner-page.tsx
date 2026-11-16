@@ -10,6 +10,7 @@ import { toDateKey } from '@/lib/dates';
 import { isAppError } from '@/lib/errors';
 import { isEnabled } from '@/lib/features';
 import { FEATURE_CATALOG } from '@/lib/features/catalog';
+import { planMaterialOptions } from '../server/material';
 import { checkPlanRows, getPlan, listHolidays, listPlans } from '../server/service';
 import { PlannerEditor } from './planner-editor';
 
@@ -47,11 +48,12 @@ export async function PlannerPage({
         />
       </Page>
     );
-  const [plans, options, syllabus, holidays] = await Promise.all([
+  const [plans, options, syllabus, holidays, materials] = await Promise.all([
     listPlans(ctx),
     scheduleFormOptions(ctx),
     getSyllabusPickerData(ctx),
     listHolidays(ctx),
+    planMaterialOptions(ctx),
   ]);
   const chosen = planId ?? (isNew ? undefined : plans[0]?.id);
   let plan = null;
@@ -69,7 +71,18 @@ export async function PlannerPage({
       <PlannerEditor
         data={{
           plans,
-          plan: plan ? { id: plan.id, name: plan.name, meetingUrl: plan.meetingUrl, rows: plan.rows } : null,
+          plan: plan
+            ? {
+                id: plan.id,
+                name: plan.name,
+                meetingPlatform: plan.meetingPlatform,
+                meetingUrl: plan.meetingUrl,
+                rows: plan.rows,
+                materials: plan.materials,
+              }
+            : null,
+          materials,
+          orgId: ctx.orgId,
           checks,
           batches: options.batches.map((b) => ({ id: b.id, name: b.name, studentIds: b.studentIds })),
           students: options.students.map((s) => ({ id: s.id, name: s.name })),

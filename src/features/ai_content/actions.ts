@@ -3,7 +3,14 @@
 import { z } from 'zod';
 import { defineAction } from '@/lib/actions';
 import { zId } from '@/lib/validation';
-import { draftQuestionsSchema, refineSchema, regenerateQuestionSchema, startGenerationSchema } from './schemas';
+import {
+  draftAssignmentSchema,
+  draftQuestionsSchema,
+  refineSchema,
+  regenerateQuestionSchema,
+  startGenerationSchema,
+} from './schemas';
+import { draftAssignment } from './server/draft-assignment';
 import {
   draftQuizQuestions,
   getGenerationStatus,
@@ -56,6 +63,15 @@ export const regenerateQuestionAction = defineAction({
   feature: 'ai_content',
   input: regenerateQuestionSchema,
   handler: (input, ctx) => regenerateQuestion(ctx, input),
+});
+
+/** "Draft with AI" in the assignment form: returns a draft (nothing saved). */
+export const draftAssignmentAction = defineAction({
+  name: 'ai_content.draftAssignment',
+  auth: 'teacher',
+  feature: 'ai_content',
+  input: draftAssignmentSchema,
+  handler: (input, ctx) => draftAssignment(ctx, input),
 });
 
 export const refineAction = defineAction({

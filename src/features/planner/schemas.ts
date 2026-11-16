@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { meetingLinkProblem } from './lib/platform';
+import { PLAN_PLATFORMS } from './types';
 
 const dateKey = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Pick a date.');
 const timeOfDay = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Pick a time.');
@@ -16,6 +18,7 @@ export const planRowSchema = z.object({
   batchIds: z.array(z.string().min(1)).max(20),
   studentIds: z.array(z.string().min(1)).max(500),
   note: z.string().trim().max(2000).nullable(),
+  materialItemId: z.string().min(1).nullable().optional(),
   classId: z.string().min(1).nullable(),
 });
 
@@ -39,17 +42,19 @@ export type FillFromChapterInput = z.input<typeof fillFromChapterSchema>;
 
 export const checkRowsSchema = z.object({ rows: z.array(planRowSchema).max(500) });
 
-export const savePlanSchema = z.object({
-  planId: z.string().min(1).optional(),
-  name: z.string().trim().min(1, 'Name the plan.').max(120),
-  meetingUrl: z
-    .string()
-    .trim()
-    .max(2000)
-    .refine((v) => v === '' || /^https:\/\/\S+$/i.test(v), 'Paste a full https:// meeting link.')
-    .optional(),
-  rows: z.array(planRowSchema).max(500),
-});
+export const savePlanSchema = z
+  .object({
+    planId: z.string().min(1).optional(),
+    name: z.string().trim().min(1, 'Name the plan.').max(120),
+    /** Video platform of the plan's classes (the link must be one of its meeting links; "other" = any https link). */
+    meetingPlatform: z.enum(PLAN_PLATFORMS).optional(),
+    meetingUrl: z.string().trim().max(2000).optional(),
+    rows: z.array(planRowSchema).max(500),
+  })
+  .superRefine((v, ctx) => {
+    const problem = meetingLinkProblem(v.meetingPlatform ?? 'other', v.meetingUrl ?? '');
+    if (problem) ctx.addIssue({ code: 'custom', path: ['meetingUrl'], message: problem });
+  });
 export type SavePlanInput = z.input<typeof savePlanSchema>;
 
 export const schedulePlanSchema = z.object({
@@ -79,4 +84,10 @@ export const aiPlanSchema = z.object({
     )
     .min(1)
     .max(60),
+});
+
+/** Upload a file as a row's pre-class material: the uploaded file becomes a (draft) content library item. */
+export const createPlanMaterialSchema = z.object({
+  fileId: z.string().min(1),
+  title: z.string().trim().min(1, 'Name the file.').max(200),
 });

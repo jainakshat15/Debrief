@@ -106,19 +106,48 @@ export function AssignmentActions({
   );
 }
 
-/** "Remind N students": reminds everyone who hasn't handed in (or has work returned). */
-export function RemindButton({ id, owing, size = 'sm' }: { id: string; owing: number; size?: 'sm' | 'md' }) {
+/**
+ * "Remind N students": reminds everyone who hasn't handed in (or has work returned), or only `studentIds` (a row's
+ * "Remind", the class grid's "Remind N"). Students already reminded today are skipped by the server.
+ */
+export function RemindButton({
+  id,
+  owing,
+  size = 'sm',
+  studentIds,
+  label,
+  variant = 'secondary',
+  accessibleLabel,
+}: {
+  id: string;
+  owing: number;
+  size?: 'sm' | 'md';
+  studentIds?: string[];
+  label?: string;
+  variant?: 'secondary' | 'ghost';
+  accessibleLabel?: string;
+}) {
   const router = useRouter();
   const remind = useAction(remindStudentsAction, {
     onSuccess: (d) => {
-      if (d.reminded === 0) {
+      if (d.reminded > 0) {
+        toast.success(
+          `Reminder sent to ${plural(d.reminded, 'student')}${
+            d.alreadyReminded ? ` (${d.alreadyReminded} already reminded today)` : ''
+          }`,
+        );
+      } else if (d.alreadyReminded) {
+        toast.info(
+          d.alreadyReminded === 1 && studentIds?.length === 1
+            ? 'Already reminded today. You can remind them again tomorrow.'
+            : `Already reminded today: ${plural(d.alreadyReminded, 'student')}. Try again tomorrow.`,
+        );
+      } else {
         toast.info(
           d.owing
             ? 'Nobody could be reminded in the app yet: these students haven’t joined the student portal.'
             : 'Everyone has handed in.',
         );
-      } else {
-        toast.success(`Reminder sent to ${plural(d.reminded, 'student')}`);
       }
       router.refresh();
     },
@@ -127,12 +156,13 @@ export function RemindButton({ id, owing, size = 'sm' }: { id: string; owing: nu
   return (
     <Button
       size={size}
-      variant="secondary"
+      variant={variant}
       iconLeft={<BellRing aria-hidden />}
       loading={remind.isPending}
-      onClick={() => void remind.execute({ assignmentId: id })}
+      aria-label={accessibleLabel}
+      onClick={() => void remind.execute({ assignmentId: id, studentIds })}
     >
-      Remind {plural(owing, 'student')}
+      {label ?? `Remind ${plural(owing, 'student')}`}
     </Button>
   );
 }

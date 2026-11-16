@@ -124,3 +124,44 @@ export const aiPracticeSchema = z.object({
     .array(z.object({ prompt: z.string(), hint: z.string().nullable(), solution: z.string().nullable() }))
     .min(1),
 });
+
+// ---------------------------------------------------------------- assignment drafts (assignment form "Draft with AI")
+
+/** What kind of work the drafted assignment asks for. */
+export const ASSIGNMENT_DRAFT_KINDS = {
+  practice: 'Practice problems',
+  written: 'Written answer',
+  project: 'Small project',
+} as const;
+export type AssignmentDraftKind = keyof typeof ASSIGNMENT_DRAFT_KINDS;
+
+export const draftAssignmentSchema = z
+  .object({
+    classId: id('cls').nullable().optional(),
+    topicIds: z.array(id('top')).max(30).default([]),
+    difficulty: z.enum(['easy', 'medium', 'hard', 'mixed']).nullable().optional(),
+    kind: z.enum(['practice', 'written', 'project']).default('practice'),
+    /** Marks the teacher already set; the draft keeps them (absent or 0 = the AI suggests). */
+    marks: z.number().int().min(0).max(1000).optional(),
+  })
+  .superRefine((v, ctx) => {
+    if (!v.classId && v.topicIds.length === 0) {
+      ctx.addIssue({ code: 'custom', path: ['topicIds'], message: 'Pick a class or at least one topic first' });
+    }
+  });
+export type DraftAssignmentInput = z.input<typeof draftAssignmentSchema>;
+
+export const aiAssignmentSchema = z.object({
+  title: z.string(),
+  instructions: z.string(),
+  marks: z.number(),
+  rubric: z.array(z.object({ label: z.string(), points: z.number() })),
+});
+
+export interface AssignmentDraft {
+  title: string;
+  instructions: string;
+  marks: number;
+  /** Suggested rubric; its points add up to `marks`. Empty when the AI gave none we could use. */
+  rubric: { label: string; points: number }[];
+}

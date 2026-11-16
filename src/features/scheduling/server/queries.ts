@@ -34,6 +34,8 @@ export interface ClassSummary {
   description: string | null;
   status: ClassStatus;
   phase: ClassPhase;
+  /** The start time is still ahead ("Start class now" can move it). */
+  notStarted: boolean;
   startsAt: Date;
   durationMin: number;
   timeZone: string;
@@ -140,6 +142,7 @@ export async function hydrateClasses(rows: ClassRow[], db: Db = getDb(), now = n
     description: r.description,
     status: r.status,
     phase: classPhase(r.status, r.startsAt, r.durationMin, now),
+    notStarted: r.startsAt.getTime() > now.getTime(),
     startsAt: r.startsAt,
     durationMin: r.durationMin,
     timeZone: r.timeZone,

@@ -3,7 +3,15 @@
 import { refresh } from 'next/cache';
 import { z } from 'zod';
 import { defineAction } from '@/lib/actions';
-import { checkRowsSchema, fillFromChapterSchema, holidaySchema, savePlanSchema, schedulePlanSchema } from './schemas';
+import {
+  checkRowsSchema,
+  createPlanMaterialSchema,
+  fillFromChapterSchema,
+  holidaySchema,
+  savePlanSchema,
+  schedulePlanSchema,
+} from './schemas';
+import { createPlanMaterial } from './server/material';
 import {
   addHoliday,
   archivePlan,
@@ -89,4 +97,13 @@ export const removeHolidayAction = defineAction({
     refresh();
     return r;
   },
+});
+
+/** "Attach file" on a plan row: turns an uploaded file into a draft library item (needs `content_library` too). */
+export const createPlanMaterialAction = defineAction({
+  name: 'planner.createMaterial',
+  feature: 'planner',
+  auth: 'teacher',
+  input: createPlanMaterialSchema,
+  handler: async (input, ctx) => createPlanMaterial(ctx, input),
 });

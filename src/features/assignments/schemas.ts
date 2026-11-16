@@ -95,6 +95,11 @@ export const saveAssignmentInput = z.object({
 
 export const assignmentIdInput = z.object({ assignmentId: zId('asg') });
 
+/** Remind everyone who still owes the work, or only these students (per-row / per-column Remind). */
+export const remindInput = assignmentIdInput.extend({
+  studentIds: z.array(zId('stu')).min(1).max(500).optional(),
+});
+
 export const extendDeadlineInput = z.object({
   assignmentId: zId('asg'),
   studentId: zId('stu'),

@@ -127,6 +127,16 @@ cancel: in-app notification (`notify`, feature `scheduling`, suppressed when `no
 holders and an email (`platform.send_email`, idempotent per class + start + student) for everyone on the roster.
 Students RSVP ("Going" / "Can't make it"); a reschedule resets replies to "Awaiting reply".
 
+## Start class now
+
+`startClassNow(ctx, { classId, notifyStudents })` (action `startClassNowAction`, button on an upcoming class that hasn't
+started): moves `startsAt` to now (same length) and keeps the status `scheduled` — the recording bot's webhooks move it
+through `CLASS_TRANSITIONS` as usual; re-queues the class jobs (old reminders go stale, auto-complete follows the new
+end); queues `recording.schedule-bot` through `syncRecordingBots` (the bot joins now when recording is on and the link
+is joinable; the job runs as the class's teacher and removes the pending bot when they lost access); tells invited
+students (`scheduling.started`, in-app + email). CONFLICT when not scheduled or already started. Tests:
+`server/start-now.test.ts`. E2E: `tests/e2e/parity-b-classes.spec.ts`.
+
 ## Jobs
 
 | Job | When | Does |

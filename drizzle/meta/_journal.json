@@ -15,6 +15,13 @@
       "when": 1794683950775,
       "tag": "0001_phase2",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1794826314294,
+      "tag": "0002_loving_nocturne",
+      "breakpoints": true
     }
   ]
 }

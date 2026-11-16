@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { CalendarClock, CalendarPlus, MoreHorizontal, Pencil, XCircle } from 'lucide-react';
+import { CalendarClock, CalendarPlus, MoreHorizontal, Pencil, Play, XCircle } from 'lucide-react';
 import {
   Alert,
   Button,
@@ -31,7 +31,7 @@ import {
 } from '@/components/ui';
 import { toast } from '@/components/ui/toast';
 import { SubjectChapterPicker, TopicPicker, type PickerSubject } from '@/features/syllabus/client';
-import { cancelClassAction, rescheduleClassAction, updateClassAction } from '../actions';
+import { cancelClassAction, rescheduleClassAction, startClassNowAction, updateClassAction } from '../actions';
 import { DURATION_OPTIONS } from '../schemas';
 import { dateFromKey, keyFromDate } from './date-keys';
 
@@ -52,6 +52,10 @@ export interface ClassActionsData {
   upcoming: boolean;
   inSeries: boolean;
   googleCalendarUrl: string | null;
+  /** Upcoming and not started yet: "Start class now" moves the start to now. */
+  canStartNow: boolean;
+  /** The recording bot would join when started (recording on, bot-recorded, a link a bot can join). */
+  botWillJoin: boolean;
 }
 
 type Errors = Record<string, string | undefined>;
@@ -69,6 +73,8 @@ export function ClassActions({
   const [editOpen, setEditOpen] = useState(false);
   const [moveOpen, setMoveOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
+  const [startOpen, setStartOpen] = useState(false);
+  const [notifyOnStart, setNotifyOnStart] = useState(true);
   const [scope, setScope] = useState<'one' | 'following'>('one');
   const [notifyOnCancel, setNotifyOnCancel] = useState(true);
   const router = useRouter();
@@ -83,8 +89,17 @@ export function ClassActions({
         </Button>
       )}
       {data.upcoming && (
-        <Button variant="primary" iconLeft={<CalendarClock aria-hidden />} onClick={() => setMoveOpen(true)}>
+        <Button
+          variant={data.canStartNow ? 'secondary' : 'primary'}
+          iconLeft={<CalendarClock aria-hidden />}
+          onClick={() => setMoveOpen(true)}
+        >
           Reschedule
+        </Button>
+      )}
+      {data.canStartNow && (
+        <Button variant="primary" iconLeft={<Play aria-hidden />} onClick={() => setStartOpen(true)}>
+          Start class now
         </Button>
       )}
       <DropdownMenu>
@@ -107,6 +122,34 @@ export function ClassActions({
       </DropdownMenu>
       <EditDialog open={editOpen} onOpenChange={setEditOpen} data={data} subjects={subjects} />
       <RescheduleDialog open={moveOpen} onOpenChange={setMoveOpen} data={data} />
+      <ConfirmDialog
+        open={startOpen}
+        onOpenChange={setStartOpen}
+        title={`Start “${data.title}” now?`}
+        description={
+          <span className="grid gap-3">
+            <span>
+              The class moves to now and keeps its length.{' '}
+              {data.botWillJoin
+                ? 'The recording bot joins the meeting straight away.'
+                : 'Nothing is recorded automatically for this class.'}
+            </span>
+            <Checkbox
+              label="Tell the invited students it’s starting"
+              checked={notifyOnStart}
+              onCheckedChange={(v) => setNotifyOnStart(v === true)}
+            />
+          </span>
+        }
+        confirmLabel="Start class now"
+        cancelLabel="Not yet"
+        onConfirm={async () => {
+          const r = await startClassNowAction({ classId: data.id, notifyStudents: notifyOnStart });
+          if (!r.ok) throw new Error(r.error.message);
+          toast.success(r.data.botRequested ? 'Class started. The bot is joining.' : 'Class started.');
+          router.refresh();
+        }}
+      />
       <ConfirmDialog
         open={cancelOpen}
         onOpenChange={setCancelOpen}

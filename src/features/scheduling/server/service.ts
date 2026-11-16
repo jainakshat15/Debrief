@@ -18,7 +18,7 @@ import { conflict, forbidden, validation } from '@/lib/errors';
 import { isEnabled, requireFeature } from '@/lib/features';
 import { enqueue, sendEmailJob } from '@/lib/jobs';
 import { notify } from '@/lib/notifications';
-import { detectMeetingPlatform } from '@/lib/recall/meeting-url';
+import { detectMeetingPlatform, isSupportedMeetingUrl } from '@/lib/recall/meeting-url';
 import { track } from '@/lib/usage';
 import { clashesFor, hasBlockingClash, type Clash, type Slot } from '../lib/clash';
 import { expandWeekly, MAX_OCCURRENCES, wallClock } from '../lib/recurrence';
@@ -28,6 +28,7 @@ import type {
   CreateClassInput,
   RescheduleClassInput,
   RsvpInput,
+  StartClassNowInput,
   UpdateClassInput,
 } from '../schemas';
 import {
@@ -37,6 +38,7 @@ import {
   inviteMoreSchema,
   rescheduleClassSchema,
   rsvpSchema,
+  startClassNowSchema,
   updateClassSchema,
 } from '../schemas';
 import { enqueueClassJobs, userIdsOfStudents } from './jobs';
@@ -234,7 +236,7 @@ interface InviteFanout {
   firstStart: Date;
   timeZone: string;
   count: number;
-  kind: 'invite' | 'rescheduled' | 'cancelled';
+  kind: 'invite' | 'rescheduled' | 'cancelled' | 'started';
   db?: Db;
 }
 
@@ -249,8 +251,15 @@ async function fanOut(f: InviteFanout) {
       ? `You're invited: ${f.title}${series}`
       : f.kind === 'rescheduled'
         ? `Class moved: ${f.title}`
-        : `Class cancelled: ${f.title}${series}`;
-  const body = f.kind === 'cancelled' ? `It was planned for ${when}.` : `${when} (${f.timeZone})`;
+        : f.kind === 'started'
+          ? `Class starting now: ${f.title}`
+          : `Class cancelled: ${f.title}${series}`;
+  const body =
+    f.kind === 'cancelled'
+      ? `It was planned for ${when}.`
+      : f.kind === 'started'
+        ? 'Your teacher started the class early. Open it to join.'
+        : `${when} (${f.timeZone})`;
   const href = `/learn/classes/${f.classIds[0]}`;
   const rows = await db
     .select({ id: students.id, email: students.email, userId: students.userId })
@@ -558,6 +567,61 @@ export async function rescheduleClass(ctx: TeacherContext, raw: RescheduleClassI
   await syncRecordingBots(ctx, [row], 'changed');
   await track(ctx, 'scheduling.class_rescheduled');
   return { classId: row.id, startsAt: updated.startsAt };
+}
+
+export interface StartClassNowResult {
+  classId: string;
+  startsAt: Date;
+  /** The recording bot was asked to join now (recording on, a link a bot can join, recorded by the bot). */
+  botRequested: boolean;
+  notified: number;
+}
+
+/**
+ * "Start class now": moves an upcoming class's start to now (same length), keeps it `scheduled` (the recording bot's
+ * webhooks move it through `CLASS_TRANSITIONS` as usual), re-queues its jobs (reminders for the old time go stale;
+ * auto-complete follows the new end), asks the recording bot to join now through the usual `recording.schedule-bot`
+ * job, and tells the invited students it's starting.
+ */
+export async function startClassNow(ctx: TeacherContext, raw: StartClassNowInput): Promise<StartClassNowResult> {
+  const input = startClassNowSchema.parse(raw);
+  const db = getDb();
+  const row = await loadManageable(ctx, input.classId, db);
+  if (row.status !== 'scheduled') throw conflict('Only an upcoming class can be started.');
+  const now = new Date();
+  if (row.startsAt.getTime() <= now.getTime()) throw conflict('This class has already started.');
+  const updated = await withTransaction(async (tx) => {
+    const [u] = await tx
+      .update(classes)
+      .set({ startsAt: now })
+      .where(and(eq(classes.id, row.id), eq(classes.orgId, ctx.orgId), eq(classes.status, 'scheduled')))
+      .returning();
+    if (!u) throw conflict('The class changed at the same time. Reload and try again.');
+    await enqueueClassJobs([u], tx);
+    return u;
+  });
+  let notified = 0;
+  if (input.notifyStudents) {
+    const r = await fanOut({
+      classIds: [row.id],
+      studentIds: await inviteeIds(row.id, db),
+      orgId: ctx.orgId,
+      teacherId: row.teacherId,
+      title: row.title,
+      firstStart: updated.startsAt,
+      timeZone: row.timeZone,
+      count: 1,
+      kind: 'started',
+    });
+    notified = r.notified;
+  }
+  await syncRecordingBots(ctx, [row], 'changed');
+  const botRequested =
+    isEnabled(ctx, 'recording') &&
+    row.recordingSource === 'bot' &&
+    Boolean(row.meetingUrl && isSupportedMeetingUrl(row.meetingUrl));
+  await track(ctx, 'scheduling.class_started_early', { botRequested });
+  return { classId: row.id, startsAt: updated.startsAt, botRequested, notified };
 }
 
 export async function cancelClass(ctx: TeacherContext, raw: CancelClassInput) {

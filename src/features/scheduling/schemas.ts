@@ -74,6 +74,12 @@ export const cancelClassSchema = z.object({
 });
 export type CancelClassInput = z.input<typeof cancelClassSchema>;
 
+export const startClassNowSchema = z.object({
+  classId: z.string().min(1),
+  notifyStudents: z.boolean().default(true),
+});
+export type StartClassNowInput = z.input<typeof startClassNowSchema>;
+
 export const inviteMoreSchema = z.object({
   classId: z.string().min(1),
   studentIds: z.array(z.string().min(1)).min(1, 'Pick at least one student.').max(500),

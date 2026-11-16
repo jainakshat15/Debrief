@@ -24,6 +24,7 @@ import { DetailSkeleton } from '@/features/assignments/components/skeletons';
 import { SubmissionsTable, type SubmissionRowView } from '@/features/assignments/components/submissions-table';
 import { allowedKindsText } from '@/features/assignments/policy';
 import { teacherMaterial } from '@/features/assignments/server/material';
+import { remindedToday } from '@/features/assignments/server/reminders';
 import { timeZoneNote } from '@/features/assignments/zoned-time';
 import {
   attachmentsOf,
@@ -82,6 +83,7 @@ async function Content({ params }: { params: Params }) {
       extendedDueLabel: s?.extendedDueAt ? formatDateTime(s.extendedDueAt, tz) : null,
       extendedDueAt: s?.extendedDueAt?.toISOString() ?? null,
       regrade: Boolean(s?.regradeRequestedAt && !s.regradeResolvedAt),
+      remindedToday: remindedToday(s?.remindedAt, now, ctx.timeZone),
     }));
 
     const handedIn = d.counts.submitted + d.counts.late + d.counts.graded;
@@ -230,6 +232,7 @@ async function Content({ params }: { params: Params }) {
             marks={a.marks}
             dueAt={a.dueAt?.toISOString() ?? null}
             shared={a.status !== 'draft'}
+            canRemind={a.status === 'published'}
             timeZone={ctx.timeZone}
             timeZoneNote={timeZoneNote(ctx.timeZone, now)}
           />

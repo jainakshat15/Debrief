@@ -1,6 +1,14 @@
 import 'server-only';
 import { and, asc, desc, eq, inArray, isNull } from 'drizzle-orm';
-import { chapters, planItems, plans, subjects, teacherHolidays, topics, type PlanSettings } from '@/db/schema';
+import {
+  chapters,
+  planItems,
+  plans,
+  subjects,
+  teacherHolidays,
+  topics,
+  type PlanSettings,
+} from '@/db/schema';
 import {
   announcePreparedClasses,
   batchNameMap,
@@ -15,9 +23,10 @@ import { getDb, withTransaction } from '@/lib/db';
 import { addDays, fromZonedDateTime, toDateKey } from '@/lib/dates';
 import { getEnv } from '@/lib/env';
 import { isAppError, notFound, validation } from '@/lib/errors';
-import { requireFeature } from '@/lib/features';
+import { isEnabled, requireFeature } from '@/lib/features';
 import { track } from '@/lib/usage';
 import { checkRows, distributeTopics } from '../lib/distribute';
+import { initialPlatform } from '../lib/platform';
 import {
   aiPlanSchema,
   checkRowsSchema,
@@ -30,6 +39,7 @@ import {
   type SchedulePlanInput,
 } from '../schemas';
 import type { Holiday, PlanRow, PlanSummary, RowCheck } from '../types';
+import { assertPlanMaterial, materialTitles, shareRowMaterial } from './material';
 
 // ---------------------------------------------------------------- holidays
 
@@ -61,7 +71,11 @@ export async function removeHoliday(ctx: TeacherContext, date: string) {
   await getDb()
     .delete(teacherHolidays)
     .where(
-      and(eq(teacherHolidays.orgId, ctx.orgId), eq(teacherHolidays.teacherId, ctx.userId), eq(teacherHolidays.date, date)),
+      and(
+        eq(teacherHolidays.orgId, ctx.orgId),
+        eq(teacherHolidays.teacherId, ctx.userId),
+        eq(teacherHolidays.date, date),
+      ),
     );
   return { date };
 }
@@ -74,7 +88,8 @@ export async function checkPlanRows(ctx: TeacherContext, rows: PlanRow[]): Promi
   const parsed = checkRowsSchema.parse({ rows }).rows as PlanRow[];
   const dated = parsed.filter((r) => r.date && r.time && !r.classId);
   const holidays = new Map((await listHolidays(ctx)).map((h) => [h.date, h.label]));
-  if (dated.length === 0) return checkRows(parsed, { teacherId: ctx.userId, timeZone: ctx.timeZone, existing: [], holidays });
+  if (dated.length === 0)
+    return checkRows(parsed, { teacherId: ctx.userId, timeZone: ctx.timeZone, existing: [], holidays });
   const starts = dated.map((r) => fromZonedDateTime(r.date ?? '', r.time ?? '00:00', ctx.timeZone).getTime());
   const db = getDb();
   const existing = await slotsBetween(
@@ -105,7 +120,10 @@ function ensureOfflineFixture() {
   // Offline (fake AI): one session per topic, plus a revision class at the end.
   registerAiFixture(PLANNER_SUGGEST_TASK, (req) => {
     const prompt = req.messages.map((m) => m.content).join('\n');
-    const names = [...prompt.matchAll(/^(\d+)\. (.*)$/gm)].map((m) => ({ i: Number(m[1]) - 1, name: m[2] ?? '' }));
+    const names = [...prompt.matchAll(/^(\d+)\. (.*)$/gm)].map((m) => ({
+      i: Number(m[1]) - 1,
+      name: m[2] ?? '',
+    }));
     return {
       object: {
         sessions: [
@@ -131,7 +149,8 @@ export async function proposePlan(ctx: TeacherContext, raw: FillFromChapterInput
     .from(chapters)
     .where(and(eq(chapters.id, input.chapterId), eq(chapters.orgId, ctx.orgId), isNull(chapters.archivedAt)))
     .limit(1);
-  if (!chapter || chapter.subjectId !== input.subjectId) throw validation({ chapterId: ['Pick a chapter of this subject.'] });
+  if (!chapter || chapter.subjectId !== input.subjectId)
+    throw validation({ chapterId: ['Pick a chapter of this subject.'] });
   const [subject] = await db
     .select({ name: subjects.name })
     .from(subjects)
@@ -143,14 +162,16 @@ export async function proposePlan(ctx: TeacherContext, raw: FillFromChapterInput
     .where(and(eq(topics.chapterId, chapter.id), eq(topics.orgId, ctx.orgId), isNull(topics.archivedAt)))
     .orderBy(asc(topics.position));
   if (input.topicIds.length) topicRows = topicRows.filter((t) => input.topicIds.includes(t.id));
-  if (topicRows.length === 0) throw validation({ chapterId: ['This chapter has no topics yet. Add them on the Syllabus page.'] });
+  if (topicRows.length === 0)
+    throw validation({ chapterId: ['This chapter has no topics yet. Add them on the Syllabus page.'] });
 
-  let sessions: { id: string | null; name: string; chapterId: string | null; subjectId: string | null }[] = topicRows.map((t) => ({
-    id: t.id,
-    name: t.name,
-    chapterId: chapter.id,
-    subjectId: input.subjectId,
-  }));
+  let sessions: { id: string | null; name: string; chapterId: string | null; subjectId: string | null }[] =
+    topicRows.map((t) => ({
+      id: t.id,
+      name: t.name,
+      chapterId: chapter.id,
+      subjectId: input.subjectId,
+    }));
   if (input.useAi) {
     requireFeature(ctx, 'syllabus');
     ensureOfflineFixture();
@@ -220,6 +241,7 @@ function toRow(r: typeof planItems.$inferSelect): PlanRow {
     batchIds: r.batchIds,
     studentIds: r.studentIds,
     note: r.note,
+    materialItemId: r.contentItemId,
     classId: r.classId,
   };
 }
@@ -228,7 +250,14 @@ async function loadPlan(ctx: TeacherContext, planId: string) {
   const [plan] = await getDb()
     .select()
     .from(plans)
-    .where(and(eq(plans.id, planId), eq(plans.orgId, ctx.orgId), eq(plans.teacherId, ctx.userId), isNull(plans.archivedAt)))
+    .where(
+      and(
+        eq(plans.id, planId),
+        eq(plans.orgId, ctx.orgId),
+        eq(plans.teacherId, ctx.userId),
+        isNull(plans.archivedAt),
+      ),
+    )
     .limit(1);
   if (!plan) throw notFound('Plan');
   return plan;
@@ -246,7 +275,12 @@ export async function listPlans(ctx: TeacherContext): Promise<PlanSummary[]> {
   const items = await db
     .select({ planId: planItems.planId, date: planItems.date, classId: planItems.classId })
     .from(planItems)
-    .where(inArray(planItems.planId, rows.map((p) => p.id)));
+    .where(
+      inArray(
+        planItems.planId,
+        rows.map((p) => p.id),
+      ),
+    );
   return rows.map((p) => {
     const mine = items.filter((i) => i.planId === p.id);
     const dates = mine.flatMap((i) => (i.date ? [i.date] : [])).sort();
@@ -270,12 +304,19 @@ export async function getPlan(ctx: TeacherContext, planId: string) {
     .from(planItems)
     .where(and(eq(planItems.planId, plan.id), eq(planItems.orgId, ctx.orgId)))
     .orderBy(asc(planItems.position));
+  const rows = items.map(toRow);
   return {
     id: plan.id,
     name: plan.name,
+    meetingPlatform: initialPlatform(plan.meetingPlatform, plan.meetingUrl),
     meetingUrl: plan.meetingUrl,
     settings: plan.settings,
-    rows: items.map(toRow),
+    rows,
+    /** Titles of the attached materials (empty when `content_library` is off; the links are kept). */
+    materials: await materialTitles(
+      ctx,
+      rows.flatMap((r) => (r.materialItemId ? [r.materialItemId] : [])),
+    ),
   };
 }
 
@@ -283,14 +324,28 @@ export async function getPlan(ctx: TeacherContext, planId: string) {
 export async function savePlan(ctx: TeacherContext, raw: SavePlanInput, settings?: PlanSettings | null) {
   requireFeature(ctx, 'planner');
   const input = savePlanSchema.parse(raw);
+  const materialOn = isEnabled(ctx, 'content_library');
+  if (materialOn) {
+    await assertPlanMaterial(
+      ctx,
+      input.rows.flatMap((r) => (!r.classId && r.materialItemId ? [r.materialItemId] : [])),
+    );
+  }
+  const platform = input.meetingPlatform ? { meetingPlatform: input.meetingPlatform } : {};
+  // Ownership first, outside the transaction (one connection with PGlite).
+  if (input.planId) await loadPlan(ctx, input.planId);
   const planId = await withTransaction(async (tx) => {
     let id = input.planId;
     let existingIds = new Set<string>();
     if (id) {
-      await loadPlan(ctx, id);
       await tx
         .update(plans)
-        .set({ name: input.name, meetingUrl: input.meetingUrl || null, ...(settings ? { settings } : {}) })
+        .set({
+          name: input.name,
+          meetingUrl: input.meetingUrl || null,
+          ...platform,
+          ...(settings ? { settings } : {}),
+        })
         .where(and(eq(plans.id, id), eq(plans.orgId, ctx.orgId)));
       const current = await tx
         .select({ id: planItems.id, classId: planItems.classId })
@@ -299,7 +354,8 @@ export async function savePlan(ctx: TeacherContext, raw: SavePlanInput, settings
       existingIds = new Set(current.filter((r) => !r.classId).map((r) => r.id));
       const keep = new Set(input.rows.flatMap((r) => (r.id ? [r.id] : [])));
       const drop = [...existingIds].filter((x) => !keep.has(x));
-      if (drop.length) await tx.delete(planItems).where(and(eq(planItems.planId, id), inArray(planItems.id, drop)));
+      if (drop.length)
+        await tx.delete(planItems).where(and(eq(planItems.planId, id), inArray(planItems.id, drop)));
     } else {
       const [row] = await tx
         .insert(plans)
@@ -308,6 +364,7 @@ export async function savePlan(ctx: TeacherContext, raw: SavePlanInput, settings
           teacherId: ctx.userId,
           name: input.name,
           meetingUrl: input.meetingUrl || null,
+          ...platform,
           timeZone: ctx.timeZone,
           settings: settings ?? null,
         })
@@ -318,7 +375,11 @@ export async function savePlan(ctx: TeacherContext, raw: SavePlanInput, settings
     for (const [position, r] of input.rows.entries()) {
       if (r.classId) {
         // Scheduled rows only keep their place in the table.
-        if (r.id) await tx.update(planItems).set({ position }).where(and(eq(planItems.id, r.id), eq(planItems.planId, id)));
+        if (r.id)
+          await tx
+            .update(planItems)
+            .set({ position })
+            .where(and(eq(planItems.id, r.id), eq(planItems.planId, id)));
         continue;
       }
       const values = {
@@ -333,9 +394,14 @@ export async function savePlan(ctx: TeacherContext, raw: SavePlanInput, settings
         batchIds: r.batchIds,
         studentIds: r.studentIds,
         note: r.note,
+        // Off means kept: without the content library the stored material link is left alone.
+        ...(materialOn ? { contentItemId: r.materialItemId ?? null } : {}),
       };
       if (r.id && existingIds.has(r.id))
-        await tx.update(planItems).set(values).where(and(eq(planItems.id, r.id), eq(planItems.planId, id)));
+        await tx
+          .update(planItems)
+          .set(values)
+          .where(and(eq(planItems.id, r.id), eq(planItems.planId, id)));
       else await tx.insert(planItems).values({ ...values, planId: id, orgId: ctx.orgId });
     }
     return id;
@@ -347,7 +413,10 @@ export async function savePlan(ctx: TeacherContext, raw: SavePlanInput, settings
 export async function archivePlan(ctx: TeacherContext, planId: string) {
   requireFeature(ctx, 'planner');
   const plan = await loadPlan(ctx, planId);
-  await getDb().update(plans).set({ archivedAt: new Date() }).where(and(eq(plans.id, plan.id), eq(plans.orgId, ctx.orgId)));
+  await getDb()
+    .update(plans)
+    .set({ archivedAt: new Date() })
+    .where(and(eq(plans.id, plan.id), eq(plans.orgId, ctx.orgId)));
   return { planId: plan.id };
 }
 
@@ -355,6 +424,8 @@ export interface SchedulePlanResult {
   scheduled: number;
   skipped: { rowId: string; title: string; reason: string }[];
   classIds: string[];
+  /** Rows whose pre-class material was shared with the new class. */
+  materialsShared: number;
 }
 
 /**
@@ -366,8 +437,11 @@ export async function schedulePlan(ctx: TeacherContext, raw: SchedulePlanInput):
   requireFeature(ctx, 'scheduling');
   const input = schedulePlanSchema.parse(raw);
   const plan = await getPlan(ctx, input.planId);
-  const wanted = plan.rows.filter((r) => !r.classId && (input.rowIds.length === 0 || (r.id && input.rowIds.includes(r.id))));
-  if (wanted.length === 0) throw validation({ rowIds: ['Nothing to schedule: every row is already scheduled.'] });
+  const wanted = plan.rows.filter(
+    (r) => !r.classId && (input.rowIds.length === 0 || (r.id && input.rowIds.includes(r.id))),
+  );
+  if (wanted.length === 0)
+    throw validation({ rowIds: ['Nothing to schedule: every row is already scheduled.'] });
   const checks = new Map((await checkPlanRows(ctx, plan.rows)).map((c) => [c.key, c]));
   const skipped: SchedulePlanResult['skipped'] = [];
   const prepared: { row: PlanRow; p: PreparedClass }[] = [];
@@ -375,7 +449,11 @@ export async function schedulePlan(ctx: TeacherContext, raw: SchedulePlanInput):
     const check = checks.get(row.key);
     const block = check?.problems.find((p) => p.severity === 'block');
     if (block || !row.date || !row.time) {
-      skipped.push({ rowId: row.key, title: row.title || 'Untitled', reason: block?.message ?? 'Pick a date and time.' });
+      skipped.push({
+        rowId: row.key,
+        title: row.title || 'Untitled',
+        reason: block?.message ?? 'Pick a date and time.',
+      });
       continue;
     }
     try {
@@ -414,14 +492,25 @@ export async function schedulePlan(ctx: TeacherContext, raw: SchedulePlanInput):
       const { rows } = await insertPreparedClasses(tx, ctx, p, { planItemId: row.id });
       const classId = rows[0]?.id;
       if (!classId || !row.id) throw new Error('class insert failed');
-      await tx.update(planItems).set({ classId }).where(and(eq(planItems.id, row.id), eq(planItems.orgId, ctx.orgId)));
+      await tx
+        .update(planItems)
+        .set({ classId })
+        .where(and(eq(planItems.id, row.id), eq(planItems.orgId, ctx.orgId)));
       out.push({ row, p, classId });
     }
     return out;
   });
-  for (const c of created) await announcePreparedClasses(ctx, c.p, [c.classId]);
-  await track(ctx, 'planner.plan_scheduled', { scheduled: created.length, skipped: skipped.length });
-  return { scheduled: created.length, skipped, classIds: created.map((c) => c.classId) };
+  let materialsShared = 0;
+  for (const c of created) {
+    await announcePreparedClasses(ctx, c.p, [c.classId]);
+    if (await shareRowMaterial(ctx, c.row, c.classId)) materialsShared += 1;
+  }
+  await track(ctx, 'planner.plan_scheduled', {
+    scheduled: created.length,
+    skipped: skipped.length,
+    materialsShared,
+  });
+  return { scheduled: created.length, skipped, classIds: created.map((c) => c.classId), materialsShared };
 }
 
 /** Planned (unscheduled) plan rows in a window, for the calendar's dashed "planned" events. */

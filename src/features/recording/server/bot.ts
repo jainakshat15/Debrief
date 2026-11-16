@@ -226,8 +226,12 @@ export async function reconcileScheduledBot(classId: string): Promise<ScheduleOu
   }
   if (existing.status !== 'pending') return 'unchanged';
   const sameUrl = existing.meetingUrl === meetingUrl;
-  // A join time already in the past means "join now": nothing to move.
-  const sameTime = effectiveJoin === null || existing.joinAt?.getTime() === effectiveJoin.getTime();
+  // A join time already in the past means "join now": nothing to move — unless the bot is still waiting for a later
+  // time (the class was started early with "Start class now"), then it must be replaced by one that joins now.
+  const sameTime =
+    effectiveJoin === null
+      ? !existing.joinAt || existing.joinAt.getTime() <= now
+      : existing.joinAt?.getTime() === effectiveJoin.getTime();
   if (sameUrl && sameTime) return 'unchanged';
 
   const farEnough =

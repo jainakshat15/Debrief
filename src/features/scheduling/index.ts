@@ -35,6 +35,8 @@ export {
   inviteMore,
   prepareClass,
   rescheduleClass,
+  startClassNow,
+  type StartClassNowResult,
   respondToInvite,
   updateClass,
   type CreateClassResult,
@@ -48,3 +50,4 @@ export { clashesFor, hasBlockingClash, overlaps, type Clash, type ClashKind, typ
 export { addDaysToKey, expandWeekly, wallClock, weekdayOf, type Occurrence, type WeeklyRule } from './lib/recurrence';
 export { getClassTabs, pickClassTab, tabSlug, type ResolvedClassTab } from './class-tabs';
 export type { CreateClassInput } from './schemas';
+export { recordSummaryRead, SUMMARY_READ_EVENT } from './server/summary-read';

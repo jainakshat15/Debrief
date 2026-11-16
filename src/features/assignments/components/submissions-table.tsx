@@ -15,6 +15,7 @@ import {
   type ColumnDef,
 } from '@/components/ui';
 import type { WorkState } from '../policy';
+import { RemindButton } from './assignment-actions';
 import { ExtendDeadlineDialog } from './extend-deadline-dialog';
 import { WorkStateBadge } from './work-state-badge';
 
@@ -33,6 +34,8 @@ export interface SubmissionRowView {
   extendedDueLabel: string | null;
   extendedDueAt: string | null;
   regrade: boolean;
+  /** A reminder about this assignment already went to this student today. */
+  remindedToday: boolean;
 }
 
 const ORDER: Record<WorkState, number> = { late: 0, submitted: 0, returned: 1, missing: 2, assigned: 3, graded: 4 };
@@ -43,6 +46,7 @@ export function SubmissionsTable({
   marks,
   dueAt,
   shared,
+  canRemind,
   timeZone,
   timeZoneNote,
 }: {
@@ -51,6 +55,8 @@ export function SubmissionsTable({
   marks: number;
   dueAt: string | null;
   shared: boolean;
+  /** Shared and open: rows that still owe the work get "Remind". */
+  canRemind: boolean;
   /** The teacher's time zone: the extension picker works in it. */
   timeZone: string;
   timeZoneNote: string;
@@ -146,9 +152,25 @@ export function SubmissionsTable({
             </Link>
           </Button>
         ) : shared ? (
-          <Button size="sm" variant="ghost" iconLeft={<CalendarClock aria-hidden />} onClick={() => setExtendFor(r)}>
-            Extend
-          </Button>
+          <Cluster gap="xs" justify="end" wrap={false}>
+            {canRemind &&
+              (r.state === 'assigned' || r.state === 'missing' || r.state === 'returned') &&
+              (r.remindedToday ? (
+                <span className="text-caption text-ink-3">Reminded today</span>
+              ) : (
+                <RemindButton
+                  id={assignmentId}
+                  owing={1}
+                  studentIds={[r.studentId]}
+                  label="Remind"
+                  variant="ghost"
+                  accessibleLabel={`Remind ${r.name}`}
+                />
+              ))}
+            <Button size="sm" variant="ghost" iconLeft={<CalendarClock aria-hidden />} onClick={() => setExtendFor(r)}>
+              Extend
+            </Button>
+          </Cluster>
         ) : null,
     },
   ];
