@@ -134,7 +134,7 @@ Run the `app` and `worker` images (any container host: ECS, Fly, Render, Kuberne
    `prepare: false`, so transaction-mode poolers (PgBouncer, Supabase pooler, Neon pooled endpoint) work. Size
    `DB_POOL_MAX` × number of app/worker instances below the server's connection limit.
 2. **Storage** (S3 or Cloudflare R2). Create a private bucket and an access key limited to it. Set `STORAGE_PROVIDER=s3`,
-   `S3_BUCKET`, `S3_REGION` (`auto` for R2), `S3_ENDPOINT` (R2: `https://<account>.r2.cloudflarestorage.com`; unset for
+   `S3_BUCKET`, `S3_PREFIX` (folder in the bucket, default `debrief`), `S3_REGION` (`auto` for R2), `S3_ENDPOINT` (R2: `https://<account>.r2.cloudflarestorage.com`; unset for
    AWS), `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`. Browsers upload directly with presigned `PUT` URLs, so the bucket
    needs CORS:
 
@@ -161,18 +161,22 @@ Run the `app` and `worker` images (any container host: ECS, Fly, Render, Kuberne
 No long-running processes: background jobs are drained by Vercel Cron hitting `/api/cron/jobs`.
 
 1. Create managed Postgres (Neon via the Vercel marketplace, Supabase, RDS…) and an S3/R2 bucket (with the CORS above).
-2. Import the repository in Vercel (framework: Next.js; build command `npm run build`; Node 26).
+2. Import the repository in Vercel (framework: Next.js; build command `npm run build`; Node 26). `vercel.json` runs it in
+   Singapore (`sin1`), next to the database; change `regions` if the database is elsewhere.
 3. Set environment variables for Production (and Preview if used): `APP_URL`, `NEXT_PUBLIC_APP_URL`, `DATABASE_URL`,
    `BETTER_AUTH_SECRET`, `CRON_SECRET`, `OPENROUTER_API_KEY`, `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` (class recorder), `STORAGE_PROVIDER=s3` +
    `S3_*` (uploads), `RESEND_API_KEY`, `EMAIL_FROM`, and only for the meeting bot `RECALL_API_KEY`, `RECALL_REGION`,
    `RECALL_WEBHOOK_SECRET`.
-   Leave `JOBS_INLINE` unset (false for Postgres). Never use `local-fs` storage or PGlite on Vercel (no writable disk).
-4. Apply migrations before each deploy — from CI or locally:
+   Leave `JOBS_INLINE` unset (true on Vercel). Never use `local-fs` storage or PGlite on Vercel (no writable disk).
+4. Apply migrations before each deploy — from CI or locally. On a new database this also switches on the free features;
+   AI features stay off and show as "Coming soon" until an admin turns them on (Admin → Features):
    `DATABASE_URL=<production url> npm run db:migrate`.
-5. Cron: `vercel.json` schedules `/api/cron/jobs` every minute. When `CRON_SECRET` is set, Vercel sends
-   `Authorization: Bearer <CRON_SECRET>` automatically; the route rejects anything else. **Hobby plans only allow daily
-   cron jobs** — use a Pro plan, or an external scheduler (e.g. a GitHub Actions/cron service calling the route with the
-   bearer header every minute).
+5. Jobs: emails and other work run right after the request that queued them. Class reminders and retries wait for the next
+   signed-in request, and `vercel.json` runs `/api/cron/jobs` once a day (18:30–19:30 IST), the most the **Hobby** plan
+   allows. So with nobody online, a "starts in 15 minutes" reminder can be late. For on-time reminders, have a free
+   scheduler (e.g. cron-job.org) call `https://<your host>/api/cron/jobs` every minute with
+   `Authorization: Bearer <CRON_SECRET>`, or on Pro set the schedule to `* * * * *`. Hobby is for non-commercial use only:
+   move to Pro before charging anyone.
 6. Create the first admin: `DATABASE_URL=<production url> npm run admin:create -- --email … --name … --password …`.
 7. Point the Google redirect URIs (and the Recall webhook, if used) at the Vercel domain (below).
 
@@ -188,7 +192,7 @@ The full, commented list is in `.env.example`. Summary:
 | Google | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (Google sign-in and the class recorder's Drive), `EXTENSION_STORE_URL` | optional (both or neither); the class recorder needs them |
 | AI | `AI_PROVIDER`, `OPENROUTER_API_KEY`, `OPENROUTER_BASE_URL`, `AI_TIMEOUT_MS`, `AI_MAX_RETRIES` | `OPENROUTER_API_KEY` or explicit `AI_PROVIDER=fake` |
 | Recall.ai | `RECALL_PROVIDER`, `RECALL_API_KEY`, `RECALL_REGION`, `RECALL_BASE_URL`, `RECALL_WEBHOOK_SECRET`, `RECALL_BOT_NAME` | optional: no key = no meeting bot anywhere. With a key, `RECALL_WEBHOOK_SECRET` too |
-| Storage | `STORAGE_PROVIDER`, `S3_BUCKET`, `S3_REGION`, `S3_ENDPOINT`, `S3_PUBLIC_ENDPOINT`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_FORCE_PATH_STYLE`, `LOCAL_FILES_DIR`, `MAX_UPLOAD_MB` | S3 settings for uploads to work (`local-fs` is refused) |
+| Storage | `STORAGE_PROVIDER`, `S3_BUCKET`, `S3_PREFIX`, `S3_REGION`, `S3_ENDPOINT`, `S3_PUBLIC_ENDPOINT`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_FORCE_PATH_STYLE`, `LOCAL_FILES_DIR`, `MAX_UPLOAD_MB` | S3 settings for uploads to work (`local-fs` is refused) |
 | Email | `EMAIL_PROVIDER`, `RESEND_API_KEY`, `EMAIL_FROM` | `RESEND_API_KEY` or explicit `EMAIL_PROVIDER=console` |
 | Jobs | `CRON_SECRET`, `JOBS_INLINE`, `WORKER_CONCURRENCY`, `WORKER_POLL_MS`, `JOB_LOCK_TIMEOUT_MS` | `CRON_SECRET` (≥ 16 chars) |
 
@@ -202,6 +206,7 @@ same job code runs in all of them:
 | Worker process | Docker / VM modes | `npm run worker` (or the `worker` image). Polls every `WORKER_POLL_MS`, runs up to `WORKER_CONCURRENCY` jobs in parallel |
 | Cron route | Vercel, or any external scheduler | `GET/POST /api/cron/jobs` with `Authorization: Bearer $CRON_SECRET`; drains jobs for a bounded time per call |
 | Inline | Local PGlite (`JOBS_INLINE=true`) | jobs run inside the app process after each enqueue, plus a background poller for delayed jobs |
+| Inline on Vercel | default there | jobs run right after the request that queued them; delayed ones (reminders, retries) after the next signed-in request (at most once a minute), and the daily cron catches the rest |
 
 Operational notes:
 

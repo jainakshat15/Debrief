@@ -4,8 +4,8 @@ import { useMemo, useState } from 'react';
 import { Check, GraduationCap, Info, Lock } from 'lucide-react';
 import { Badge, Card, CardBody, CardHeader, Checkbox, InfoTip, Separator } from '@/components/ui';
 import { cn } from '@/components/ui/cn';
-import { priceFor, starterPack, type PricingSettings } from '@/lib/billing/pricing';
-import { FEATURE_CATALOG, FEATURE_CATEGORIES, withDependencies } from '@/lib/features/catalog';
+import { priceFor, SHOW_PRICES, starterPack, type PricingSettings } from '@/lib/billing/pricing';
+import { FEATURE_CATALOG, FEATURE_CATEGORIES, isComingSoon, withDependencies } from '@/lib/features/catalog';
 import { FEATURE_KEYS, type FeatureKey } from '@/lib/features/keys';
 import { dependantsToDeselect } from '@/lib/features/resolve';
 import { formatINR, formatMonthly } from '@/lib/money';
@@ -27,11 +27,11 @@ function names(keys: readonly FeatureKey[]): string {
   return list.length < 2 ? (list[0] ?? '') : `${list.slice(0, -1).join(', ')} and ${list.at(-1)}`;
 }
 
-/** Features the teacher can see: platform-enabled ones (blocked-by-institute ones show as locked). */
+/** Features the teacher can see: platform-enabled ones, and locked ones (blocked by the institute, coming soon). */
 export function visibleFeatures(data: FeaturePickerData): FeatureKey[] {
   return FEATURE_KEYS.filter((k) => {
     const s = data.resolution.states[k];
-    return s.available || s.reason === 'institute_blocked' || s.reason === 'dependency_unavailable';
+    return s.available || s.reason === 'institute_blocked' || s.reason === 'dependency_unavailable' || isComingSoon(k, s.reason);
   });
 }
 
@@ -121,6 +121,7 @@ export function FeaturePicker({ data, state, onToggle, disabled, twoColumn = fal
                 const def = FEATURE_CATALOG[key];
                 const st = data.resolution.states[key];
                 const locked = !st.available;
+                const soon = isComingSoon(key, st.reason);
                 const on = selected.has(key);
                 const price = settings.prices[key] ?? def.defaultPricePaise;
                 const id = `feature-${key}`;
@@ -150,9 +151,15 @@ export function FeaturePicker({ data, state, onToggle, disabled, twoColumn = fal
                       >
                         <span className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
                           <span className="font-semibold text-ink">{def.name}</span>
-                          <span className="text-small text-ink-2 tabular">
-                            {price === 0 ? 'Free' : formatMonthly(price)}
-                          </span>
+                          {soon ? (
+                            <Badge icon={<Lock aria-hidden />}>Coming soon</Badge>
+                          ) : (
+                            SHOW_PRICES && (
+                              <span className="text-small text-ink-2 tabular">
+                                {price === 0 ? 'Free' : formatMonthly(price)}
+                              </span>
+                            )
+                          )}
                         </span>
                         <span id={`${id}-desc`} className="text-small text-ink-2">
                           {def.description}
@@ -169,13 +176,13 @@ export function FeaturePicker({ data, state, onToggle, disabled, twoColumn = fal
                           </span>
                         </span>
                       )}
-                      {def.dependsOn.length > 0 && (
+                      {def.dependsOn.length > 0 && !soon && (
                         <span className="flex items-start gap-1.5">
                           <Info aria-hidden className="mt-px size-3.5 shrink-0" />
                           <span>Needs {names(def.dependsOn)} (turned on with it)</span>
                         </span>
                       )}
-                      {locked && (
+                      {locked && !soon && (
                         <span className="flex items-start gap-1.5 text-warning">
                           <Lock aria-hidden className="mt-px size-3.5 shrink-0" />
                           <span>{REASON_COPY[st.reason ?? ''] ?? 'Not available right now.'}</span>
@@ -199,6 +206,39 @@ export function FeaturePicker({ data, state, onToggle, disabled, twoColumn = fal
   );
 }
 
+/** What is switched on, without prices (`SHOW_PRICES` off). */
+function SelectionSummary({
+  selection,
+  footer,
+  sticky,
+}: {
+  selection: readonly FeatureKey[];
+  footer?: React.ReactNode;
+  sticky: boolean;
+}) {
+  return (
+    <Card className={cn(sticky && 'lg:sticky lg:top-20')} data-testid="selection-summary">
+      <CardHeader title="Your features" info="You can turn features on or off any time in Settings → Features." />
+      <CardBody className="grid gap-3">
+        <p className="font-display text-h2 tabular" aria-live="polite" data-testid="selection-count">
+          {selection.length} turned on
+        </p>
+        {selection.length > 0 && (
+          <ul className="grid max-h-72 gap-1 overflow-y-auto text-small text-ink-2">
+            {FEATURE_KEYS.filter((k) => selection.includes(k)).map((k) => (
+              <li key={k} className="flex items-center gap-2">
+                <Check aria-hidden className="size-4 shrink-0 text-success" />
+                {FEATURE_CATALOG[k].name}
+              </li>
+            ))}
+          </ul>
+        )}
+        {footer}
+      </CardBody>
+    </Card>
+  );
+}
+
 /** Live monthly total for the current selection (dependencies included). */
 export function PriceSummary({
   data,
@@ -211,6 +251,7 @@ export function PriceSummary({
   footer?: React.ReactNode;
   sticky?: boolean;
 }) {
+  if (!SHOW_PRICES) return <SelectionSummary selection={selection} footer={footer} sticky={sticky} />;
   const breakdown = priceFor(selection, pricingOf(data));
   return (
     <Card className={cn(sticky && 'lg:sticky lg:top-20')} data-testid="price-summary">

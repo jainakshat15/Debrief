@@ -30,7 +30,7 @@ export const CONTENT_TYPE_META: Record<ContentType, ContentTypeMeta> = {
     type: 'quiz',
     label: 'Quiz',
     unit: 'questions',
-    description: 'Questions with auto-marking, a timer and AI drafting',
+    description: 'Questions with auto-marking and a timer',
     icon: 'ListChecks',
     defaultCount: 10,
     itemDifficulty: false,

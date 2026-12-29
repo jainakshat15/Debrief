@@ -490,7 +490,7 @@ export async function SyllabusPanel({ ctx }: { ctx: TeacherContext }) {
     <Card id="dash-coverage">
       <CardHeader
         title="Syllabus covered"
-        info="Each block is one topic in your syllabus. It counts as taught once the AI finds it in a recorded class; the colour shows how well students understood it."
+        info="Each block is one topic in your syllabus. It counts as taught once it was covered in a recorded class; the colour shows how well students understood it."
         description="Topics taught in recorded classes, per chapter."
       />
       <CardBody className="grid gap-4">

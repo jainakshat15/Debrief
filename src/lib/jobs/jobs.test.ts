@@ -4,11 +4,12 @@ import { z } from 'zod';
 import { jobs, organizations } from '@/db/schema';
 import { getDb } from '@/lib/db';
 import { createTestDb, type TestDb } from '@/lib/db/test-db';
+import { setEnvForTests } from '@/lib/env';
 import { AppError, validation } from '@/lib/errors';
 import { disableUser, makeInstitute, makeTeacher, platformOn } from '@/lib/testing';
 import { addMember, removeMemberRole } from '@/lib/tenancy';
 import { createJobRegistry, defineJob } from './define';
-import { enqueue } from './queue';
+import { enqueue, runDueJobsOnActivity, setJobRegistry } from './queue';
 import { claimJobs, drainJobs, reapStuckJobs, runWorker } from './runner';
 import { createScheduler, defineSchedule, scheduleDedupeKey } from './schedule';
 
@@ -261,5 +262,29 @@ describe('schedule registry', () => {
     expect(() => defineSchedule({ job: ok, cron: '0 1 * * *' })).toThrow(/payload/);
     expect(() => createScheduler([daily, daily])).toThrow(/Duplicate/);
     expect(() => createScheduler([daily], createJobRegistry([flaky]))).toThrow(/not in the job registry/);
+  });
+});
+
+describe('on Vercel (no worker, no timer)', () => {
+  it('runs due jobs after a signed-in request, at most once a minute', async () => {
+    let drains = 0;
+    setJobRegistry(createJobRegistry([]), async () => {
+      drains += 1;
+    });
+    try {
+      const now = Date.now();
+      runDueJobsOnActivity(now); // not on Vercel: the worker or the timer does it
+      setEnvForTests({ VERCEL: '1', JOBS_INLINE: 'true' });
+      runDueJobsOnActivity(now);
+      runDueJobsOnActivity(now + 30_000);
+      await new Promise((r) => setTimeout(r, 60));
+      expect(drains).toBe(1);
+      runDueJobsOnActivity(now + 61_000);
+      await new Promise((r) => setTimeout(r, 60));
+      expect(drains).toBe(2);
+    } finally {
+      setEnvForTests(null);
+      setJobRegistry(createJobRegistry([]), null);
+    }
   });
 });

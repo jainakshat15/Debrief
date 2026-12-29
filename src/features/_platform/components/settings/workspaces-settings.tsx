@@ -87,7 +87,7 @@ export function WorkspacesSettings({
       <Card>
         <CardHeader
           title="Your workspaces"
-          description="Your personal workspace and the institutes you teach in. Your features and AI quality apply in all of them; an institute can limit features in its classes."
+          description="Your personal workspace and the institutes you teach in. Your features apply in all of them; an institute can limit features in its classes."
           actions={
             <Button asChild size="sm" iconLeft={<Plus />}>
               <Link href="/institute/new" variant="plain">

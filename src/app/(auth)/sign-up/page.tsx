@@ -20,7 +20,7 @@ export default function SignUpPage({ searchParams }: PageProps<'/sign-up'>) {
       size="md"
       footer={
         <>
-          Already have an account? <Link href="/sign-in">Sign in</Link>
+          Already have an account? <Link href="/sign-in">Sign in</Link> · <Link href="/privacy">Privacy</Link>
         </>
       }
     >

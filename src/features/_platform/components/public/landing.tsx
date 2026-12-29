@@ -5,8 +5,8 @@ import {
   ClipboardCheck,
   GraduationCap,
   Link2,
+  ListTree,
   MessagesSquare,
-  Sparkles,
   ToggleRight,
   Users,
 } from 'lucide-react';
@@ -19,14 +19,14 @@ const HIGHLIGHTS = [
     body: 'Schedule a class with a Meet, Zoom or Teams link. Record it from your browser and see who came and who spoke.',
   },
   {
-    icon: <Sparkles />,
-    title: 'AI summaries after every class',
-    body: 'Topic summaries, key moments and a video timeline, written in your style. Check them, then share.',
+    icon: <ListTree />,
+    title: 'Plan the whole term',
+    body: 'Map your syllabus, plan a chapter across dates, catch clashes and schedule every class at once.',
   },
   {
     icon: <BookOpen />,
     title: 'Notes, quizzes and practice',
-    body: 'Turn a class into notes, flashcards and timed quizzes. Balance easy, medium and hard questions.',
+    body: 'Keep notes, files and flashcards in one library, and build timed quizzes that mark themselves.',
   },
   {
     icon: <ClipboardCheck />,
@@ -35,8 +35,8 @@ const HIGHLIGHTS = [
   },
   {
     icon: <MessagesSquare />,
-    title: 'Questions and messages',
-    body: 'Students ask about a moment in the recording or message you directly. Nothing gets lost in chat groups.',
+    title: 'Messages in one place',
+    body: 'Talk to one student or a whole batch. Nothing gets lost in chat groups.',
   },
   {
     icon: <Users />,
@@ -49,7 +49,7 @@ const STEPS = [
   {
     n: 1,
     title: 'Pick your features',
-    body: 'Turn on only what you need. Your monthly price updates as you choose.',
+    body: 'Start with the free starter pack and turn off anything you don’t need.',
   },
   {
     n: 2,
@@ -59,7 +59,7 @@ const STEPS = [
   {
     n: 3,
     title: 'Teach as usual',
-    body: 'Debrief records, summarises and shares. You review in a few clicks.',
+    body: 'Press one button to record. Share the recording, notes and work with your batch.',
   },
 ];
 
@@ -74,14 +74,14 @@ export function Landing() {
         />
         <Container className="relative grid gap-6 py-20 text-center max-sm:py-12">
           <Badge tone="accent" className="mx-auto" icon={<GraduationCap />}>
-            Your class notetaker and teaching assistant
+            Everything around your online classes
           </Badge>
           <h1 className="mx-auto max-w-[18ch] font-display text-[3rem] leading-[1.05] font-bold tracking-[-0.03em] text-balance max-sm:text-[2.1rem]">
             Record every class. Help every student keep up.
           </h1>
           <p className="mx-auto max-w-[60ch] text-[1.1rem] text-ink-2 text-pretty">
-            Debrief records your online classes, writes the summary, makes notes and quizzes, and shows you
-            which students need help. Students get everything in one place.
+            Debrief records your online classes to your own Google Drive, keeps notes, quizzes and work together,
+            and shows you which students need help. Students get everything in one place.
           </p>
           <div className="flex flex-wrap justify-center gap-3">
             <Button asChild variant="primary" size="lg">
@@ -108,7 +108,7 @@ export function Landing() {
           <div className="grid gap-2 text-center">
             <p className="eyebrow">What Debrief does</p>
             <h2 id="features-title" className="text-h1">
-              Everything after the class, done for you
+              Everything around the class, in one place
             </h2>
           </div>
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
@@ -154,7 +154,7 @@ export function Landing() {
           </ol>
           <div className="flex flex-wrap justify-center gap-3">
             <Button asChild variant="secondary" iconLeft={<ToggleRight />}>
-              <NextLink href="/pricing">See features and prices</NextLink>
+              <NextLink href="/features">See all features</NextLink>
             </Button>
           </div>
         </Container>

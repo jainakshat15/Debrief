@@ -17,6 +17,7 @@ import {
 import { getStudentContext, getTeacherContext } from '@/lib/context';
 import { formatDate, formatDateTime, formatRelative } from '@/lib/dates';
 import { isEnabled } from '@/lib/features';
+import { aiHelpersOn } from '@/lib/features/catalog';
 import { recallEnabled } from '@/lib/recall';
 import type { ClassTabProps } from '@/lib/features/types';
 import { ClassGlance, ClassSharedWithYou } from '@/features/student_portal/ui';
@@ -131,7 +132,7 @@ async function TeacherDetails({ classId }: { classId: string }) {
         )}
         {(c.aiContext || c.description) && (
           <Card>
-            <CardHeader title="Class context" info="Notes the AI reads before it writes the summary and practice material." />
+            <CardHeader title="Class context" info={aiHelpersOn(ctx.features) ? 'Notes the AI reads before it writes the summary and practice material.' : undefined} />
             <CardBody>
               <p className="whitespace-pre-wrap text-small text-ink-2">{c.aiContext || c.description}</p>
             </CardBody>

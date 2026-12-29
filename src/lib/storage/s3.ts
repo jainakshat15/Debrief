@@ -22,6 +22,8 @@ import type {
 
 export interface S3Config {
   bucket: string;
+  /** Folder in the bucket that holds everything we store, without slashes at the ends. */
+  prefix: string;
   region: string;
   endpoint: string | null;
   /** Host used in presigned URLs (e.g. http://localhost:9000 for MinIO from the browser). */
@@ -90,6 +92,11 @@ export class S3Storage implements StorageProvider {
       : this.client;
   }
 
+  /** Where a file lives in the bucket. Keys in the database don't include the folder. */
+  private path(key: string): string {
+    return `${this.config.prefix}/${key}`;
+  }
+
   async put(key: string, body: StorageBody, options: { contentType: string; contentLength?: number }) {
     let payload: Uint8Array | string | Buffer;
     if (typeof body === 'string' || body instanceof Uint8Array) payload = body;
@@ -99,7 +106,7 @@ export class S3Storage implements StorageProvider {
       await this.client.send(
         new PutObjectCommand({
           Bucket: this.config.bucket,
-          Key: key,
+          Key: this.path(key),
           Body: payload,
           ContentType: options.contentType,
           ContentLength: sizeBytes,
@@ -113,7 +120,7 @@ export class S3Storage implements StorageProvider {
 
   async head(key: string): Promise<ObjectInfo | null> {
     try {
-      const res = await this.client.send(new HeadObjectCommand({ Bucket: this.config.bucket, Key: key }));
+      const res = await this.client.send(new HeadObjectCommand({ Bucket: this.config.bucket, Key: this.path(key) }));
       return {
         sizeBytes: res.ContentLength ?? 0,
         contentType: res.ContentType ?? null,
@@ -127,7 +134,7 @@ export class S3Storage implements StorageProvider {
 
   async get(key: string): Promise<StoredObject> {
     try {
-      const res = await this.client.send(new GetObjectCommand({ Bucket: this.config.bucket, Key: key }));
+      const res = await this.client.send(new GetObjectCommand({ Bucket: this.config.bucket, Key: this.path(key) }));
       if (!res.Body) throw notFound('File');
       return {
         body: res.Body.transformToWebStream(),
@@ -144,7 +151,7 @@ export class S3Storage implements StorageProvider {
 
   async delete(key: string): Promise<void> {
     try {
-      await this.client.send(new DeleteObjectCommand({ Bucket: this.config.bucket, Key: key }));
+      await this.client.send(new DeleteObjectCommand({ Bucket: this.config.bucket, Key: this.path(key) }));
     } catch (error) {
       if (isNotFound(error)) return;
       throw wrap(error);
@@ -162,7 +169,7 @@ export class S3Storage implements StorageProvider {
         this.presignClient,
         new PutObjectCommand({
           Bucket: this.config.bucket,
-          Key: key,
+          Key: this.path(key),
           ContentType: contentType,
           ContentLength: sizeBytes,
         }),
@@ -190,7 +197,7 @@ export class S3Storage implements StorageProvider {
         this.presignClient,
         new GetObjectCommand({
           Bucket: this.config.bucket,
-          Key: key,
+          Key: this.path(key),
           ResponseContentDisposition: contentDisposition(disposition, filename),
         }),
         { expiresIn: expiresInSec },

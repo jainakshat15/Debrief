@@ -4,6 +4,12 @@ import { applyBps, type Paise } from '@/lib/money';
 
 /** Pure pricing engine (isomorphic, so the feature picker can show live prices). */
 
+/**
+ * Whether teachers see prices. Off while everything on offer is free and there is no payment provider; the admin console
+ * keeps its prices either way.
+ */
+export const SHOW_PRICES: boolean = false;
+
 export interface PricingSettings {
   currency: 'INR';
   baseFeePaise: Paise;

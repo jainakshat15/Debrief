@@ -37,7 +37,7 @@ import { InviteLinkCard, type LinkInfo } from '../batches/invite-link-card';
 import { readCsvFile, validateEmailTag } from '../batches/add-students-card';
 import { AiTierPicker, type TierOption } from '../features/ai-tier-picker';
 import { FeaturePicker, PriceSummary, pricingOf, starterPackOf, usePickerState } from '../features/feature-picker';
-import { priceFor } from '@/lib/billing/pricing';
+import { priceFor, SHOW_PRICES } from '@/lib/billing/pricing';
 import { formatINR } from '@/lib/money';
 import { ProfileForm, type ProfileValues } from '../profile/profile-form';
 
@@ -64,9 +64,14 @@ export interface OnboardingWizardProps {
 
 export function OnboardingWizard(props: OnboardingWizardProps) {
   const router = useRouter();
-  const [step, setStep] = useState(Math.min(props.startStep, STEPS.length - 1));
-  const [profilePending, setProfilePending] = useState(false);
   const [aiOn, setAiOn] = useState(() => aiHelpersOn(new Set(props.picker?.selection ?? [])));
+  const [step, setStep] = useState(() => {
+    const start = Math.min(props.startStep, STEPS.length - 1);
+    // Resuming after "features": there is no AI quality to choose without an AI feature.
+    return start === 2 && !aiOn ? 3 : start;
+  });
+  const [profilePending, setProfilePending] = useState(false);
+  const steps = aiOn ? STEPS : STEPS.filter((s) => s.id !== 'ai');
   const go = (n: number) => {
     setStep(n);
     window.scrollTo({ top: 0 });
@@ -84,8 +89,8 @@ export function OnboardingWizard(props: OnboardingWizardProps) {
     'You’re almost done',
   ];
   const descriptions = [
-    'About five minutes. Debrief uses your answers to label classes and write summaries in your style. You can change everything later.',
-    'The free starter pack is ready to go. Add paid AI features if you want them; your price updates as you pick.',
+    'About five minutes. Debrief uses your answers to label your classes. You can change everything later.',
+    'The free starter pack is ready to go. Turn off anything you don’t need; you can change it later.',
     'AI writes your class summaries, notes and quizzes. Better models write better content and cost more to run.',
     'A batch is any group of students you teach together. Invite them now or later.',
     'Here’s what you set up. You can change any of it in Settings.',
@@ -157,8 +162,8 @@ export function OnboardingWizard(props: OnboardingWizardProps) {
 
   return (
     <OnboardingLayout
-      steps={STEPS}
-      current={step}
+      steps={steps}
+      current={steps.findIndex((s) => s.id === STEPS[step]?.id)}
       title={titles[step] ?? ''}
       description={descriptions[step]}
       topRight={topRight}
@@ -211,7 +216,7 @@ function FeaturesStep({
             <CardHeader
               titleAs="h2"
               title="Free starter pack"
-              description={`${pack.length} features, ₹0 a month. Free for as long as you use only these.`}
+              description={`${pack.length} features, ready to use. More are coming soon.`}
               actions={
                 packOnly ? (
                   <Badge tone="success" icon={<Check aria-hidden />}>
@@ -245,12 +250,14 @@ function FeaturesStep({
         <StepActions
           onBack={onBack}
           skip={
-            <span className="text-small text-ink-2 tabular lg:hidden" data-testid="mobile-total">
-              <strong className="text-ink">
-                {formatINR(priceFor(state.selection, pricingOf(picker)).totalPaise)}
-              </strong>
-              /month
-            </span>
+            SHOW_PRICES && (
+              <span className="text-small text-ink-2 tabular lg:hidden" data-testid="mobile-total">
+                <strong className="text-ink">
+                  {formatINR(priceFor(state.selection, pricingOf(picker)).totalPaise)}
+                </strong>
+                /month
+              </span>
+            )
           }
           primary={
             <Button
@@ -519,8 +526,7 @@ function FinishStep({
       </Card>
       {syllabusOn ? (
         <Callout tone="tip" icon={<BookOpen />} title="Next: map out your syllabus">
-          Debrief links every class to a chapter and every summary topic to your syllabus. Add subjects,
-          chapters and topics (or let AI draft them) on the Syllabus page.
+          Debrief links every class to a chapter. Add subjects, chapters and topics{aiHelpersOn(new Set(effective)) ? ' (or let AI draft them)' : ''} on the Syllabus page.
         </Callout>
       ) : null}
       <StepActions

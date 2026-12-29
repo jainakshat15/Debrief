@@ -104,7 +104,7 @@ async function setInstitute(owner: Page, key: FeatureKey, allowed: boolean) {
 
 const featureBox = (teacher: Page, key: FeatureKey) =>
   teacher.getByRole('checkbox', {
-    name: new RegExp(`^${escapeRe(FEATURE_CATALOG[key].name)} (₹|Free)`),
+    name: new RegExp(`^${escapeRe(FEATURE_CATALOG[key].name)} `),
   });
 
 /** The teacher's selection before a feature was switched off (turning one off also drops its dependants). */
@@ -112,7 +112,7 @@ let teacherSelectionBefore: FeatureKey[] | null = null;
 
 async function setTeacher(teacher: Page, key: FeatureKey, on: boolean) {
   await teacher.goto('/teach/settings');
-  await teacher.getByRole('tab', { name: 'Features and billing' }).click();
+  await teacher.getByRole('tab', { name: 'Features', exact: true }).click();
   const box = featureBox(teacher, key);
   await expect(box).toBeVisible();
   // Switching on restores everything that was on before (dependants included), not just this feature.

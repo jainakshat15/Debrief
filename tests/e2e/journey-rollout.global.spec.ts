@@ -78,7 +78,7 @@ test('admin turns a feature off, into beta for one teacher, then on with a new p
     await elena.goto('/teach');
     await expect(nav).toHaveCount(0);
 
-    // ON for everyone, at a new price that the picker and its live total use straight away.
+    // ON for everyone, at a new price (admin only for now); the picker counts it straight away.
     await setStatus(admin, 'On');
     const card = admin.getByTestId(`feature-${FEATURE.key}`);
     await card.getByRole('button', { name: `Edit price of ${FEATURE.name}` }).click();
@@ -91,10 +91,10 @@ test('admin turns a feature off, into beta for one teacher, then on with a new p
     const box = await picker(teacher);
     await expect(box).toBeEnabled();
     const featureCard = teacher.locator(`[data-feature="${FEATURE.key}"]`);
-    await expect(featureCard.getByText(/₹777/)).toBeVisible();
-    const total = teacher.getByTestId('monthly-total');
+    await expect(featureCard.getByText('₹')).toHaveCount(0); // teachers see no prices for now (SHOW_PRICES)
+    const total = teacher.getByTestId('selection-count');
     const before = await total.textContent();
-    await box.click(); // picks it (and its dependencies): the total moves live
+    await box.click(); // picks it (and its dependencies): the count moves live
     await expect(total).not.toHaveText(before ?? '');
     await box.click();
     await expect(total).not.toHaveText(/^$/);

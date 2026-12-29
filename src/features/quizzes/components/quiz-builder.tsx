@@ -719,7 +719,7 @@ export function QuizBuilder({
           </section>
         </div>
 
-        <aside className="grid gap-5 lg:sticky lg:top-20" aria-label="Quiz summary and AI">
+        <aside className="grid gap-5 lg:sticky lg:top-20" aria-label="Quiz summary">
           {aiOn && draftQuestions ? (
             <Card>
               <CardHeader

@@ -261,7 +261,7 @@ export function SyllabusEditor({
   const header = (
     <PageHeader
       title="Syllabus"
-      description="Subjects, chapters and topics for this workspace. Every class links to a chapter, and summaries and content link to topics."
+      description="Subjects, chapters and topics for this workspace. Classes link to a chapter, and content links to topics."
       actions={
         <>
           {aiOn && (

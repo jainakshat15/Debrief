@@ -25,7 +25,7 @@ export const FEATURE_CATALOG = {
     key: 'syllabus',
     name: 'Syllabus',
     description:
-      'Build a subject → chapter → topic tree and map classes and content to topics. With a paid AI feature, import it with AI.',
+      'Build a subject → chapter → topic tree and map classes and content to topics.',
     category: 'classes',
     dependsOn: [],
     defaultPricePaise: 0,
@@ -220,7 +220,7 @@ export const FEATURE_CATALOG = {
 
 export const FEATURE_CATEGORIES: readonly { key: FeatureCategory; label: string }[] = [
   { key: 'classes', label: 'Classes' },
-  { key: 'recording', label: 'Recording and AI review' },
+  { key: 'recording', label: 'Recording and review' },
   { key: 'content', label: 'Content and quizzes' },
   { key: 'work', label: 'Work and grading' },
   { key: 'communication', label: 'Communication' },
@@ -238,6 +238,14 @@ export const AI_FEATURES: readonly FeatureKey[] = ['summaries', 'class_qa', 'ai_
  */
 export function aiHelpersOn(features: ReadonlySet<FeatureKey>): boolean {
   return AI_FEATURES.some((k) => features.has(k));
+}
+
+/**
+ * Shown to teachers and visitors as locked, "Coming soon": an AI feature the admin hasn't switched on for them (off or
+ * beta). Everything else that is off stays invisible. Only the name and description show; nothing of it works.
+ */
+export function isComingSoon(key: FeatureKey, reason: string | null): boolean {
+  return AI_FEATURES.includes(key) && (reason === 'platform_off' || reason === 'not_in_beta');
 }
 
 export function getFeatureDefinition(key: FeatureKey): FeatureDefinition {

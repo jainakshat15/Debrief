@@ -130,7 +130,7 @@ export function ProfileForm({ id, initial, onboarding = false, onSaved, onPendin
           />
         </Field>
       </div>
-      <Fieldset legend="Type of institution" hint="Helps Debrief word summaries for your students.">
+      <Fieldset legend="Type of institution">
         <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Type of institution">
           {INSTITUTION_KINDS.map((k) => (
             <Chip

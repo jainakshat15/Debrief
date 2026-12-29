@@ -14,6 +14,7 @@ import {
 } from '@/components/ui';
 import { getContributions } from '@/features/registry';
 import { getTeacherContext } from '@/lib/context';
+import { aiHelpersOn } from '@/lib/features/catalog';
 import { loadTeacherAccount } from '../../server/account';
 
 /** Tab key for a settings section id: "_platform.features" → "features", "notifications.preferences" → "notifications". */
@@ -29,7 +30,9 @@ export function sectionKey(id: string): string {
 export async function TeacherSettingsPage({ section }: { section: string | null }) {
   const ctx = await getTeacherContext();
   const account = await loadTeacherAccount(ctx.userId);
-  const sections = getContributions(ctx.features, 'settingsSections');
+  const sections = getContributions(ctx.features, 'settingsSections').filter(
+    (s) => !s.needsAi || aiHelpersOn(ctx.features),
+  );
   const loaded = await Promise.all(
     sections.map(async (s) => ({ ...s, key: sectionKey(s.id), Component: (await s.load()).default })),
   );

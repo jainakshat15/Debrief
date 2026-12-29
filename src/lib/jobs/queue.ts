@@ -112,6 +112,19 @@ export function getRegisteredJobRegistry(): JobRegistry | null {
   return globalForJobs.__debriefJobRegistry ?? null;
 }
 
+const ACTIVITY_MS = 60_000;
+let lastActivity = 0;
+
+/**
+ * On Vercel nothing polls for delayed jobs (class reminders, retries), so each signed-in request may run the due ones
+ * after its response: at most once a minute per instance. The daily cron catches what is left.
+ */
+export function runDueJobsOnActivity(now = Date.now()): void {
+  if (!getEnv().jobs.serverless || now - lastActivity < ACTIVITY_MS) return;
+  lastActivity = now;
+  kickInline(new Date());
+}
+
 /** In inline mode, runs due jobs after the current response (or soon, outside a request). */
 function kickInline(runAt: Date): void {
   const drain = globalForJobs.__debriefInlineDrain;

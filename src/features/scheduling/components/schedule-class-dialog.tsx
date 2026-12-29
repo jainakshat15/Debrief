@@ -27,6 +27,8 @@ import {
 import { toast } from '@/components/ui/toast';
 import { SubjectChapterPicker, TopicPicker, type PickerSubject } from '@/features/syllabus/client';
 import type { PublicError } from '@/lib/errors';
+import { aiHelpersOn } from '@/lib/features/catalog';
+import { useFeatures } from '@/lib/features/client';
 import { detectMeetingPlatform, isSupportedMeetingUrl } from '@/lib/recall/meeting-url';
 import { checkClashesAction, scheduleClassAction } from '../actions';
 import { DURATION_OPTIONS } from '../schemas';
@@ -98,6 +100,7 @@ function ScheduleClassForm({
   prefill?: SchedulePrefill;
   onClose: () => void;
 }) {
+  const aiOn = aiHelpersOn(useFeatures());
   const onOpenChange = (o: boolean) => {
     if (!o) onClose();
   };
@@ -422,7 +425,11 @@ function ScheduleClassForm({
           <Field
             label="Class context"
             optional
-            info="Notes for the AI, like the week of the course or what to focus on. It uses them when writing the summary and practice material."
+            info={
+              aiOn
+                ? 'Notes for the AI, like the week of the course or what to focus on. It uses them when writing the summary and practice material.'
+                : 'Your notes about this class, like the week of the course or what to focus on.'
+            }
           >
             <Textarea
               value={context}
@@ -443,10 +450,12 @@ function ScheduleClassForm({
               )}
             </ClashAlert>
           )}
-          <Callout tone="ai" icon={<Sparkles aria-hidden />}>
-            After the class you&apos;ll review it and choose what to share, then Debrief writes the summary,
-            action items and practice material.
-          </Callout>
+          {aiOn && (
+            <Callout tone="ai" icon={<Sparkles aria-hidden />}>
+              After the class you&apos;ll review it and choose what to share, then Debrief writes the summary,
+              action items and practice material.
+            </Callout>
+          )}
         </form>
       </DialogBody>
       <DialogFooter>

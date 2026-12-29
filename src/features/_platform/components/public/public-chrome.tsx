@@ -33,7 +33,7 @@ function SignedOutButtons() {
   );
 }
 
-/** Header and footer of the public pages (landing, pricing). */
+/** Header and footer of the public pages (landing, features, privacy). */
 export function PublicChrome({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-dvh flex-col bg-bg">
@@ -49,11 +49,8 @@ export function PublicChrome({ children }: { children: ReactNode }) {
             <BrandLogo />
           </NextLink>
           <nav aria-label="Main" className="ml-4 flex items-center gap-4 text-small max-sm:hidden">
-            <Link href="/#features" variant="muted">
+            <Link href="/features" variant="muted">
               Features
-            </Link>
-            <Link href="/pricing" variant="muted">
-              Pricing
             </Link>
             <Link href="/#students" variant="muted">
               For students
@@ -75,14 +72,17 @@ export function PublicChrome({ children }: { children: ReactNode }) {
         <Container className="flex flex-wrap items-center justify-between gap-4 text-small text-ink-3">
           <BrandLogo />
           <nav aria-label="Footer" className="flex flex-wrap gap-4">
-            <Link href="/pricing" variant="muted">
-              Pricing
+            <Link href="/features" variant="muted">
+              Features
             </Link>
             <Link href="/sign-in" variant="muted">
               Sign in
             </Link>
             <Link href="/sign-up?role=student" variant="muted">
               Join as a student
+            </Link>
+            <Link href="/privacy" variant="muted">
+              Privacy
             </Link>
           </nav>
           <p>Made for teachers in India and everywhere.</p>

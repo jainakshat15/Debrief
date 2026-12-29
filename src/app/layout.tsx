@@ -27,7 +27,7 @@ const mono = localFont({
 
 export const metadata: Metadata = {
   title: { default: "Debrief", template: "%s · Debrief" },
-  description: "Record classes, get AI summaries and learning content, and help every student keep up.",
+  description: "Record classes, share notes, quizzes and work, and help every student keep up.",
   applicationName: "Debrief",
 };
 

@@ -6,6 +6,7 @@ import { Button, Card, CardBody, CardHeader, ConfirmDialog, Link, ThemeSwitch } 
 import { toast } from '@/components/ui/toast';
 import { useAction } from '@/lib/actions/use-action';
 import { authClient } from '@/lib/auth/client';
+import { CONTACT_EMAIL } from '@/lib/contact';
 import { saveFeaturesAction } from '../../actions/account';
 
 /** Account settings and the actions that are hard to undo. */
@@ -50,8 +51,7 @@ export function AccountAndDanger({ email, featureCount }: { email: string; featu
         <CardBody className="grid gap-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="max-w-prose text-small text-ink-2">
-              Turn off every feature ({featureCount} on now). Your classes, content and marks are kept, and
-              your price drops to the base fee.
+              Turn off every feature ({featureCount} on now). Your classes, content and marks are kept.
             </p>
             <ConfirmDialog
               trigger={
@@ -72,8 +72,9 @@ export function AccountAndDanger({ email, featureCount }: { email: string; featu
             />
           </div>
           <p className="text-small text-ink-3">
-            To delete your account and all its data, email support from {email}. We confirm before anything is
-            removed.
+            To delete your account and all its data, email{' '}
+            <Link href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</Link> from {email}. We confirm before anything
+            is removed.
           </p>
         </CardBody>
       </Card>

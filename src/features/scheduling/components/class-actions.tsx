@@ -31,6 +31,8 @@ import {
 } from '@/components/ui';
 import { toast } from '@/components/ui/toast';
 import { SubjectChapterPicker, TopicPicker, type PickerSubject } from '@/features/syllabus/client';
+import { aiHelpersOn } from '@/lib/features/catalog';
+import { useFeatures } from '@/lib/features/client';
 import { cancelClassAction, rescheduleClassAction, startClassNowAction, updateClassAction } from '../actions';
 import { DURATION_OPTIONS } from '../schemas';
 import { dateFromKey, keyFromDate } from './date-keys';
@@ -295,6 +297,7 @@ function EditDialog({
   data: ClassActionsData;
   subjects: PickerSubject[] | null;
 }) {
+  const aiOn = aiHelpersOn(useFeatures());
   const [title, setTitle] = useState(data.title);
   const [description, setDescription] = useState(data.description ?? '');
   const [link, setLink] = useState(data.meetingUrl ?? '');
@@ -375,7 +378,7 @@ function EditDialog({
           <Field
             label="Class context"
             optional
-            info="Notes the AI reads before it writes anything for this class."
+            info={aiOn ? 'Notes the AI reads before it writes anything for this class.' : 'Your notes about this class.'}
           >
             <Textarea
               value={context}

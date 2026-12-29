@@ -106,20 +106,22 @@ export function InstituteSettingsForm({
               clearable={false}
             />
           </Field>
-          <Field
-            label="Highest AI quality"
-            info="Teachers here can pick any AI quality up to this one. Higher tiers write better content and cost more."
-            error={err('aiMaxTier')}
-          >
-            <Select
-              value={v.aiMaxTier ?? 'none'}
-              onValueChange={(t) => setV((p) => ({ ...p, aiMaxTier: t === 'none' ? null : t }))}
-              options={[
-                { value: 'none', label: 'No limit' },
-                ...tiers.map((t) => ({ value: t.key, label: t.label })),
-              ]}
-            />
-          </Field>
+          {tiers.length > 0 && (
+            <Field
+              label="Highest AI quality"
+              info="Teachers here can pick any AI quality up to this one. Higher tiers write better content and cost more."
+              error={err('aiMaxTier')}
+            >
+              <Select
+                value={v.aiMaxTier ?? 'none'}
+                onValueChange={(t) => setV((p) => ({ ...p, aiMaxTier: t === 'none' ? null : t }))}
+                options={[
+                  { value: 'none', label: 'No limit' },
+                  ...tiers.map((t) => ({ value: t.key, label: t.label })),
+                ]}
+              />
+            </Field>
+          )}
           {botOn && (
             <Field
               label="Recorder name"

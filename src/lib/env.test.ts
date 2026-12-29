@@ -74,7 +74,13 @@ describe('parseEnv', () => {
     expect(env.storage.provider).toBe('s3');
     expect(env.db.kind).toBe('postgres');
     expect(env.jobs.inline).toBe(false);
+    expect(env.jobs.serverless).toBe(false);
     expect(env.auth.requireEmailVerification).toBe(true);
+  });
+
+  it('runs jobs inside the app on Vercel, where nothing keeps running', () => {
+    expect(parseEnv({ ...prodBase, VERCEL: '1' }).jobs).toMatchObject({ inline: true, serverless: true });
+    expect(parseEnv({ ...prodBase, VERCEL: '1', JOBS_INLINE: 'false' }).jobs.inline).toBe(false);
   });
 
   it('fails fast in production with a readable list of every problem', () => {

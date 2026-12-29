@@ -325,7 +325,7 @@ export async function exportAttendanceCsv(ctx: TeacherContext, classId: string):
       r.name,
       r.batches.join('; '),
       r.status,
-      r.source === 'teacher' ? 'Teacher' : 'AI',
+      r.source === 'teacher' ? 'Teacher' : 'Automatic',
       r.joinedAt,
       r.minutes,
       Math.round(r.talkSec / 60),

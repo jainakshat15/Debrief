@@ -4,6 +4,7 @@ import { ListChecks, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
+import { useFeature } from '@/lib/features/client';
 import {
   Badge,
   Button,
@@ -45,6 +46,7 @@ export function QuizList({
   difficultyOn: boolean;
   initialShow: Show;
 }) {
+  const aiOn = useFeature('ai_content');
   const router = useRouter();
   const [q, setQ] = useState('');
   const [show, setShow] = useState<Show>(initialShow);
@@ -188,7 +190,11 @@ export function QuizList({
             <EmptyState
               icon={<ListChecks />}
               title="No quizzes yet"
-              description="Build a quiz with auto-marking and a timer, or let the AI draft one from your topics."
+              description={
+                aiOn
+                  ? 'Build a quiz with auto-marking and a timer, or let the AI draft one from your topics.'
+                  : 'Build a quiz with auto-marking and a timer.'
+              }
               action={
                 <Button asChild variant="primary" iconLeft={<Plus />}>
                   <Link href="/teach/quizzes/new">New quiz</Link>

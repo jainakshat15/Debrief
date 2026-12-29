@@ -593,6 +593,7 @@ function PlanRowEditor({
   onDuplicate: () => void;
   onRemove: () => void;
 }) {
+  const aiOn = aiHelpersOn(useFeatures());
   const [whoOpen, setWhoOpen] = useState(false);
   const chapter = data.subjects.flatMap((s) => s.chapters).find((c) => c.id === row.chapterId);
   const subject = data.subjects.find((s) => s.id === row.subjectId);
@@ -706,7 +707,7 @@ function PlanRowEditor({
             value={row.note ?? ''}
             minRows={2}
             maxRows={4}
-            placeholder="Note for the class (the AI uses it too)"
+            placeholder={aiOn ? 'Note for the class (the AI uses it too)' : 'Note for the class'}
             onChange={(e) => onChange({ note: e.target.value || null })}
           />
           {data.materials && (

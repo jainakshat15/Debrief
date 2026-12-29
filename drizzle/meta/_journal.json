@@ -29,6 +29,13 @@
       "when": 1798465725992,
       "tag": "0003_extension_drive",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798552995861,
+      "tag": "0004_lock_ai_features",
+      "breakpoints": true
     }
   ]
 }

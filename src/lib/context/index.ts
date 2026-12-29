@@ -20,6 +20,7 @@ import { getSession } from '@/lib/auth/session';
 import { getDb } from '@/lib/db';
 import { DEFAULT_TIME_ZONE } from '@/lib/dates';
 import { featureDisabled, forbidden, notFound, unauthenticated } from '@/lib/errors';
+import { runDueJobsOnActivity } from '@/lib/jobs/queue';
 import { type FeatureScope, resolveEffectiveFeatures, studentFeaturesFor } from '@/lib/features/engine';
 import type { FeatureKey } from '@/lib/features/keys';
 import type { FeatureResolution } from '@/lib/features/resolve';
@@ -120,6 +121,7 @@ export interface AdminContext {
 const loadViewer = cache(async (): Promise<Viewer | null> => {
   const session = await getSession();
   if (!session) return null;
+  runDueJobsOnActivity();
   return loadViewerById(session.user.id);
 });
 

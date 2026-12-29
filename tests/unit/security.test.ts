@@ -62,7 +62,7 @@ describe('protected sections', () => {
     ]) {
       expect(isProtectedPath(p), p).toBe(true);
     }
-    for (const p of ['/', '/pricing', '/sign-in', '/sign-up', '/invite/abc', '/teacher', '/learning']) {
+    for (const p of ['/', '/features', '/privacy', '/sign-in', '/sign-up', '/invite/abc', '/teacher', '/learning']) {
       expect(isProtectedPath(p), p).toBe(false);
     }
   });

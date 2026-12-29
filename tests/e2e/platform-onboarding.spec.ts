@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 /**
- * Teacher sign-up → onboarding (features with live price, AI tier, first batch) → the invite link →
+ * Teacher sign-up → onboarding (features, AI tier, first batch) → the invite link →
  * a student signs up from the link and joins the batch.
  */
 const PASSWORD = 'Debrief!2026';
@@ -31,18 +31,18 @@ test('teacher signs up, sets up and a student joins with the invite link', async
   await page.getByRole('button', { name: '+ Physics' }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
 
-  // 2. Choose your features: the free starter pack is ready; a paid feature updates the price.
+  // 2. Choose your features: the free starter pack is ready, without prices; an AI feature can be added.
   await expect(page.getByRole('heading', { name: 'Choose your features' })).toBeVisible();
-  const total = page.getByTestId('monthly-total');
-  await expect(page.getByTestId('starter-pack')).toContainText('₹0 a month');
-  await expect(total).toContainText('₹0');
+  const total = page.getByTestId('selection-count');
+  await expect(page.getByTestId('starter-pack')).toContainText('14 features');
+  await expect(total).toHaveText('14 turned on');
+  await expect(page.getByText('₹')).toHaveCount(0);
   for (const key of ['scheduling', 'recording', 'attendance', 'student_portal', 'quizzes'])
     await expect(page.locator(`#feature-${key}`)).toBeChecked();
   for (const key of ['summaries', 'ai_content', 'class_qa'])
     await expect(page.locator(`#feature-${key}`)).not.toBeChecked();
-  const before = await total.textContent();
   await page.locator('#feature-summaries').click();
-  await expect(total).not.toHaveText(before ?? '');
+  await expect(total).toHaveText('15 turned on');
   await page.getByRole('button', { name: /Continue with 15 features/ }).click();
 
   // 3. AI quality

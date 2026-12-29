@@ -2,7 +2,7 @@
  * Server start hook (Node runtime only):
  * - validates the environment (fails fast with a readable list of problems);
  * - applies migrations automatically for PGlite (zero-setup dev) or when DB_AUTO_MIGRATE=true;
- * - registers the job registry and, with JOBS_INLINE (default for PGlite), runs due jobs in-process.
+ * - registers the job registry and, with JOBS_INLINE (default for PGlite and on Vercel), runs due jobs in-process.
  * Skipped during `next build` so builds need no runtime secrets.
  */
 export async function register(): Promise<void> {
@@ -31,16 +31,23 @@ export async function register(): Promise<void> {
   }
 
   let running = false;
+  let again = false;
   const drain = async () => {
+    // A job queued while a drain is finishing would otherwise wait for the next one.
+    again = running;
     if (running) return;
     running = true;
     try {
-      await drainJobs(jobRegistry, { max: 25, timeMs: 20_000, scheduler: jobScheduler });
+      do {
+        again = false;
+        await drainJobs(jobRegistry, { max: 25, timeMs: 20_000, scheduler: jobScheduler });
+      } while (again);
     } finally {
       running = false;
     }
   };
   setJobRegistry(jobRegistry, drain);
+  if (env.jobs.serverless) return;
   const interval = setInterval(
     () => {
       drain().catch((error: unknown) =>

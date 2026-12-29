@@ -13,6 +13,7 @@ export {
 export {
   enqueue,
   getRegisteredJobRegistry,
+  runDueJobsOnActivity,
   setJobRegistry,
   type EnqueueOptions,
   type EnqueueResult,

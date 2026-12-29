@@ -1,19 +1,18 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { Container, SkeletonCard } from '@/components/ui';
-import { PricingList } from '@/features/_platform/components/public/pricing-list';
+import { FeatureList } from '@/features/_platform/components/public/feature-list';
 
-export const metadata: Metadata = { title: 'Pricing' };
+export const metadata: Metadata = { title: 'Features' };
 
-export default function PricingPage() {
+export default function FeaturesPage() {
   return (
     <Container className="grid gap-8 py-14 max-sm:py-8">
       <div className="grid gap-2 text-center">
-        <p className="eyebrow">Pricing</p>
-        <h1 className="text-h1">Start free. Pay only for AI</h1>
+        <p className="eyebrow">Features</p>
+        <h1 className="text-h1">Everything you need to run your classes</h1>
         <p className="mx-auto max-w-[60ch] text-ink-2">
-          Classes, recording, attendance, quizzes and more are free. AI features have a monthly price. Turn
-          features on or off any time; your students get the student side of what you choose.
+          Turn features on or off any time. Your students get the student side of what you choose.
         </p>
       </div>
       <Suspense
@@ -24,7 +23,7 @@ export default function PricingPage() {
           </div>
         }
       >
-        <PricingList />
+        <FeatureList />
       </Suspense>
     </Container>
   );

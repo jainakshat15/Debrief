@@ -47,6 +47,8 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui';
+import { aiHelpersOn } from '@/lib/features/catalog';
+import { useFeatures } from '@/lib/features/client';
 import { toast } from '@/components/ui/toast';
 import { useAction } from '@/lib/actions/use-action';
 import { deleteItemsAction, duplicateItemAction } from '../actions';
@@ -147,6 +149,7 @@ export function LibraryBrowser({
   initialQuery = DEFAULT_LIBRARY_QUERY,
   now,
 }: LibraryBrowserProps) {
+  const aiOn = aiHelpersOn(useFeatures());
   const router = useRouter();
   const items: LibraryRowDTO[] = useMemo(
     () => [...contentItems, ...assignments],
@@ -683,7 +686,7 @@ export function LibraryBrowser({
               onValueChange={setSource}
               options={[
                 { value: ALL, label: 'Any source' },
-                { value: 'ai', label: 'Made by AI' },
+                ...(aiOn ? [{ value: 'ai', label: 'Made by AI' }] : []),
                 { value: 'upload', label: 'Uploaded' },
                 { value: 'manual', label: 'Written by you' },
               ]}

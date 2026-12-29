@@ -83,19 +83,21 @@ export const manifest = {
     },
     {
       id: '_platform.features',
-      label: 'Features and billing',
+      label: 'Features',
       order: 20,
       load: () => import('./features-billing-settings.contribution'),
     },
     {
       id: '_platform.ai',
       label: 'AI quality',
+      needsAi: true,
       order: 30,
       load: () => import('./ai-tier-settings.contribution'),
     },
     {
       id: '_platform.context',
       label: 'AI context',
+      needsAi: true,
       order: 35,
       load: () => import('./ai-context-settings.contribution'),
     },

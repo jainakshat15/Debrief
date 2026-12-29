@@ -1,6 +1,7 @@
 import 'server-only';
 import { BarChart3, BookOpen, Bot, Clock, Users, Video } from 'lucide-react';
 import { BarChart, Card, CardBody, CardHeader, EmptyState, Meter, Stat, StatGrid } from '@/components/ui';
+import { aiHelpersOn } from '@/lib/features/catalog';
 import type { TeacherContext } from '@/lib/context';
 import { classByClass, teacherUsage, USAGE_DAYS } from '../server/insights';
 import { ClassByClassCharts } from './class-by-class';
@@ -50,13 +51,14 @@ const weekLabel = (iso: string, timeZone: string) =>
 
 export async function UsagePanel({ ctx }: { ctx: TeacherContext }) {
   const u = await teacherUsage(ctx);
+  const aiOn = aiHelpersOn(ctx.features);
   const budget = u.ai.budget;
   const capped = budget && budget.state !== 'no_cap' && budget.capMicroUsd > 0;
   return (
     <Card id="dash-usage" data-panel="dashboard.usage">
       <CardHeader
         title={`Usage · last ${USAGE_DAYS} days`}
-        description="Your recordings, AI spend and students in this workspace."
+        description={aiOn ? 'Your recordings, AI spend and students in this workspace.' : 'Your recordings and students in this workspace.'}
       />
       <CardBody className="grid gap-5">
         <StatGrid aria-label="Usage in the last 30 days">
@@ -66,13 +68,15 @@ export async function UsagePanel({ ctx }: { ctx: TeacherContext }) {
           {u.recording && (
             <Stat label="Minutes recorded" icon={<Clock aria-hidden />} value={num.format(u.recording.minutes)} />
           )}
-          <Stat
-            label="AI spend"
-            icon={<Bot aria-hidden />}
-            info="What the AI work in this workspace cost over the last 30 days: summaries, practice material, quizzes and the assistant."
-            value={formatUsd(u.ai.spentMicroUsd)}
-            hint={`${num.format(u.ai.calls)} AI ${u.ai.calls === 1 ? 'task' : 'tasks'}`}
-          />
+          {aiOn && (
+            <Stat
+              label="AI spend"
+              icon={<Bot aria-hidden />}
+              info="What the AI work in this workspace cost over the last 30 days: summaries, practice material, quizzes and the assistant."
+              value={formatUsd(u.ai.spentMicroUsd)}
+              hint={`${num.format(u.ai.calls)} AI ${u.ai.calls === 1 ? 'task' : 'tasks'}`}
+            />
+          )}
           <Stat
             label="Active students"
             icon={<Users aria-hidden />}
@@ -97,31 +101,33 @@ export async function UsagePanel({ ctx }: { ctx: TeacherContext }) {
               height={120}
             />
           )}
-          <div className="grid content-start gap-2" data-block="dashboard.ai-budget">
-            <p className="text-small font-semibold text-ink">Monthly AI budget</p>
-            {capped ? (
-              <>
-                <Meter
-                  label="AI budget used this month"
-                  value={Math.min(budget.spentMicroUsd, budget.capMicroUsd)}
-                  max={budget.capMicroUsd}
-                  low={budget.capMicroUsd * 0.8}
-                  high={budget.capMicroUsd * 0.95}
-                  optimum="low"
-                  valueText={`${formatUsd(budget.spentMicroUsd)} of ${formatUsd(budget.capMicroUsd)}`}
-                />
-                <p className="text-caption text-ink-3">
-                  {budget.state === 'over'
-                    ? 'You’ve used this month’s AI budget. AI features resume next month, or ask the platform admin to raise it.'
-                    : budget.state === 'warning'
-                      ? 'Close to this month’s AI budget. It resets on the 1st.'
-                      : 'Across all your workspaces. It resets on the 1st.'}
-                </p>
-              </>
-            ) : (
-              <p className="text-small text-ink-3">No monthly cap on your AI use.</p>
-            )}
-          </div>
+          {aiOn && (
+            <div className="grid content-start gap-2" data-block="dashboard.ai-budget">
+              <p className="text-small font-semibold text-ink">Monthly AI budget</p>
+              {capped ? (
+                <>
+                  <Meter
+                    label="AI budget used this month"
+                    value={Math.min(budget.spentMicroUsd, budget.capMicroUsd)}
+                    max={budget.capMicroUsd}
+                    low={budget.capMicroUsd * 0.8}
+                    high={budget.capMicroUsd * 0.95}
+                    optimum="low"
+                    valueText={`${formatUsd(budget.spentMicroUsd)} of ${formatUsd(budget.capMicroUsd)}`}
+                  />
+                  <p className="text-caption text-ink-3">
+                    {budget.state === 'over'
+                      ? 'You’ve used this month’s AI budget. AI features resume next month, or ask the platform admin to raise it.'
+                      : budget.state === 'warning'
+                        ? 'Close to this month’s AI budget. It resets on the 1st.'
+                        : 'Across all your workspaces. It resets on the 1st.'}
+                  </p>
+                </>
+              ) : (
+                <p className="text-small text-ink-3">No monthly cap on your AI use.</p>
+              )}
+            </div>
+          )}
         </div>
       </CardBody>
     </Card>

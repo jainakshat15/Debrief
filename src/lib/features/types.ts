@@ -102,6 +102,8 @@ export interface SettingsSection {
   id: string;
   label: string;
   order: number;
+  /** Only shown to teachers with an AI feature on. */
+  needsAi?: boolean;
   load: LazyComponent<SettingsSectionProps>;
 }
 

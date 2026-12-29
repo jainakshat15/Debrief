@@ -102,6 +102,7 @@ const rawSchema = z.object({
     .optional()
     .transform((v) => (v === '' ? undefined : v)),
   S3_BUCKET: optionalString,
+  S3_PREFIX: optionalString,
   S3_REGION: z.string().default('auto'),
   S3_ENDPOINT: optionalString,
   S3_PUBLIC_ENDPOINT: optionalString,
@@ -168,6 +169,8 @@ export interface ServerEnv {
     | {
         provider: 's3';
         bucket: string;
+        /** Folder in the bucket, so it can be shared with other apps. */
+        prefix: string;
         region: string;
         endpoint: string | null;
         publicEndpoint: string | null;
@@ -182,6 +185,8 @@ export interface ServerEnv {
   jobs: {
     cronSecret: string | null;
     inline: boolean;
+    /** Vercel: no process keeps running, so due jobs run after requests instead of on a timer. */
+    serverless: boolean;
     concurrency: number;
     pollMs: number;
     lockTimeoutMs: number;
@@ -284,6 +289,7 @@ export function parseEnv(source: Record<string, string | undefined>): ServerEnv 
     storage = {
       provider: 's3',
       bucket: e.S3_BUCKET ?? '',
+      prefix: e.S3_PREFIX?.replace(/^\/+|\/+$/g, '') || 'debrief',
       region: e.S3_REGION,
       endpoint: e.S3_ENDPOINT ?? null,
       publicEndpoint: e.S3_PUBLIC_ENDPOINT ?? null,
@@ -370,7 +376,8 @@ export function parseEnv(source: Record<string, string | undefined>): ServerEnv 
     email: { provider: emailProvider ?? 'console', apiKey: e.RESEND_API_KEY ?? null, from: e.EMAIL_FROM },
     jobs: {
       cronSecret: e.CRON_SECRET ?? null,
-      inline: e.JOBS_INLINE ?? dbKind === 'pglite',
+      inline: e.JOBS_INLINE ?? (dbKind === 'pglite' || source.VERCEL === '1'),
+      serverless: source.VERCEL === '1',
       concurrency: e.WORKER_CONCURRENCY,
       pollMs: e.WORKER_POLL_MS,
       lockTimeoutMs: e.JOB_LOCK_TIMEOUT_MS,

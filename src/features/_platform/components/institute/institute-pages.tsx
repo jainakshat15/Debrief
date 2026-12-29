@@ -19,6 +19,8 @@ import {
 } from '@/components/ui';
 import { getInstituteContext } from '@/lib/context';
 import { formatDate } from '@/lib/dates';
+import { loadPlatformFeatures } from '@/lib/features';
+import { AI_FEATURES } from '@/lib/features/catalog';
 import {
   listInstituteMembers,
   listInstituteStudents,
@@ -137,7 +139,7 @@ export async function InstituteFeaturesPage({ slug }: { slug: string }) {
     <Page>
       <PageHeader
         title="Features"
-        description="Choose which Debrief features teachers may use in this institute’s classes. Each teacher still picks (and pays for) their own features."
+        description="Choose which Debrief features teachers may use in this institute’s classes. Each teacher still picks their own features."
         info="Blocking a feature hides it for every teacher in this institute, and for their students here. Their data is kept. Teachers can still use it in their personal workspace."
         meta={
           <span className="text-small text-ink-3">
@@ -165,7 +167,8 @@ export async function InstituteFeaturesPage({ slug }: { slug: string }) {
 
 export async function InstituteSettingsPage({ slug }: { slug: string }) {
   const ctx = await getInstituteContext(slug);
-  const s = await loadInstituteSettings(ctx);
+  const [s, platform] = await Promise.all([loadInstituteSettings(ctx), loadPlatformFeatures()]);
+  const aiOffered = AI_FEATURES.some((k) => (platform[k]?.status ?? 'off') !== 'off');
   return (
     <Page>
       <PageHeader
@@ -175,7 +178,7 @@ export async function InstituteSettingsPage({ slug }: { slug: string }) {
       <div className="grid items-start gap-5 lg:grid-cols-2">
         <InstituteSettingsForm
           botOn={recallEnabled()}
-          tiers={s.tiers}
+          tiers={aiOffered ? s.tiers : []}
           initial={{
             orgId: s.orgId,
             name: s.name,

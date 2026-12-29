@@ -137,7 +137,7 @@ export function AttendanceBoard({
             <span className="inline-flex flex-wrap items-center gap-1">
               <Video aria-hidden className="size-4" />
               {data.hasRecording && !data.fromUpload
-                ? `Taken by AI from the ${source}: who joined, when, and who spoke. `
+                ? `Taken from the ${source}: who joined, when, and who spoke. `
                 : data.fromUpload
                   ? 'Uploaded recordings have no join times, so mark attendance yourself. '
                   : 'Attendance is taken automatically once the class is recorded. You can also mark it yourself. '}
@@ -153,12 +153,12 @@ export function AttendanceBoard({
                   </Button>
                 }
                 title="Undo your attendance changes?"
-                description="Throw away your changes and go back to the attendance the AI worked out. Notes are kept."
+                description="Throw away your changes and go back to the attendance taken from the meeting. Notes are kept."
                 confirmLabel="Undo my changes"
                 onConfirm={async () => {
                   const res = await undoAttendanceChangesAction({ classId: data.classId });
                   if (!res.ok) throw new Error(res.error.message);
-                  toast.success('Your changes undone. Showing the AI attendance.');
+                  toast.success('Your changes undone. Showing the attendance from the meeting.');
                   router.refresh();
                 }}
               />
@@ -229,7 +229,7 @@ export function AttendanceBoard({
                       <TableHead>
                         <span className="inline-flex items-center gap-1">
                           Status
-                          <InfoTip label="Status">Set by AI comes from the meeting: who joined, when and for how long. Change it and it shows Set by you.</InfoTip>
+                          <InfoTip label="Status">Set automatically comes from the meeting: who joined, when and for how long. Change it and it shows Set by you.</InfoTip>
                         </span>
                       </TableHead>
                       <TableHead>Note</TableHead>
@@ -300,7 +300,7 @@ export function AttendanceBoard({
                               }
                             />
                             <span className="text-caption text-ink-3">
-                              {!r.taken ? 'Not taken yet' : r.source === 'teacher' ? 'Set by you' : 'Set by AI'}
+                              {!r.taken ? 'Not taken yet' : r.source === 'teacher' ? 'Set by you' : 'Set automatically'}
                             </span>
                           </div>
                         </TableCell>

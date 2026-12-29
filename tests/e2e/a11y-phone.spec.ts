@@ -66,7 +66,7 @@ const OWNER_PAGES = [
   '/institute/brightpath-academy/features',
   '/institute/brightpath-academy/settings',
 ];
-const PUBLIC_PAGES = ['/', '/pricing', '/sign-in', '/sign-up', '/forgot-password'];
+const PUBLIC_PAGES = ['/', '/features', '/privacy', '/sign-in', '/sign-up', '/forgot-password'];
 
 /** Pages reached through a link (dynamic ids), resolved once per role. */
 async function resolve(page: Page, path: string): Promise<string> {
