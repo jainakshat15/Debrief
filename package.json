@@ -12,6 +12,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run",
+    "test:postgres": "node scripts/test-postgres.mjs",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "test:recorder": "node tests/recorder/run.mjs",

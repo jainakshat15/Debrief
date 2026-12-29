@@ -45,11 +45,16 @@ export function createPgliteHandle(client: PGlite): DbHandle {
 }
 
 /** Creates a handle for a Postgres server through postgres.js (what production uses). */
-export function createPostgresHandle(url: string, max: number): DbHandle {
+export function createPostgresHandle(
+  url: string,
+  max: number,
+  options: { fetch_types?: boolean } = {},
+): DbHandle {
   const client = postgres(url, {
     max,
     idle_timeout: 20,
     connect_timeout: 10,
+    ...options,
     prepare: false, // works with transaction-mode poolers (PgBouncer, Supabase, Neon)
     onnotice: () => undefined,
   });
