@@ -44,6 +44,29 @@ export function createPgliteHandle(client: PGlite): DbHandle {
   };
 }
 
+/** Creates a handle for a Postgres server through postgres.js (what production uses). */
+export function createPostgresHandle(url: string, max: number): DbHandle {
+  const client = postgres(url, {
+    max,
+    idle_timeout: 20,
+    connect_timeout: 10,
+    prepare: false, // works with transaction-mode poolers (PgBouncer, Supabase, Neon)
+    onnotice: () => undefined,
+  });
+  const db = drizzlePostgres({ client, schema, casing: 'snake_case' });
+  // Drizzle turns off postgres.js' own date handling, so a Date inside a raw sql`` expression (no column to convert it)
+  // would crash the query. Columns still send strings; those pass through.
+  for (const type of [1184, 1114, 1082]) {
+    client.options.serializers[type] = (v: unknown) => (v instanceof Date ? v.toISOString() : v);
+  }
+  return {
+    db,
+    kind: 'postgres',
+    close: () => client.end({ timeout: 5 }),
+    migrate: () => migratePostgres(db, { migrationsFolder: MIGRATIONS_FOLDER }),
+  };
+}
+
 function createHandle(): DbHandle {
   const env = getEnv();
   if (env.db.kind === 'pglite') {
@@ -52,20 +75,7 @@ function createHandle(): DbHandle {
     logger.info({ dataDir: env.db.pgliteDir ?? 'memory' }, 'db: using PGlite');
     return createPgliteHandle(client);
   }
-  const client = postgres(env.db.url, {
-    max: env.db.poolMax,
-    idle_timeout: 20,
-    connect_timeout: 10,
-    prepare: false, // works with transaction-mode poolers (PgBouncer, Supabase, Neon)
-    onnotice: () => undefined,
-  });
-  const db = drizzlePostgres({ client, schema, casing: 'snake_case' });
-  return {
-    db,
-    kind: 'postgres',
-    close: () => client.end({ timeout: 5 }),
-    migrate: () => migratePostgres(db, { migrationsFolder: MIGRATIONS_FOLDER }),
-  };
+  return createPostgresHandle(env.db.url, env.db.poolMax);
 }
 
 function handle(): DbHandle {
