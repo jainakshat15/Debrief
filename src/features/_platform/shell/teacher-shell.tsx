@@ -11,6 +11,7 @@ import { teacherNavBadges, withNavBadges } from '@/features/dashboard';
 import { getNav } from '@/features/registry';
 import { getOptionalViewer, getTeacherContext, teachingWorkspaces, type Viewer } from '@/lib/context';
 import { getDb } from '@/lib/db';
+import { recallEnabled } from '@/lib/recall';
 import { FeaturesProvider } from '@/lib/features/client';
 import { matchesPrefix, signInUrlFor } from '@/lib/request-path';
 import { getRequestUrlPath } from '@/lib/routes';
@@ -157,7 +158,7 @@ export async function TeacherShell({ children }: { children: ReactNode }) {
         ) : undefined
       }
       sidebarFooter={
-        ctx.features.has('recording') ? (
+        ctx.features.has('recording') && recallEnabled() ? (
           <div className="grid gap-1">
             <p className="eyebrow">Class recorder</p>
             <p className="text-small text-ink-2">{botName || 'Debrief Notetaker'}</p>

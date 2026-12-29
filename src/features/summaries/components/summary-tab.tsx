@@ -76,7 +76,7 @@ export async function TeacherSummaryTab({ classId, orgId }: { classId: string; o
   if (status === 'failed' && !data.recording) {
     return (
       <Alert tone="danger" title="This class wasn't recorded" icon={<AlertTriangle />}>
-        Open the Recording tab to send the bot again or upload the recording.
+        Open the Recording tab to try again or upload the recording.
       </Alert>
     );
   }
@@ -97,6 +97,15 @@ export async function TeacherSummaryTab({ classId, orgId }: { classId: string; o
         <AutoRefresh ms={3000} />
         <GeneratingCard steps={steps} />
       </>
+    );
+  }
+  if (!s?.tldr && data.recording.segments.length === 0) {
+    return (
+      <EmptyState
+        icon={<Sparkles />}
+        title="No transcript for this class"
+        description="Summaries are written from a transcript, and this recording has none. You can watch and share it from the Recording tab."
+      />
     );
   }
   if (!s?.tldr) {

@@ -40,7 +40,7 @@ export interface ScheduleFormData {
   syllabus: { subjects: PickerSubject[]; batchSubjects: Record<string, string[]> } | null;
   timeZone: string;
   /** Whether the recording bot is on (changes the meeting link hint). */
-  recordingOn: boolean;
+  botOn: boolean;
 }
 
 export interface SchedulePrefill {
@@ -329,14 +329,14 @@ function ScheduleClassForm({
             label="Meeting link"
             optional
             info={
-              data.recordingOn
+              data.botOn
                 ? 'Students join with this link. The class recorder joins the same link at the start time to record the class.'
                 : 'Students join with this link from the class page and their invite.'
             }
             hint={
               platform
                 ? platform === 'other'
-                  ? 'Students can join with this link. The recorder supports Google Meet, Zoom, Microsoft Teams and Webex.'
+                  ? `Students can join with this link.${data.botOn ? ' The recorder supports Google Meet, Zoom, Microsoft Teams and Webex.' : ''}`
                   : `Detected ${PLATFORM_LABEL[platform]}${isSupportedMeetingUrl(link) ? '' : ' (check the link is complete)'}`
                 : 'Paste a Google Meet, Zoom, Microsoft Teams or Webex link. You can add it later.'
             }

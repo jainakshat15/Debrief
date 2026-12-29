@@ -1,6 +1,6 @@
 'use client';
 
-import { Download } from 'lucide-react';
+import { Download, ExternalLink } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Avatar, Button, Card, CardBody, CardHeader, Chip, InfoTip } from '@/components/ui';
 import { fmtMinutes } from '../format';
@@ -30,6 +30,8 @@ export function RecordingReplay({
   markers = [],
   stageLabel,
   downloadUrl,
+  driveUrl,
+  notice,
   speakers = [],
   lanes = [],
   teacher,
@@ -44,6 +46,10 @@ export function RecordingReplay({
   markers?: PlayerMarker[];
   stageLabel?: string;
   downloadUrl?: string | null;
+  /** Opens the video in the teacher's Google Drive. */
+  driveUrl?: string | undefined;
+  /** Shown above the player (e.g. "Connect Google Drive again"). */
+  notice?: ReactNode;
   speakers?: ReplaySpeaker[];
   teacher: boolean;
   belowPlayer?: ReactNode;
@@ -51,11 +57,18 @@ export function RecordingReplay({
   const totalTalk = speakers.reduce((n, s) => n + s.talkSec, 0) || 1;
   const spoke = speakers.filter((s) => s.talkSec > 0);
   const silent = speakers.filter((s) => s.talkSec === 0 && !s.isHost);
+  // Without speech-to-text there is no transcript: the player takes the whole width.
+  const hasLines = lines.length > 0;
   return (
     <PlayerProvider durationSec={durationSec} hasMedia={!!src}>
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
-        <div className="grid gap-4 lg:sticky lg:top-[calc(var(--topbar-h)+16px)]">
-          <MediaPlayer
+      <div
+        className={
+          hasLines ? 'grid items-start gap-5 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]' : 'grid max-w-[960px] gap-5'
+        }
+      >
+        <div className={hasLines ? 'grid gap-4 lg:sticky lg:top-[calc(var(--topbar-h)+16px)]' : 'grid gap-4'}>
+          {notice}
+          {(src || hasLines) && <MediaPlayer
             src={src}
             mimeType={mimeType}
             segments={lines}
@@ -69,9 +82,15 @@ export function RecordingReplay({
                     Download
                   </a>
                 </Button>
+              ) : teacher && driveUrl ? (
+                <Button asChild size="sm" variant="secondary" iconLeft={<ExternalLink />}>
+                  <a href={driveUrl} target="_blank" rel="noreferrer">
+                    Open in Google Drive
+                  </a>
+                </Button>
               ) : null
             }
-          />
+          />}
           {teacher && spoke.length > 0 && (
             <div className="grid gap-2">
               <span className="eyebrow flex items-center gap-1">
@@ -95,7 +114,7 @@ export function RecordingReplay({
           {teacher && <SpeakerLanes lanes={lanes} durationSec={durationSec} />}
           {belowPlayer}
         </div>
-        <Card>
+        {hasLines && <Card>
           <CardHeader
             title="Transcript"
             description={`${lines.length} lines · ${fmtMinutes(durationSec)}`}
@@ -103,7 +122,7 @@ export function RecordingReplay({
           <CardBody>
             <TranscriptPanel lines={lines} topics={topics} copyable={teacher} />
           </CardBody>
-        </Card>
+        </Card>}
       </div>
     </PlayerProvider>
   );

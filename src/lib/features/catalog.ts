@@ -5,6 +5,9 @@ import type { FeatureCategory, FeatureDefinition } from './types';
  * Static facts about every feature: names, dependencies, default price, who it is for. Pure data so the entitlement
  * engine (in lib) can resolve dependencies without importing src/features. Manifests in src/features/<key>/manifest.ts
  * spread their entry from here and add nav and UI contributions.
+ *
+ * Prices: everything that costs the platform nothing to run is free (₹0) and forms the free starter pack; only what
+ * calls an AI model on every use has a price. An admin can change any price; the pack is always "the ₹0 features".
  */
 export const FEATURE_CATALOG = {
   scheduling: {
@@ -13,19 +16,19 @@ export const FEATURE_CATALOG = {
     description: 'Schedule classes with a meeting link, see them on a calendar and send invites.',
     category: 'classes',
     dependsOn: [],
-    defaultPricePaise: 19_900,
+    defaultPricePaise: 0,
     teacherFacing: true,
     studentFacing: true,
     studentBenefit: 'See upcoming classes on a calendar and join with one click.',
   },
   syllabus: {
     key: 'syllabus',
-    name: 'Syllabus with AI',
+    name: 'Syllabus',
     description:
-      'Build a subject → chapter → topic tree (or import it with AI) and map classes and content to topics.',
+      'Build a subject → chapter → topic tree and map classes and content to topics. With a paid AI feature, import it with AI.',
     category: 'classes',
     dependsOn: [],
-    defaultPricePaise: 14_900,
+    defaultPricePaise: 0,
     teacherFacing: true,
     studentFacing: true,
     studentBenefit: 'See which topics each class covers.',
@@ -36,19 +39,19 @@ export const FEATURE_CATALOG = {
     description: 'Plan a chapter or term across dates, catch clashes and schedule the whole plan at once.',
     category: 'classes',
     dependsOn: ['scheduling', 'syllabus'],
-    defaultPricePaise: 14_900,
+    defaultPricePaise: 0,
     teacherFacing: true,
     studentFacing: false,
     studentBenefit: null,
   },
   recording: {
     key: 'recording',
-    name: 'Recording bot',
+    name: 'Class recording',
     description:
-      'A notetaker bot joins your class link and records it, or record by link or upload a recording.',
+      'Record online classes from your browser with the class recorder, or upload a recording you already have.',
     category: 'recording',
     dependsOn: ['scheduling'],
-    defaultPricePaise: 49_900,
+    defaultPricePaise: 0,
     teacherFacing: true,
     studentFacing: true,
     studentBenefit: 'Watch the class recording any time.',
@@ -57,10 +60,10 @@ export const FEATURE_CATALOG = {
     key: 'attendance',
     name: 'Automatic attendance',
     description:
-      "Attendance, time in class and talk time from the bot's participant data, with manual overrides.",
+      'Attendance, time in class and talk time from who was in the recorded meeting. You can change anything.',
     category: 'recording',
     dependsOn: ['recording'],
-    defaultPricePaise: 14_900,
+    defaultPricePaise: 0,
     teacherFacing: true,
     studentFacing: true,
     studentBenefit: 'See their own attendance.',
@@ -93,7 +96,7 @@ export const FEATURE_CATALOG = {
     description: 'Notes, files, practice sets and flashcards in folders and topics, shared to batches.',
     category: 'content',
     dependsOn: [],
-    defaultPricePaise: 19_900,
+    defaultPricePaise: 0,
     teacherFacing: true,
     studentFacing: true,
     studentBenefit: 'Open notes, files, practice sets and flashcards you share.',
@@ -116,7 +119,7 @@ export const FEATURE_CATALOG = {
       'Build timed quizzes (per quiz or per question) with several question types and auto-grading.',
     category: 'content',
     dependsOn: ['content_library'],
-    defaultPricePaise: 24_900,
+    defaultPricePaise: 0,
     teacherFacing: true,
     studentFacing: true,
     studentBenefit: 'Take quizzes and see their results.',
@@ -128,7 +131,7 @@ export const FEATURE_CATALOG = {
       'Easy, medium and hard on questions, quizzes, practice and assignments, with "balance difficulty".',
     category: 'content',
     dependsOn: ['content_library'],
-    defaultPricePaise: 9_900,
+    defaultPricePaise: 0,
     teacherFacing: true,
     studentFacing: true,
     studentBenefit: 'See the level of each question and their score by difficulty.',
@@ -139,7 +142,7 @@ export const FEATURE_CATALOG = {
     description: 'Create assignments, share them to batches, track submissions and grade with feedback.',
     category: 'work',
     dependsOn: [],
-    defaultPricePaise: 19_900,
+    defaultPricePaise: 0,
     teacherFacing: true,
     studentFacing: true,
     studentBenefit: 'Submit work (text and files) and see grades and feedback.',
@@ -150,7 +153,7 @@ export const FEATURE_CATALOG = {
     description: 'One-to-one and batch conversations with your students.',
     category: 'communication',
     dependsOn: [],
-    defaultPricePaise: 14_900,
+    defaultPricePaise: 0,
     teacherFacing: true,
     studentFacing: true,
     studentBenefit: 'Message their teacher.',
@@ -161,7 +164,7 @@ export const FEATURE_CATALOG = {
     description: 'In-app bell and email digests with one-click actions.',
     category: 'communication',
     dependsOn: [],
-    defaultPricePaise: 9_900,
+    defaultPricePaise: 0,
     teacherFacing: true,
     studentFacing: true,
     studentBenefit: 'Get in-app and email updates about classes, work and replies.',
@@ -173,7 +176,7 @@ export const FEATURE_CATALOG = {
       'Work to grade, classes to review, waiting for your reply, students falling behind, and your week.',
     category: 'insights',
     dependsOn: [],
-    defaultPricePaise: 9_900,
+    defaultPricePaise: 0,
     teacherFacing: true,
     studentFacing: false,
     studentBenefit: null,
@@ -185,7 +188,7 @@ export const FEATURE_CATALOG = {
       'Student profiles with attendance, marks and weak topics, private notes and falling-behind flags.',
     category: 'insights',
     dependsOn: [],
-    defaultPricePaise: 24_900,
+    defaultPricePaise: 0,
     teacherFacing: true,
     studentFacing: false,
     studentBenefit: null,
@@ -208,7 +211,7 @@ export const FEATURE_CATALOG = {
     description: 'Students sign in to their own app. When off, students get everything by email only.',
     category: 'students',
     dependsOn: [],
-    defaultPricePaise: 19_900,
+    defaultPricePaise: 0,
     teacherFacing: false,
     studentFacing: true,
     studentBenefit: 'Their own sign-in with classes, content, work and messages in one place.',
@@ -225,6 +228,17 @@ export const FEATURE_CATEGORIES: readonly { key: FeatureCategory; label: string 
   { key: 'ai', label: 'AI assistant' },
   { key: 'students', label: 'Students' },
 ];
+
+/** The features that run AI models. One of them must be on before AI helpers inside free features are offered. */
+export const AI_FEATURES: readonly FeatureKey[] = ['summaries', 'class_qa', 'ai_content', 'assistant'];
+
+/**
+ * Whether the AI helpers inside free features (import a syllabus, suggest a plan) are available: they cost money to
+ * run, so the free starter pack doesn't include them.
+ */
+export function aiHelpersOn(features: ReadonlySet<FeatureKey>): boolean {
+  return AI_FEATURES.some((k) => features.has(k));
+}
 
 export function getFeatureDefinition(key: FeatureKey): FeatureDefinition {
   return FEATURE_CATALOG[key];

@@ -31,17 +31,19 @@ test('teacher signs up, sets up and a student joins with the invite link', async
   await page.getByRole('button', { name: '+ Physics' }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
 
-  // 2. Choose your features: dependencies are added and the price updates.
+  // 2. Choose your features: the free starter pack is ready; a paid feature updates the price.
   await expect(page.getByRole('heading', { name: 'Choose your features' })).toBeVisible();
   const total = page.getByTestId('monthly-total');
+  await expect(page.getByTestId('starter-pack')).toContainText('₹0 a month');
+  await expect(total).toContainText('₹0');
+  for (const key of ['scheduling', 'recording', 'attendance', 'student_portal', 'quizzes'])
+    await expect(page.locator(`#feature-${key}`)).toBeChecked();
+  for (const key of ['summaries', 'ai_content', 'class_qa'])
+    await expect(page.locator(`#feature-${key}`)).not.toBeChecked();
   const before = await total.textContent();
   await page.locator('#feature-summaries').click();
-  await expect(page.locator('#feature-recording')).toBeChecked();
-  await expect(page.locator('#feature-scheduling')).toBeChecked();
-  await expect(page.getByText(/Also turned on/)).toBeVisible();
-  await page.locator('#feature-student_portal').click();
   await expect(total).not.toHaveText(before ?? '');
-  await page.getByRole('button', { name: /Continue with 4 features/ }).click();
+  await page.getByRole('button', { name: /Continue with 15 features/ }).click();
 
   // 3. AI quality
   await expect(page.getByRole('heading', { name: 'How good should the AI be?' })).toBeVisible();

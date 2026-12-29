@@ -1,14 +1,21 @@
 'use server';
 
+import { z } from 'zod';
 import { enqueue } from '@/lib/jobs';
 import { defineAction } from '@/lib/actions';
+import { botUnavailable, recallEnabled } from '@/lib/recall';
 import { recordAdHoc, sendBotToClass, uploadNewClass } from './server/adhoc';
 import { stopBot } from './server/bot';
 import { loadTeacherClass } from './server/classes';
 import { attachUpload } from './server/upload';
+import { disconnectDrive, foldersOf, newFolder, chooseFolder } from './server/drive';
+import { shareRecording } from './server/extension';
 import {
   attachUploadSchema,
+  chooseFolderSchema,
   classRefSchema,
+  newFolderSchema,
+  shareRecordingSchema,
   recordAdHocSchema,
   sendBotSchema,
   uploadNewClassSchema,
@@ -21,6 +28,51 @@ export const sendBotNowAction = defineAction({
   feature: 'recording',
   input: sendBotSchema,
   handler: async (input, ctx) => sendBotToClass(ctx, input),
+});
+
+/** Let students watch the recording of a class without a summary, or take it back. */
+export const shareRecordingAction = defineAction({
+  name: 'recording.share',
+  auth: 'teacher',
+  feature: 'recording',
+  input: shareRecordingSchema,
+  handler: async (input, ctx) => shareRecording(ctx, input),
+});
+
+/** Google Drive folders Debrief may save recordings to. */
+export const listDriveFoldersAction = defineAction({
+  name: 'recording.driveFolders',
+  auth: 'teacher',
+  feature: 'recording',
+  input: z.void(),
+  handler: async (_input, ctx) => foldersOf(ctx.userId),
+});
+
+export const newDriveFolderAction = defineAction({
+  name: 'recording.newDriveFolder',
+  auth: 'teacher',
+  feature: 'recording',
+  input: newFolderSchema,
+  handler: async (input, ctx) => newFolder(ctx.userId, input.name),
+});
+
+export const chooseDriveFolderAction = defineAction({
+  name: 'recording.chooseDriveFolder',
+  auth: 'teacher',
+  feature: 'recording',
+  input: chooseFolderSchema,
+  handler: async (input, ctx) => chooseFolder(ctx.userId, input.folderId),
+});
+
+export const disconnectDriveAction = defineAction({
+  name: 'recording.disconnectDrive',
+  auth: 'teacher',
+  feature: 'recording',
+  input: z.void(),
+  handler: async (_input, ctx) => {
+    await disconnectDrive(ctx.userId);
+    return { ok: true };
+  },
 });
 
 /** Ask the bot to leave; the recording is processed straight away. */
@@ -44,6 +96,7 @@ export const resyncBotAction = defineAction({
   input: classRefSchema,
   handler: async ({ classId }, ctx) => {
     const cls = await loadTeacherClass(ctx, classId);
+    if (!recallEnabled()) throw botUnavailable();
     await enqueue('recording.schedule-bot', { classId: cls.id }, { orgId: cls.orgId, teacherId: cls.teacherId });
     return { queued: true };
   },

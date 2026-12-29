@@ -1,5 +1,6 @@
 import 'server-only';
 import { getEnv } from '@/lib/env';
+import { AppError } from '@/lib/errors';
 import { RecallClient } from './client';
 import { getFakeRecall } from './fake';
 import type { RecallProvider } from './types';
@@ -10,13 +11,28 @@ import type { RecallProvider } from './types';
  *   const recall = getRecall();
  *   const bot = await recall.createBot({ meetingUrl, joinAt, metadata: { classId, orgId, recordingId } });
  *
- * RECALL_PROVIDER=fake (default in dev/test without a key) uses an in-memory simulation (./fake.ts).
+ * Without RECALL_API_KEY there is no bot: `recallEnabled()` is false, the UI hides every bot feature and this throws.
+ * RECALL_PROVIDER=fake (tests and demos only) uses an in-memory simulation (./fake.ts).
  */
+/** What a caller gets for any bot request on a server without a Recall key. */
+export function botUnavailable(): AppError {
+  return new AppError('FEATURE_DISABLED', {
+    message: 'The meeting bot is not available. Use the class recorder extension or upload the recording.',
+    retryable: false,
+  });
+}
+
+/** Whether this server has a meeting bot at all (a Recall API key, or the explicit fake used by tests and demos). */
+export function recallEnabled(): boolean {
+  return getEnv().recall.provider !== 'none';
+}
+
 let cached: { key: string; provider: RecallProvider } | null = null;
 
 export function getRecall(): RecallProvider {
   const env = getEnv();
   if (env.recall.provider === 'fake') return getFakeRecall();
+  if (env.recall.provider === 'none') throw botUnavailable();
   const key = `${env.recall.baseUrl}|${env.recall.apiKey ?? ''}`;
   if (!cached || cached.key !== key) {
     cached = {

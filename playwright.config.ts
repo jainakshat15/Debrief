@@ -46,6 +46,7 @@ const serverEnv = {
   CRON_SECRET: 'e2e-cron-secret-0123456789',
   AI_PROVIDER: 'fake',
   RECALL_PROVIDER: 'fake',
+  STORAGE_PROVIDER: '', // not the local-fs of a developer's .env.local, which production refuses
   EMAIL_PROVIDER: 'console',
   AUTH_REQUIRE_EMAIL_VERIFICATION: 'false',
   // Every spec signs in; the per-IP sign-in limit would trip a full run from one machine.

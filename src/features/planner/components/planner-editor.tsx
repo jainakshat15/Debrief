@@ -53,6 +53,8 @@ import {
 } from '@/components/ui';
 import { toast } from '@/components/ui/toast';
 import { SubjectChapterPicker, TopicPicker, type PickerSubject } from '@/features/syllabus/client';
+import { aiHelpersOn } from '@/lib/features/catalog';
+import { useFeatures } from '@/lib/features/client';
 import {
   addHolidayAction,
   archivePlanAction,
@@ -364,7 +366,7 @@ export function PlannerEditor({ data }: { data: PlannerData }) {
                   error={linkError}
                   info={
                     platform === 'other'
-                      ? 'Any https link students open to join. The recording bot only joins Google Meet, Zoom, Microsoft Teams and Webex links.'
+                      ? 'Any https link students open to join.'
                       : `Used for every class scheduled from this plan. Paste your ${platformOption(platform).label} meeting link; you can change it per class later.`
                   }
                 >
@@ -829,6 +831,7 @@ function FillDialog({
   const [time, setTime] = useState('18:00');
   const [duration, setDuration] = useState('60');
   const [useAi, setUseAi] = useState(false);
+  const aiOn = aiHelpersOn(useFeatures());
   const [pace, setPace] = useState('');
   const [errors, setErrors] = useState<Record<string, string | undefined>>({});
   const [pending, setPending] = useState(false);
@@ -966,12 +969,14 @@ function FillDialog({
               </p>
             )}
           </fieldset>
-          <Checkbox
-            label="Let AI suggest the plan"
-            description="AI orders the topics, may merge tiny ones and adds revision or practice classes where useful."
-            checked={useAi}
-            onCheckedChange={(v) => setUseAi(v === true)}
-          />
+          {aiOn && (
+            <Checkbox
+              label="Let AI suggest the plan"
+              description="AI orders the topics, may merge tiny ones and adds revision or practice classes where useful."
+              checked={useAi}
+              onCheckedChange={(v) => setUseAi(v === true)}
+            />
+          )}
           {useAi && (
             <Field
               label="Pace"

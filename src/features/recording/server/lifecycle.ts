@@ -20,6 +20,7 @@ import { notify } from '@/lib/notifications';
 import {
   artifactStatusCode,
   getRecall,
+  recallEnabled,
   parseRecallWebhook,
   transcriptToSegments,
   type RecallParticipant,
@@ -71,7 +72,7 @@ async function notifyFailure(rec: Pick<RecordingRow, 'classId'>, message: string
     audience: 'teacher',
     userIds: [cls.teacherId],
     title: `We couldn't record "${cls.title}"`,
-    body: `${message} You can send the bot again or upload the recording.`,
+    body: recallEnabled() ? `${message} You can send the bot again or upload the recording.` : message,
     href: `/teach/classes/${cls.id}?tab=recording`,
     email: true,
   });
@@ -354,7 +355,7 @@ export async function processWebhookEvent(webhookEventId: string): Promise<{ han
  */
 export async function syncBot(recordingId: string): Promise<{ status: RecordingStatus | 'missing' }> {
   const rec = await loadRecording(recordingId);
-  if (!rec?.recallBotId) return { status: 'missing' };
+  if (!rec?.recallBotId || !recallEnabled()) return { status: 'missing' };
   if (isRecordingTerminal(rec.status) && rec.status !== 'failed') return { status: rec.status };
   let bot;
   try {
@@ -509,7 +510,12 @@ export async function finishProcessing(rec: Pick<RecordingRow, 'id' | 'orgId' | 
   if (await isFeatureEnabledFor(owner, 'attendance')) {
     await enqueue('attendance.compute', { classId: cls.id }, { ...opts, dedupeKey: `attendance.compute:${rec.id}` });
   }
-  if (await isFeatureEnabledFor(owner, 'summaries')) {
+  const [line] = await getDb()
+    .select({ id: transcriptSegments.id })
+    .from(transcriptSegments)
+    .where(eq(transcriptSegments.recordingId, rec.id))
+    .limit(1);
+  if (line && (await isFeatureEnabledFor(owner, 'summaries'))) {
     await enqueue('summaries.detect-topics', { classId: cls.id }, { ...opts, dedupeKey: `summaries.detect:${rec.id}` });
   }
   await notify({
@@ -520,7 +526,7 @@ export async function finishProcessing(rec: Pick<RecordingRow, 'id' | 'orgId' | 
     audience: 'teacher',
     userIds: [cls.teacherId],
     title: `"${cls.title}" is ready to review`,
-    body: 'The recording and transcript are in. Review the class before anything is shared with students.',
+    body: `${line ? 'The recording and transcript are in' : 'The recording is in'}. Review the class before anything is shared with students.`,
     href: `/teach/classes/${cls.id}`,
     email: true,
   });

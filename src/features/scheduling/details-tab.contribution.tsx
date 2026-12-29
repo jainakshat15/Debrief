@@ -17,6 +17,7 @@ import {
 import { getStudentContext, getTeacherContext } from '@/lib/context';
 import { formatDate, formatDateTime, formatRelative } from '@/lib/dates';
 import { isEnabled } from '@/lib/features';
+import { recallEnabled } from '@/lib/recall';
 import type { ClassTabProps } from '@/lib/features/types';
 import { ClassGlance, ClassSharedWithYou } from '@/features/student_portal/ui';
 import { InviteMoreButton, JoinButton, RsvpButtons } from './components/class-islands';
@@ -47,7 +48,7 @@ async function TeacherDetails({ classId }: { classId: string }) {
   const accepted = c.invites.filter((i) => i.status === 'accepted').length;
   const upcoming = c.phase === 'upcoming';
   const invitable = upcoming && c.canManage ? (await scheduleFormOptions(ctx)).students.filter((s) => !c.invites.some((i) => i.studentId === s.id)) : [];
-  const recordingOn = isEnabled(ctx, 'recording');
+  const botOn = recallEnabled() && isEnabled(ctx, 'recording');
   return (
     <Grid cols="main" gap="md" align="start">
       <Card>
@@ -96,7 +97,7 @@ async function TeacherDetails({ classId }: { classId: string }) {
                 <p className="text-small text-ink-3">No meeting link yet. Add one with “Edit class details”.</p>
               )}
               {c.meetingPlatform && <p className="text-small text-ink-2">{PLATFORM_LABEL[c.meetingPlatform]}</p>}
-              {recordingOn && c.meetingUrl && upcoming && (
+              {botOn && c.meetingUrl && upcoming && (
                 <p className="flex items-center gap-2 text-small text-ink-2">
                   <Bot aria-hidden className="size-4" /> The class recorder joins at {timeRange(c.startsAt, c.durationMin, c.timeZone).split('–')[0]} and records the class.
                 </p>

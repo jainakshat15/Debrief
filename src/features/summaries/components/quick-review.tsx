@@ -1,6 +1,6 @@
 'use client';
 
-import { Bot, Check, ListChecks, Pencil, Plus, Sparkles, Upload, X } from 'lucide-react';
+import { Bot, Check, ListChecks, Pencil, Plus, Sparkles, Upload, Video, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
 import {
@@ -422,8 +422,8 @@ export function QuickReview({ data, onCancel }: { data: TeacherSummaryData; onCa
             ))}
           </dl>
           <p className="flex items-center gap-1.5 text-small text-ink-2">
-            {capture.source === 'upload' ? <Upload aria-hidden className="size-4" /> : <Bot aria-hidden className="size-4" />}
-            {capture.source === 'upload' ? (capture.filename ?? 'Uploaded recording') : 'Recorded by the bot'} · {capture.lines} transcript lines · {data.topics.length} topics detected
+            {capture.source === 'bot' ? <Bot aria-hidden className="size-4" /> : capture.source === 'upload' ? <Upload aria-hidden className="size-4" /> : <Video aria-hidden className="size-4" />}
+            {capture.source === 'upload' ? (capture.filename ?? 'Uploaded recording') : capture.source === 'bot' ? 'Recorded by the bot' : 'Class recorder'} · {capture.lines} transcript lines · {data.topics.length} topics detected
           </p>
           {capture.speakers.length > 0 && (
             <div className="grid gap-1.5">

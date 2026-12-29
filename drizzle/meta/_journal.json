@@ -22,6 +22,13 @@
       "when": 1794831276084,
       "tag": "0002_parity",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798465725992,
+      "tag": "0003_extension_drive",
+      "breakpoints": true
     }
   ]
 }

@@ -28,7 +28,11 @@ const nextConfig: NextConfig = {
   // PGlite loads its WASM/data files from disk at runtime; postgres.js is kept as a native require.
   serverExternalPackages: ['@electric-sql/pglite', 'postgres'],
   // Migrations are applied at runtime (PGlite auto-migrate, DB_AUTO_MIGRATE); ship them with the standalone output.
-  outputFileTracingIncludes: { '/**': ['./drizzle/**/*'] },
+  outputFileTracingIncludes: {
+    '/**': ['./drizzle/**/*'],
+    // The class recorder is zipped on request (src/features/recording/server/recorder-package.ts).
+    '/api/extension/download': ['./extension/**/*'],
+  },
   turbopack: {
     rules: {
       '*.css': {

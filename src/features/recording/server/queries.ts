@@ -3,6 +3,7 @@ import { and, asc, desc, eq, ilike, inArray, ne, or } from 'drizzle-orm';
 import {
   classSummaries,
   classes,
+  driveConnections,
   participants,
   recordings,
   speakerTurns,
@@ -47,11 +48,15 @@ export interface PlaybackSource {
   mimeType: string | null;
   /** Download link for the teacher (same as src for stored files). */
   downloadUrl: string | null;
+  /** The video is in the teacher's Drive ("Open in Google Drive"). */
+  driveUrl?: string;
+  /** Why there is no video: the Google Drive it is in is no longer connected. */
+  problem?: 'drive_disconnected';
 }
 
 export interface RecordingView {
   id: string;
-  source: 'bot' | 'link' | 'upload';
+  source: RecordingRow['source'];
   status: RecordingRow['status'];
   botName: string | null;
   joinAt: string | null;
@@ -208,6 +213,19 @@ export async function playbackFor(rec: RecordingRow): Promise<PlaybackSource> {
       return { src: `${url}?disposition=inline`, mimeType: file.mimeType, downloadUrl: url };
     }
   }
+  if (rec.driveFileId) {
+    const [drive] = rec.driveOwnerId
+      ? await getDb()
+          .select({ status: driveConnections.status })
+          .from(driveConnections)
+          .where(eq(driveConnections.userId, rec.driveOwnerId))
+          .limit(1)
+      : [];
+    const driveUrl = `https://drive.google.com/file/d/${encodeURIComponent(rec.driveFileId)}/view`;
+    if (drive?.status !== 'active')
+      return { src: null, mimeType: null, downloadUrl: null, driveUrl, problem: 'drive_disconnected' };
+    return { src: `/api/recordings/${rec.id}/media`, mimeType: rec.driveMimeType, downloadUrl: null, driveUrl };
+  }
   if (rec.provider === 'recall' && rec.recallRecordingId && getEnv().recall.provider === 'recall') {
     try {
       const recording = await getRecall().getRecording(rec.recallRecordingId);
@@ -251,6 +269,7 @@ export async function getTeacherRecordingData(ctx: TeacherContext, classId: stri
  */
 export async function isRecordingSharedWith(cls: ClassRow, batchIds: readonly string[]): Promise<boolean> {
   if (cls.status !== 'ready' || cls.sections?.recording === false) return false;
+  if (cls.sections?.recordingShared) return true;
   const [summary] = await getDb()
     .select({ publishedAt: classSummaries.publishedAt, audience: classSummaries.audienceBatchIds })
     .from(classSummaries)
@@ -277,7 +296,7 @@ export async function getStudentRecordingData(ctx: StudentContext, classId: stri
     return { cls, shared, recording: null, segments: [], playback: { src: null, mimeType: null, downloadUrl: null } };
   }
   const [segments, playback] = await Promise.all([loadSegments(rec.id), playbackFor(rec)]);
-  return { cls, shared, recording: toRecordingView(rec), segments, playback: { ...playback, downloadUrl: null } };
+  return { cls, shared, recording: toRecordingView(rec), segments, playback: { ...playback, downloadUrl: null, driveUrl: undefined } };
 }
 
 /** Assistant: "what did I say about Dijkstra?" — transcript lines across the teacher's classes. */

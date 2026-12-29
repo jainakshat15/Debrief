@@ -30,7 +30,7 @@ export async function MyAttendancePage() {
   const fmt = new Intl.DateTimeFormat('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: ctx.timeZone });
   return (
     <Page>
-      <PageHeader title="Attendance" description="Classes you joined, from the recording bot and your teacher." />
+      <PageHeader title="Attendance" description="Classes you joined, from class recordings and your teacher." />
       <StatGrid>
         <Stat
           label="Attendance"

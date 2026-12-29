@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import { Check, GraduationCap, Info, Lock } from 'lucide-react';
 import { Badge, Card, CardBody, CardHeader, Checkbox, InfoTip, Separator } from '@/components/ui';
 import { cn } from '@/components/ui/cn';
-import { priceFor, type PricingSettings } from '@/lib/billing/pricing';
+import { priceFor, starterPack, type PricingSettings } from '@/lib/billing/pricing';
 import { FEATURE_CATALOG, FEATURE_CATEGORIES, withDependencies } from '@/lib/features/catalog';
 import { FEATURE_KEYS, type FeatureKey } from '@/lib/features/keys';
 import { dependantsToDeselect } from '@/lib/features/resolve';
@@ -35,12 +35,22 @@ export function visibleFeatures(data: FeaturePickerData): FeatureKey[] {
   });
 }
 
-export function usePickerState(data: FeaturePickerData) {
+/** The free starter pack this teacher can turn on. */
+export function starterPackOf(data: FeaturePickerData): FeatureKey[] {
+  return starterPack(data.resolution.available, pricingOf(data));
+}
+
+/** `suggest`: ticked at first when the teacher has nothing saved yet (the free starter pack in onboarding). */
+export function usePickerState(data: FeaturePickerData, suggest?: readonly FeatureKey[]) {
   const initial = useMemo(
     () => data.selection.filter((k) => data.resolution.states[k].available),
     [data.selection, data.resolution.states],
   );
-  const [state, setState] = useState<PickerState>({ selection: initial, note: null });
+  const [state, setState] = useState<PickerState>({
+    selection: initial.length === 0 && suggest ? [...suggest] : initial,
+    note: null,
+  });
+  const select = (keys: readonly FeatureKey[]) => setState({ selection: [...keys], note: null });
   const toggle = (key: FeatureKey, on: boolean) => {
     setState((prev) => {
       const current = new Set(prev.selection);
@@ -70,7 +80,7 @@ export function usePickerState(data: FeaturePickerData) {
     });
   };
   const reset = () => setState({ selection: initial, note: null });
-  return { state, toggle, reset, initial };
+  return { state, toggle, select, reset, initial };
 }
 
 export function pricingOf(data: FeaturePickerData): PricingSettings {
@@ -206,7 +216,7 @@ export function PriceSummary({
     <Card className={cn(sticky && 'lg:sticky lg:top-20')} data-testid="price-summary">
       <CardHeader
         title="Your monthly price"
-        info="The base fee plus the features you pick. You can change features any time; the new price applies from your next bill."
+        info="Free features cost nothing. The base fee is added when you pick a paid feature. You can change features any time; the new price applies from your next bill."
       />
       <CardBody className="grid gap-3">
         <p className="font-display text-display tabular" aria-live="polite" data-testid="monthly-total">

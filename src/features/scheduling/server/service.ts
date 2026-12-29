@@ -18,6 +18,7 @@ import { conflict, forbidden, validation } from '@/lib/errors';
 import { isEnabled, requireFeature } from '@/lib/features';
 import { enqueue, sendEmailJob } from '@/lib/jobs';
 import { notify } from '@/lib/notifications';
+import { recallEnabled } from '@/lib/recall';
 import { detectMeetingPlatform, isSupportedMeetingUrl } from '@/lib/recall/meeting-url';
 import { track } from '@/lib/usage';
 import { clashesFor, hasBlockingClash, type Clash, type Slot } from '../lib/clash';
@@ -372,7 +373,7 @@ export async function insertPreparedClasses(
         timeZone: ctx.timeZone,
         meetingUrl,
         meetingPlatform: meetingUrl ? detectMeetingPlatform(meetingUrl) : null,
-        recordingSource: meetingUrl ? ('bot' as const) : null,
+        recordingSource: meetingUrl && recallEnabled() ? ('bot' as const) : null,
         subjectId: p.syllabus.subjectId,
         chapterId: p.syllabus.chapterId,
         plannedTopicIds: p.syllabus.topicIds,
@@ -423,7 +424,7 @@ async function syncRecordingBots(
   rows: readonly { id: string; orgId: string; teacherId: string }[],
   reason: 'created' | 'changed',
 ): Promise<void> {
-  if (reason === 'created' && !isEnabled(ctx, 'recording')) return;
+  if (reason === 'created' && !(recallEnabled() && isEnabled(ctx, 'recording'))) return;
   for (const r of rows) {
     await enqueue('recording.schedule-bot', { classId: r.id }, { orgId: r.orgId, teacherId: r.teacherId });
   }
@@ -617,6 +618,7 @@ export async function startClassNow(ctx: TeacherContext, raw: StartClassNowInput
   }
   await syncRecordingBots(ctx, [row], 'changed');
   const botRequested =
+    recallEnabled() &&
     isEnabled(ctx, 'recording') &&
     row.recordingSource === 'bot' &&
     Boolean(row.meetingUrl && isSupportedMeetingUrl(row.meetingUrl));

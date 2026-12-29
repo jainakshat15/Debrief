@@ -5,6 +5,7 @@ import { classes } from '@/db/schema';
 import { defineAssistantTool, type AssistantTool } from '@/lib/ai/tools';
 import { getDb, inOrg } from '@/lib/db';
 import { requireFeature } from '@/lib/features/engine';
+import { recallEnabled } from '@/lib/recall';
 import { zHttpUrl, zId } from '@/lib/validation';
 import { recordAdHoc, sendBotToClass } from './server/adhoc';
 import { recordingStatusFor, searchTranscripts } from './server/queries';
@@ -14,7 +15,7 @@ const classStatusTool = defineAssistantTool({
   feature: 'recording',
   kind: 'read',
   description:
-    "Lists the teacher's recent and upcoming classes with their status (scheduled, bot joining, recording, processing, needs review, ready, failed) and any recording failure reason.",
+    "Lists the teacher's recent and upcoming classes with their status (scheduled, joining, recording, processing, needs review, ready, failed) and any recording failure reason.",
   input: z.object({ limit: z.number().int().min(1).max(30).default(10) }),
   run: async ({ limit }, ctx) => {
     requireFeature(ctx, 'recording');
@@ -46,6 +47,7 @@ const searchTool = defineAssistantTool({
 const sendBotTool = defineAssistantTool({
   name: 'recording_send_bot_now',
   feature: 'recording',
+  available: recallEnabled,
   kind: 'action',
   description:
     'Sends the recording bot to a meeting link right now. Pass classId to record an existing class, or a title to create a new class for an ad-hoc meeting.',

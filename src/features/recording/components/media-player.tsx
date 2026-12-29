@@ -92,6 +92,7 @@ export function MediaPlayer({
     onVideoDuration,
   } = usePlayer();
   const [hover, setHover] = useState<number | null>(null);
+  const [broken, setBroken] = useState(false);
 
   const speakers = useMemo(() => {
     const seen = new Map<string, string>();
@@ -148,7 +149,7 @@ export function MediaPlayer({
             onLoadedMetadata={(e) => onVideoDuration(e.currentTarget.duration)}
             onClick={() => toggle()}
           >
-            <source src={src} type={mimeType ?? undefined} />
+            <source src={src} type={mimeType ?? undefined} onError={() => setBroken(true)} />
           </video>
         ) : (
           <div className="grid aspect-video w-full grid-rows-[1fr_auto] gap-2 p-4 pt-10 max-sm:aspect-auto max-sm:min-h-56 max-sm:p-3 max-sm:pt-10">
@@ -180,6 +181,11 @@ export function MediaPlayer({
               ) : null}
             </p>
           </div>
+        )}
+        {broken && (
+          <p role="alert" className="absolute inset-0 grid place-items-center bg-bg p-6 text-center text-small text-pretty">
+            This video can’t be played right now. It may have been moved or deleted. Reload the page to try again.
+          </p>
         )}
         {stageLabel && (
           <span className="pointer-events-none absolute top-2 left-2 rounded-full bg-surface/80 px-2 py-0.5 text-caption">

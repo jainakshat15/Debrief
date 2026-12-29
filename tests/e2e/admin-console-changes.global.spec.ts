@@ -35,7 +35,7 @@ test.describe('admin console changes', () => {
     const total = page.getByTestId('sample-total');
     await expect(total).toBeVisible();
     const before = await total.textContent();
-    await page.getByRole('checkbox', { name: /Messages/ }).check();
+    await page.getByRole('checkbox', { name: /AI assistant/ }).check();
     await expect(total).not.toHaveText(before ?? '');
   });
 

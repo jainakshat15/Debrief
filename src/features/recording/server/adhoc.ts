@@ -4,7 +4,7 @@ import type { TeacherContext } from '@/lib/context';
 import { formatDate, fromZonedDateTime, toDateKey } from '@/lib/dates';
 import { AppError, validation } from '@/lib/errors';
 import { requireFeature } from '@/lib/features/engine';
-import { isSupportedMeetingUrl } from '@/lib/recall';
+import { botUnavailable, isSupportedMeetingUrl, recallEnabled } from '@/lib/recall';
 import { track } from '@/lib/usage';
 import {
   recordAdHocSchema,
@@ -24,6 +24,7 @@ const LINK_ERROR = 'Use a Zoom, Google Meet, Microsoft Teams or Webex meeting li
  */
 export async function recordAdHoc(ctx: TeacherContext, raw: RecordAdHocInput) {
   requireFeature(ctx, 'recording');
+  if (!recallEnabled()) throw botUnavailable();
   const input = recordAdHocSchema.parse(raw);
   if (!isSupportedMeetingUrl(input.meetingUrl)) {
     throw new AppError('VALIDATION', { message: LINK_ERROR, fieldErrors: { meetingUrl: [LINK_ERROR] } });

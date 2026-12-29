@@ -1,0 +1,39 @@
+<!doctype html>
+<title>Meet – abc-defg-hij</title>
+<style>
+  body { margin: 0; background: #202124; color: #fff; font-family: sans-serif; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; padding: 24px; }
+  .tile { position: relative; height: 260px; background: #3c4043; border-radius: 8px; }
+  .name { position: absolute; left: 12px; bottom: 12px; }
+  .bars { position: absolute; right: 12px; top: 12px; width: 24px; height: 24px; background: #8ab4f8; }
+</style>
+<p id="clock" style="font-size: 48px; margin: 24px">0</p>
+<div class="grid">
+  <div class="tile" data-participant-id="1"><div class="bars"></div><span class="name notranslate">Elena Brooks (You)</span></div>
+  <div class="tile" data-participant-id="2"><div class="bars"></div><span class="name notranslate">Aarav Patel</span></div>
+  <div class="tile" data-participant-id="3"><div class="bars"></div><span class="name notranslate">Sneha Iyer</span></div>
+</div>
+<button aria-label="Turn on microphone" data-is-muted="true"><i class="google-symbols">mic_off</i></button>
+<button id="leave" aria-label="Leave call"><i class="google-symbols">call_end</i></button>
+<script>
+  // Stands in for Google Meet: a tone and a moving voice icon for whoever is speaking.
+  const audio = new AudioContext();
+  const tone = audio.createOscillator();
+  const volume = audio.createGain();
+  volume.gain.value = 0;
+  tone.connect(volume).connect(audio.destination);
+  tone.start();
+  let speaking = null;
+  window.speak = (id) => {
+    void audio.resume();
+    speaking = id;
+    volume.gain.value = id ? 0.3 : 0;
+  };
+  let n = 0;
+  setInterval(() => {
+    n++;
+    document.getElementById('clock').textContent = (performance.now() / 1000).toFixed(1);
+    const bars = speaking && document.querySelector(`[data-participant-id="${speaking}"] .bars`);
+    if (bars) bars.className = `bars b${n % 4}`;
+  }, 100);
+</script>

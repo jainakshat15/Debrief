@@ -2,7 +2,7 @@ import 'server-only';
 import { eq, sql } from 'drizzle-orm';
 import { pricingSettings } from '@/db/schema';
 import { audit, diffOf } from '@/lib/audit';
-import { loadPricingSettings, type PricingSettings } from '@/lib/billing';
+import { baseFeeFor, loadPricingSettings, type PricingSettings } from '@/lib/billing';
 import type { AdminContext } from '@/lib/context';
 import { getDb, withTransaction, type Db } from '@/lib/db';
 import { applyBps, rupeesToPaise } from '@/lib/money';
@@ -10,7 +10,7 @@ import { activeTeacherIds } from './people';
 import { num, queryRows } from './sql';
 
 /**
- * Revenue model: a teacher's monthly price = base fee + the prices of the features they selected that are not
+ * Revenue model: a teacher's monthly price = base fee (only with at least one paid feature) + the prices of the features they selected that are not
  * switched off at the platform, plus tax. "Projected monthly revenue" sums this over all active teachers.
  */
 
@@ -32,7 +32,7 @@ export interface RevenueTotals {
 }
 
 function totalWithTax(settings: PricingSettings, featuresPaise: number): number {
-  const subtotal = settings.baseFeePaise + featuresPaise;
+  const subtotal = baseFeeFor(featuresPaise, settings) + featuresPaise;
   return subtotal + applyBps(subtotal, settings.taxRateBps);
 }
 
@@ -50,14 +50,14 @@ function teacherPriceSql(db: Db) {
 
 export async function revenueTotals(db: Db = getDb()): Promise<RevenueTotals> {
   const settings = await loadPricingSettings(db);
-  const [r] = await queryRows<{ teachers: unknown; features_paise: unknown }>(
+  const [r] = await queryRows<{ teachers: unknown; paying: unknown; features_paise: unknown }>(
     db,
-    sql`select count(*)::int as teachers, coalesce(sum(features_paise), 0)::bigint as features_paise
+    sql`select count(*)::int as teachers, count(*) filter (where features_paise > 0)::int as paying, coalesce(sum(features_paise), 0)::bigint as features_paise
           from (${teacherPriceSql(db)}) as p`,
   );
   const teachers = num(r?.teachers);
   const featuresPaise = num(r?.features_paise);
-  const basePaise = settings.baseFeePaise * teachers;
+  const basePaise = settings.baseFeePaise * num(r?.paying);
   const taxPaise = applyBps(basePaise + featuresPaise, settings.taxRateBps);
   return { teachers, basePaise, featuresPaise, taxPaise, totalPaise: basePaise + featuresPaise + taxPaise };
 }

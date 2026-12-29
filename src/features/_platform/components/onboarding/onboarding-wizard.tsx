@@ -8,8 +8,10 @@ import {
   Alert,
   Button,
   Callout,
+  Badge,
   Card,
   CardBody,
+  CardHeader,
   Field,
   FileDropzone,
   Input,
@@ -20,7 +22,8 @@ import {
 } from '@/components/ui';
 import { toast } from '@/components/ui/toast';
 import { useAction } from '@/lib/actions/use-action';
-import { FEATURE_CATALOG } from '@/lib/features/catalog';
+import { aiHelpersOn, FEATURE_CATALOG } from '@/lib/features/catalog';
+import type { FeatureKey } from '@/lib/features/keys';
 import {
   completeOnboardingAction,
   onboardingBatchAction,
@@ -33,14 +36,14 @@ import { ImportReport } from '../batches/import-report';
 import { InviteLinkCard, type LinkInfo } from '../batches/invite-link-card';
 import { readCsvFile, validateEmailTag } from '../batches/add-students-card';
 import { AiTierPicker, type TierOption } from '../features/ai-tier-picker';
-import { FeaturePicker, PriceSummary, pricingOf, usePickerState } from '../features/feature-picker';
+import { FeaturePicker, PriceSummary, pricingOf, starterPackOf, usePickerState } from '../features/feature-picker';
 import { priceFor } from '@/lib/billing/pricing';
 import { formatINR } from '@/lib/money';
 import { ProfileForm, type ProfileValues } from '../profile/profile-form';
 
 export const STEPS = [
   { id: 'profile', label: 'About you', description: 'Name, subjects, time zone' },
-  { id: 'features', label: 'Choose your features', description: 'Pay only for what you use' },
+  { id: 'features', label: 'Choose your features', description: 'Start with the free pack' },
   { id: 'ai', label: 'AI quality', description: 'Pick a model tier' },
   { id: 'batch', label: 'First batch', description: 'Invite your students' },
   { id: 'syllabus', label: 'Finish', description: 'Syllabus and wrap-up' },
@@ -63,6 +66,7 @@ export function OnboardingWizard(props: OnboardingWizardProps) {
   const router = useRouter();
   const [step, setStep] = useState(Math.min(props.startStep, STEPS.length - 1));
   const [profilePending, setProfilePending] = useState(false);
+  const [aiOn, setAiOn] = useState(() => aiHelpersOn(new Set(props.picker?.selection ?? [])));
   const go = (n: number) => {
     setStep(n);
     window.scrollTo({ top: 0 });
@@ -81,7 +85,7 @@ export function OnboardingWizard(props: OnboardingWizardProps) {
   ];
   const descriptions = [
     'About five minutes. Debrief uses your answers to label classes and write summaries in your style. You can change everything later.',
-    'Turn on what you need. Your monthly price updates as you pick, and your students get the student side of what you choose.',
+    'The free starter pack is ready to go. Add paid AI features if you want them; your price updates as you pick.',
     'AI writes your class summaries, notes and quizzes. Better models write better content and cost more to run.',
     'A batch is any group of students you teach together. Invite them now or later.',
     'Here’s what you set up. You can change any of it in Settings.',
@@ -120,7 +124,16 @@ export function OnboardingWizard(props: OnboardingWizardProps) {
     );
   } else if (step === 1) {
     body = props.picker ? (
-      <FeaturesStep picker={props.picker} onDone={() => go(2)} onBack={() => go(0)} />
+      <FeaturesStep
+        picker={props.picker}
+        onDone={(selection) => {
+          const ai = aiHelpersOn(new Set(selection));
+          setAiOn(ai);
+          // Without an AI feature there is no AI quality to choose.
+          go(ai ? 2 : 3);
+        }}
+        onBack={() => go(0)}
+      />
     ) : (
       <Alert tone="info" title="Loading your options…">
         Saving your profile. If this stays here, go back and continue again.
@@ -137,7 +150,7 @@ export function OnboardingWizard(props: OnboardingWizardProps) {
       />
     );
   } else if (step === 3) {
-    body = <BatchStep existing={props.batch} onBack={() => go(2)} onDone={() => go(4)} />;
+    body = <BatchStep existing={props.batch} onBack={() => go(aiOn ? 2 : 1)} onDone={() => go(4)} />;
   } else {
     body = <FinishStep picker={props.picker} batch={props.batch} onBack={() => go(3)} />;
   }
@@ -177,25 +190,51 @@ function FeaturesStep({
   onBack,
 }: {
   picker: FeaturePickerData;
-  onDone: () => void;
+  onDone: (selection: readonly FeatureKey[]) => void;
   onBack: () => void;
 }) {
   const router = useRouter();
-  const { state, toggle } = usePickerState(picker);
+  const pack = starterPackOf(picker);
+  const { state, toggle, select } = usePickerState(picker, pack);
+  const packOnly = state.selection.length === pack.length && pack.every((k) => state.selection.includes(k));
   const save = useAction(saveFeaturesAction, {
     onSuccess: () => {
       router.refresh();
-      onDone();
+      onDone(state.selection);
     },
   });
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
       <div className="grid gap-6">
-        {state.selection.length === 0 && (
-          <Callout tone="tip" title="Not sure where to start?">
-            Most teachers begin with Classes and calendar, Recording bot, AI class summaries and Student
-            portal.
-          </Callout>
+        {pack.length > 0 && (
+          <Card data-testid="starter-pack">
+            <CardHeader
+              titleAs="h2"
+              title="Free starter pack"
+              description={`${pack.length} features, ₹0 a month. Free for as long as you use only these.`}
+              actions={
+                packOnly ? (
+                  <Badge tone="success" icon={<Check aria-hidden />}>
+                    Selected
+                  </Badge>
+                ) : (
+                  <Button size="sm" onClick={() => select(pack)}>
+                    Use only the free pack
+                  </Button>
+                )
+              }
+            />
+            <CardBody>
+              <ul className="grid gap-x-4 gap-y-1.5 text-small text-ink-2 sm:grid-cols-2">
+                {pack.map((k) => (
+                  <li key={k} className="flex items-center gap-2">
+                    <Check aria-hidden className="size-4 shrink-0 text-success" />
+                    {FEATURE_CATALOG[k].name}
+                  </li>
+                ))}
+              </ul>
+            </CardBody>
+          </Card>
         )}
         <FeaturePicker data={picker} state={state} onToggle={toggle} disabled={save.isPending} />
       </div>

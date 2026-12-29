@@ -10,7 +10,8 @@ import {
   users,
 } from '@/db/schema';
 import { getDb } from '@/lib/db';
-import { featureDisabled } from '@/lib/errors';
+import { AppError, featureDisabled } from '@/lib/errors';
+import { aiHelpersOn } from './catalog';
 import { isFeatureKey, type FeatureKey } from './keys';
 import {
   platformAllows,
@@ -34,6 +35,16 @@ export function isEnabled(scope: FeatureScope, key: FeatureKey): boolean {
 /** Throws FEATURE_DISABLED unless `key` is effective in `scope`. */
 export function requireFeature(scope: FeatureScope, key: FeatureKey): void {
   if (!scope.features.has(key)) throw featureDisabled(key);
+}
+
+/** AI helpers inside free features need one of the paid AI features (they cost money on every use). */
+export function requireAiHelpers(scope: FeatureScope): void {
+  if (!aiHelpersOn(scope.features)) {
+    throw new AppError('FEATURE_DISABLED', {
+      message: 'AI help needs one of the AI features, for example AI class summaries. Turn one on in Settings → Features.',
+      retryable: false,
+    });
+  }
 }
 
 // ---------------------------------------------------------------- loaders (cached per request)

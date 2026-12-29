@@ -52,6 +52,15 @@ export {
   type SpeakerLane,
 } from './server/queries';
 export { speakerTurnsFrom, type SpeakerTurnInput } from './server/lifecycle';
+export {
+  completeExtensionRecording,
+  extensionSession,
+  startExtensionUpload,
+  type ExtensionSession,
+} from './server/extension';
+export { recordingMedia } from './server/media';
+export { recorderZip } from './server/recorder-package';
+export { driveConnectUrl, driveStatus, finishDriveCallback, type DriveStatus } from './server/drive';
 export { recordAdHoc, sendBotToClass, uploadNewClass } from './server/adhoc';
 export { teacherContextForTab } from './server/context';
 export { reconcileScheduledBot, sweepPendingBots, type RecordingRow } from './server/bot';

@@ -45,7 +45,10 @@ export interface SettingsValues {
 export function InstituteSettingsForm({
   initial,
   tiers,
+  botOn,
 }: {
+  /** The server has a meeting bot (Recall key): its display name can be set. */
+  botOn: boolean;
   initial: SettingsValues;
   tiers: { key: string; label: string }[];
 }) {
@@ -117,17 +120,19 @@ export function InstituteSettingsForm({
               ]}
             />
           </Field>
-          <Field
-            label="Recorder name"
-            optional
-            hint="What the notetaker bot is called in meetings, e.g. “BrightPath Notetaker”."
-          >
-            <Input
-              value={v.botName}
-              maxLength={60}
-              onChange={(e) => setV((p) => ({ ...p, botName: e.target.value }))}
-            />
-          </Field>
+          {botOn && (
+            <Field
+              label="Recorder name"
+              optional
+              hint="What the notetaker bot is called in meetings, e.g. “BrightPath Notetaker”."
+            >
+              <Input
+                value={v.botName}
+                maxLength={60}
+                onChange={(e) => setV((p) => ({ ...p, botName: e.target.value }))}
+              />
+            </Field>
+          )}
           <div className="flex justify-end">
             <Button type="submit" variant="primary" iconLeft={<Save />} loading={save.isPending}>
               Save details

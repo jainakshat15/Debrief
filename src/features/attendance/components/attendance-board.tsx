@@ -1,6 +1,6 @@
 'use client';
 
-import { Bell, Bot, Check, Download, MessageSquare, MoreHorizontal, RotateCcw, Users } from 'lucide-react';
+import { Bell, Check, Download, MessageSquare, MoreHorizontal, RotateCcw, Users, Video } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState, useTransition } from 'react';
 import {
@@ -135,7 +135,7 @@ export function AttendanceBoard({
           title="Who was in class"
           description={
             <span className="inline-flex flex-wrap items-center gap-1">
-              <Bot aria-hidden className="size-4" />
+              <Video aria-hidden className="size-4" />
               {data.hasRecording && !data.fromUpload
                 ? `Taken by AI from the ${source}: who joined, when, and who spoke. `
                 : data.fromUpload

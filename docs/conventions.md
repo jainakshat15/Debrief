@@ -41,6 +41,7 @@
 - `npm run test` — Vitest. Services get unit tests; each feature gets an integration test on PGlite that proves:
   happy path works, cross-tenant access is denied, and the feature is blocked when switched off.
 - `npm run test:e2e` — Playwright against a seeded app with `AI_PROVIDER=fake` and `RECALL_PROVIDER=fake`.
+- `npm run test:recorder` — the real Chrome extension against a production build and a stand-in for Google.
 - `npm run check` — typecheck + lint + unit tests. Must pass before every commit.
 
 ## Git

@@ -10,6 +10,7 @@ How to run, deploy, seed and operate Debrief. Environment variables are document
 - [Deployment mode 3 — fully managed (Vercel)](#mode-3--fully-managed-vercel)
 - [Environment variables](#environment-variables)
 - [Background jobs](#background-jobs)
+- [Class recorder setup](#class-recorder-setup)
 - [Recall.ai setup](#recallai-setup)
 - [Google sign-in setup](#google-sign-in-setup)
 - [Email (Resend)](#email-resend)
@@ -35,7 +36,7 @@ What the defaults give you:
 |---|---|
 | Database | PGlite (in-process Postgres) in `<DATA_DIR>/pglite`, migrated automatically on server start (`DB_AUTO_MIGRATE` defaults to true for PGlite) |
 | AI | `AI_PROVIDER=fake` — deterministic fixtures, no network |
-| Meeting bot | `RECALL_PROVIDER=fake` — simulates a bot lifecycle |
+| Meeting bot | off without a Recall key; `RECALL_PROVIDER=fake` simulates one for demos |
 | Email | `EMAIL_PROVIDER=console` — emails (with their links) are printed to the server log |
 | Files | `STORAGE_PROVIDER=local-fs` — written to `<DATA_DIR>/files` (refused in production) |
 | Jobs | `JOBS_INLINE` (default true for PGlite) — jobs run inside the app process |
@@ -110,8 +111,8 @@ docker compose -f docker/compose.yml up --build
   creates the private `debrief` bucket.
 - The app runs with `NODE_ENV=production`, so production rules apply (explicit providers, `BETTER_AUTH_SECRET`,
   `CRON_SECRET`). The compose file ships development placeholders; override them via your shell or `docker/.env`.
-- Real providers: export `OPENROUTER_API_KEY` + `AI_PROVIDER=openrouter`, `RECALL_API_KEY` + `RECALL_WEBHOOK_SECRET` +
-  `RECALL_PROVIDER=recall`, `RESEND_API_KEY` + `EMAIL_PROVIDER=resend` before `up`.
+- Real providers: export `OPENROUTER_API_KEY` + `AI_PROVIDER=openrouter`, `RECALL_API_KEY` + `RECALL_WEBHOOK_SECRET`
+  (turns the meeting bot on), `RESEND_API_KEY` + `EMAIL_PROVIDER=resend` before `up`.
 - Seed demo data from the host against the compose Postgres:
   `DATABASE_URL=postgres://debrief:debrief@localhost:5432/debrief npm run db:seed`.
 
@@ -162,8 +163,9 @@ No long-running processes: background jobs are drained by Vercel Cron hitting `/
 1. Create managed Postgres (Neon via the Vercel marketplace, Supabase, RDS…) and an S3/R2 bucket (with the CORS above).
 2. Import the repository in Vercel (framework: Next.js; build command `npm run build`; Node 26).
 3. Set environment variables for Production (and Preview if used): `APP_URL`, `NEXT_PUBLIC_APP_URL`, `DATABASE_URL`,
-   `BETTER_AUTH_SECRET`, `CRON_SECRET`, `OPENROUTER_API_KEY`, `RECALL_API_KEY`, `RECALL_REGION`, `RECALL_WEBHOOK_SECRET`,
-   `STORAGE_PROVIDER=s3` + `S3_*`, `RESEND_API_KEY`, `EMAIL_FROM`, optionally `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`.
+   `BETTER_AUTH_SECRET`, `CRON_SECRET`, `OPENROUTER_API_KEY`, `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` (class recorder), `STORAGE_PROVIDER=s3` +
+   `S3_*` (uploads), `RESEND_API_KEY`, `EMAIL_FROM`, and only for the meeting bot `RECALL_API_KEY`, `RECALL_REGION`,
+   `RECALL_WEBHOOK_SECRET`.
    Leave `JOBS_INLINE` unset (false for Postgres). Never use `local-fs` storage or PGlite on Vercel (no writable disk).
 4. Apply migrations before each deploy — from CI or locally:
    `DATABASE_URL=<production url> npm run db:migrate`.
@@ -172,7 +174,7 @@ No long-running processes: background jobs are drained by Vercel Cron hitting `/
    cron jobs** — use a Pro plan, or an external scheduler (e.g. a GitHub Actions/cron service calling the route with the
    bearer header every minute).
 6. Create the first admin: `DATABASE_URL=<production url> npm run admin:create -- --email … --name … --password …`.
-7. Point the Recall webhook and the Google OAuth redirect URI at the Vercel domain (below).
+7. Point the Google redirect URIs (and the Recall webhook, if used) at the Vercel domain (below).
 
 ## Environment variables
 
@@ -183,9 +185,9 @@ The full, commented list is in `.env.example`. Summary:
 | App | `APP_URL`, `NEXT_PUBLIC_APP_URL`, `LOG_LEVEL` | `APP_URL` (should be set) |
 | Database | `DATABASE_URL`, `DB_POOL_MAX`, `DB_AUTO_MIGRATE` | `DATABASE_URL` (Postgres) |
 | Auth | `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `AUTH_REQUIRE_EMAIL_VERIFICATION` | `BETTER_AUTH_SECRET` (≥ 32 chars) |
-| Google OAuth | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | optional (both or neither) |
+| Google | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (Google sign-in and the class recorder's Drive), `EXTENSION_STORE_URL` | optional (both or neither); the class recorder needs them |
 | AI | `AI_PROVIDER`, `OPENROUTER_API_KEY`, `OPENROUTER_BASE_URL`, `AI_TIMEOUT_MS`, `AI_MAX_RETRIES` | `OPENROUTER_API_KEY` or explicit `AI_PROVIDER=fake` |
-| Recall.ai | `RECALL_PROVIDER`, `RECALL_API_KEY`, `RECALL_REGION`, `RECALL_BASE_URL`, `RECALL_WEBHOOK_SECRET`, `RECALL_BOT_NAME` | `RECALL_API_KEY` + `RECALL_WEBHOOK_SECRET`, or explicit `RECALL_PROVIDER=fake` |
+| Recall.ai | `RECALL_PROVIDER`, `RECALL_API_KEY`, `RECALL_REGION`, `RECALL_BASE_URL`, `RECALL_WEBHOOK_SECRET`, `RECALL_BOT_NAME` | optional: no key = no meeting bot anywhere. With a key, `RECALL_WEBHOOK_SECRET` too |
 | Storage | `STORAGE_PROVIDER`, `S3_BUCKET`, `S3_REGION`, `S3_ENDPOINT`, `S3_PUBLIC_ENDPOINT`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_FORCE_PATH_STYLE`, `LOCAL_FILES_DIR`, `MAX_UPLOAD_MB` | S3 settings for uploads to work (`local-fs` is refused) |
 | Email | `EMAIL_PROVIDER`, `RESEND_API_KEY`, `EMAIL_FROM` | `RESEND_API_KEY` or explicit `EMAIL_PROVIDER=console` |
 | Jobs | `CRON_SECRET`, `JOBS_INLINE`, `WORKER_CONCURRENCY`, `WORKER_POLL_MS`, `JOB_LOCK_TIMEOUT_MS` | `CRON_SECRET` (≥ 16 chars) |
@@ -214,7 +216,33 @@ Operational notes:
 - **Idempotency**: enqueueing with a `dedupeKey` that already exists is a no-op, so webhook redeliveries and retries are
   safe.
 
+## Class recorder setup
+
+Teachers record online classes with our Chrome extension (`extension/`); videos go straight from their browser to
+their own Google Drive, so there is no bot, storage or upload cost.
+
+1. In [Google Cloud](https://console.cloud.google.com): create a project, enable the **Google Drive API**, and set up
+   the OAuth consent screen with the scope `https://www.googleapis.com/auth/drive.file` (non-sensitive: Debrief sees
+   only files it made and folders the teacher picks). **Publish the app**: in "Testing" mode Google disconnects
+   everyone after 7 days.
+2. Create an OAuth client of type **Web application** with the redirect URIs `<APP_URL>/api/auth/callback/google` and
+   `<APP_URL>/api/drive/callback`. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
+3. Set `APP_URL` to the public address: the extension teachers download from `/teach/recorder` is made for it.
+4. **Chrome Web Store** (recommended, so teachers install with one click and get updates): download the zip from
+   `/teach/recorder` on the production site, remove `"key"` from its `manifest.json`, upload it, and set
+   `EXTENSION_STORE_URL` to the store page. Until then teachers load the unzipped folder by hand.
+5. A changed address or a new extension version means a new zip. Raise `version` in `extension/manifest.json` with
+   every change; the setup page tells teachers on an older version to update.
+
+Try it without Google: `npm run build && npm run test:recorder` runs the real extension in Chromium against a stand-in
+for Google and for a Meet call. After changes to a meeting site (names or speaking marks missing), update
+`extension/meeting.js` and check with a real call.
+
 ## Recall.ai setup
+
+Optional. Without `RECALL_API_KEY` nothing about the bot is shown or runs. With it the bot costs money per hour, while
+"Class recording" is free by default: set a price in Admin → Features first.
+
 
 1. Create an API key in the Recall dashboard of your account's region (Developers → API Keys):
    `https://<region>.recall.ai/dashboard/developers/api-keys` with region one of `us-east-1`, `us-west-2`,
@@ -226,7 +254,7 @@ Operational notes:
    headers — both header sets are verified; use that endpoint's `whsec_…` secret in that case.
 3. In the Recall webhooks dashboard add the endpoint `https://<your host>/api/webhooks/recall` and subscribe to
    `bot.*` (status changes), `recording.*`, `transcript.*` and `participant_events.*` events.
-4. Set `RECALL_PROVIDER=recall` (the default once `RECALL_API_KEY` is set).
+4. Leave `RECALL_PROVIDER` unset: the key switches the bot on.
 5. **Local development**: Recall must reach your machine. Use a static tunnel URL (e.g. an ngrok static domain:
    `ngrok http --url=<your-static-domain> 3000`), set `APP_URL`/`NEXT_PUBLIC_APP_URL` to it, and register
    `https://<your-static-domain>/api/webhooks/recall` as the webhook endpoint.
@@ -282,6 +310,7 @@ npx playwright install chromium          # once; or use an installed Chrome with
 npm run test:e2e                         # build, seed a fresh database, start the app, run every spec
 PW_CHANNEL=chrome npm run test:e2e       # installed Google Chrome instead of Playwright's Chromium
 E2E_SKIP_BUILD=1 npm run test:e2e        # reuse the last `npm run build` (faster reruns)
+npm run test:recorder                    # the class recorder extension, end to end (needs a build)
 npx playwright test tests/e2e/journeys-class.spec.ts --project=desktop   # one spec, one project
 E2E_BASE_URL=http://localhost:3000 npx playwright test                   # against an app you started yourself
 ```

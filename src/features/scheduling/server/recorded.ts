@@ -21,7 +21,7 @@ export interface RecordedClassInput {
   startsAt: Date;
   durationMin: number;
   meetingUrl?: string | null;
-  recordingSource: 'link' | 'upload';
+  recordingSource: 'link' | 'upload' | 'extension';
 }
 
 /**

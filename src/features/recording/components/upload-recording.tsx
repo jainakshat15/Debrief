@@ -69,8 +69,11 @@ export function UploadRecording({
   classId,
   orgId,
   maxBytes,
+  transcribes,
   onDone,
 }: {
+  /** The server turns speech into text. */
+  transcribes: boolean;
   classId: string;
   orgId: string;
   maxBytes: number;
@@ -95,7 +98,7 @@ export function UploadRecording({
       const result = await attach.execute({ classId, fileId });
       if (!result.ok) throw new Error(result.error.message);
       update(item.id, { status: 'done', progress: 100 });
-      toast.success('Recording uploaded. We are transcribing it now.');
+      toast.success(transcribes ? 'Recording uploaded. We are transcribing it now.' : 'Recording uploaded.');
       onDone?.();
       router.refresh();
     } catch (error) {

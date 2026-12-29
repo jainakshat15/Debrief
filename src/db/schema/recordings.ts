@@ -1,4 +1,5 @@
 import {
+  bigint,
   boolean,
   index,
   integer,
@@ -54,7 +55,7 @@ export const recordings = pgTable(
       .references(() => classes.id, { onDelete: 'cascade' }),
     source: recordingSourceEnum().notNull(),
     status: recordingStatusEnum().notNull().default('pending'),
-    /** "recall" for bots, "upload" for uploaded files. */
+    /** "recall" for bots, "upload" for uploaded files, "drive" for the class recorder (video in the teacher's Drive). */
     provider: text().notNull(),
     recallBotId: text(),
     recallRecordingId: text(),
@@ -67,6 +68,13 @@ export const recordings = pgTable(
     durationSec: integer(),
     /** Our stored copy of the media (uploads, or a copied Recall mp4). */
     mediaFileId: text().references(() => files.id, { onDelete: 'set null' }),
+    /** Class recorder: the video in Google Drive, read with `driveOwnerId`'s connection (`drive_connections`). */
+    driveFileId: text(),
+    driveOwnerId: text().references(() => users.id, { onDelete: 'set null' }),
+    driveMimeType: text(),
+    driveSizeBytes: bigint({ mode: 'number' }),
+    /** Id the class recorder gave this recording, so a repeated "finished" call never creates a second one. */
+    clientId: text(),
     transcriptStatus: artifactStatusEnum().notNull().default('pending'),
     language: text(),
     failureCode: text(),
@@ -84,10 +92,33 @@ export const recordings = pgTable(
   },
   (t) => [
     uniqueIndex('recordings_recall_bot_uq').on(t.recallBotId),
+    uniqueIndex('recordings_owner_client_uq').on(t.driveOwnerId, t.clientId),
     index('recordings_class_idx').on(t.classId),
     index('recordings_org_status_idx').on(t.orgId, t.status),
   ],
 );
+
+export const DRIVE_CONNECTION_STATUSES = ['active', 'revoked'] as const;
+export type DriveConnectionStatus = (typeof DRIVE_CONNECTION_STATUSES)[number];
+
+/**
+ * A teacher's Google Drive, where the class recorder saves videos. One per person (not per workspace). Tokens are
+ * encrypted (`@/lib/crypto`); the `drive.file` scope only covers files the app made and folders the teacher picked.
+ */
+export const driveConnections = pgTable('drive_connections', {
+  userId: text()
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  googleEmail: text(),
+  refreshTokenEnc: text().notNull(),
+  accessTokenEnc: text(),
+  accessTokenExpiresAt: tstz(),
+  folderId: text(),
+  folderName: text(),
+  /** `revoked`: Google refused the token; the teacher has to connect again. */
+  status: text().$type<DriveConnectionStatus>().notNull().default('active'),
+  ...timestamps(),
+});
 
 export const PARTICIPANT_ROLES = ['host', 'student', 'guest'] as const;
 export type ParticipantRole = (typeof PARTICIPANT_ROLES)[number];

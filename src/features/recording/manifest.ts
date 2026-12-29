@@ -3,6 +3,18 @@ import type { FeatureManifest } from '@/lib/features/types';
 
 export const manifest = {
   ...FEATURE_CATALOG.recording,
+  nav: {
+    teacher: [
+      {
+        id: 'recording.recorder',
+        label: 'Class recorder',
+        href: '/teach/recorder',
+        icon: 'Video',
+        order: 22,
+        group: 'Teach',
+      },
+    ],
+  },
   classTabs: [
     {
       id: 'recording.recording',

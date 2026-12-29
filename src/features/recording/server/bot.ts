@@ -7,7 +7,7 @@ import { AppError, isAppError } from '@/lib/errors';
 import { isFeatureEnabledFor } from '@/lib/features/engine';
 import { enqueue } from '@/lib/jobs';
 import { logger } from '@/lib/logger';
-import { getRecall, isSupportedMeetingUrl } from '@/lib/recall';
+import { botUnavailable, getRecall, isSupportedMeetingUrl, recallEnabled } from '@/lib/recall';
 import { setClassStatus, type ClassRow } from './classes';
 import {
   RECALL_SCHEDULE_WINDOW_MS,
@@ -148,7 +148,8 @@ export async function enqueueBotSync(rec: Pick<RecordingRow, 'id' | 'orgId' | 'r
 
 async function removeBot(rec: RecordingRow, reason: string) {
   const db = getDb();
-  if (rec.recallBotId) {
+  // Without a Recall key we can't reach the bot any more; just forget it.
+  if (rec.recallBotId && recallEnabled()) {
     const recall = getRecall();
     const joinSoon =
       rec.status !== 'pending' ||
@@ -202,6 +203,7 @@ export async function reconcileScheduledBot(classId: string): Promise<ScheduleOu
   const now = Date.now();
   const endsAt = cls.startsAt.getTime() + cls.durationMin * 60_000;
   const wanted =
+    recallEnabled() &&
     featureOn &&
     cls.status === 'scheduled' &&
     cls.recordingSource === 'bot' &&
@@ -294,7 +296,7 @@ export async function sweepPendingBots(scope: { orgId?: string; teacherId?: stri
       on = isFeatureEnabledFor({ teacherId: p.teacherId, orgId: p.orgId }, 'recording');
       onFor.set(key, on);
     }
-    if ((await on) && p.classStatus === 'scheduled') continue;
+    if (recallEnabled() && (await on) && p.classStatus === 'scheduled') continue;
     if ((await reconcileScheduledBot(p.classId)) === 'removed') removed += 1;
   }
   return { removed };
@@ -302,6 +304,7 @@ export async function sweepPendingBots(scope: { orgId?: string; teacherId?: stri
 
 /** "Send the bot now" / "Try again": an ad-hoc bot joins `meetingUrl` (or the class link) straight away. */
 export async function sendBotNow(cls: ClassRow, meetingUrl: string) {
+  if (!recallEnabled()) throw botUnavailable();
   if (!isSupportedMeetingUrl(meetingUrl)) {
     throw new AppError('VALIDATION', {
       message: 'Use a Zoom, Google Meet, Microsoft Teams or Webex link.',
@@ -326,6 +329,7 @@ export async function sendBotNow(cls: ClassRow, meetingUrl: string) {
 
 /** Stops the bot that is in the meeting (it leaves and the recording is processed). */
 export async function stopBot(cls: ClassRow) {
+  if (!recallEnabled()) throw botUnavailable();
   const existing = await activeBotRecording(cls.orgId, cls.id);
   if (!existing?.recallBotId || existing.status === 'pending') {
     throw new AppError('CONFLICT', { message: 'There is no bot in this meeting.' });

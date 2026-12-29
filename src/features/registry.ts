@@ -158,7 +158,7 @@ export async function loadAssistantToolsFor(effective: ReadonlySet<FeatureKey>):
   return modules
     .flatMap((mod) => mod.assistantTools)
     .filter(isAssistantTool)
-    .filter((tool) => effective.has(tool.feature));
+    .filter((tool) => effective.has(tool.feature) && (tool.available?.() ?? true));
 }
 
 /**

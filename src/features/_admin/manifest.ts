@@ -66,9 +66,9 @@ export const manifest = {
       },
       {
         id: '_admin.jobs',
-        label: 'Jobs and webhooks',
+        label: 'Background jobs',
         href: '/admin/jobs',
-        icon: 'Bot',
+        icon: 'Settings',
         order: 70,
         group: 'Operations',
       },

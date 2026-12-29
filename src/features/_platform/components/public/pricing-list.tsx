@@ -27,13 +27,14 @@ export async function PricingList() {
       <Card variant="soft">
         <CardBody className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <p className="eyebrow">Base fee</p>
+            <p className="eyebrow">Free starter pack</p>
             <p className="font-display text-h1 tabular">
-              {formatINR(settings.baseFeePaise)}
+              {formatINR(0)}
               <span className="ml-1 text-body font-normal text-ink-3">/month</span>
             </p>
-            <p className="text-small text-ink-2">
-              Your workspace, batches, invites and student accounts.{' '}
+            <p className="max-w-[60ch] text-small text-ink-2">
+              Every feature marked Free, plus your workspace, batches, invites and student accounts. Add a paid
+              feature and a base fee of {formatINR(settings.baseFeePaise)} a month applies.{' '}
               {settings.taxRateBps === 0 ? 'Prices include tax.' : `Plus ${settings.taxRateBps / 100}% tax.`}
             </p>
           </div>

@@ -15,6 +15,8 @@ export interface AssistantTool<S extends z.ZodType = z.ZodType> {
   /** What the model sees: when to use the tool and what it returns. */
   readonly description: string;
   readonly input: S;
+  /** Extra condition checked when tools are offered (e.g. the bot tool needs a Recall key). Default: available. */
+  available?(): boolean;
   /** One-line human summary for the confirm card ("Schedule 'Graphs II' on Thu 18:00 for DSA Batch 7"). */
   summarize?(input: z.output<S>): string;
   /** Runs the tool for the teacher. Must enforce tenancy like any service. Method syntax keeps params bivariant. */

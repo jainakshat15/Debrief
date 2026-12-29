@@ -1,5 +1,5 @@
 import { FEATURE_CATALOG, withDependencies } from '@/lib/features/catalog';
-import type { FeatureKey } from '@/lib/features/keys';
+import { FEATURE_KEYS, type FeatureKey } from '@/lib/features/keys';
 import { applyBps, type Paise } from '@/lib/money';
 
 /** Pure pricing engine (isomorphic, so the feature picker can show live prices). */
@@ -36,6 +36,17 @@ export function priceOf(key: FeatureKey, settings: PricingSettings): Paise {
   return settings.prices[key] ?? FEATURE_CATALOG[key].defaultPricePaise;
 }
 
+/** Everything that costs nothing (dependencies included), among `available`: the free starter pack. */
+export function starterPack(available: Iterable<FeatureKey>, settings: PricingSettings): FeatureKey[] {
+  const can = new Set(available);
+  return FEATURE_KEYS.filter((k) => withDependencies([k]).every((d) => can.has(d) && priceOf(d, settings) === 0));
+}
+
+/** The base fee is only charged once a paid feature is picked, so the starter pack really costs nothing. */
+export function baseFeeFor(featuresPaise: Paise, settings: PricingSettings): Paise {
+  return featuresPaise > 0 ? settings.baseFeePaise : 0;
+}
+
 /** Monthly cost of a selection (dependencies are added and priced). */
 export function priceFor(selection: Iterable<FeatureKey>, settings: PricingSettings): PriceBreakdown {
   const requested = new Set(selection);
@@ -47,12 +58,13 @@ export function priceFor(selection: Iterable<FeatureKey>, settings: PricingSetti
     autoAdded: !requested.has(key),
   }));
   const featuresPaise = lines.reduce((sum, l) => sum + l.pricePaise, 0);
-  const subtotalPaise = settings.baseFeePaise + featuresPaise;
+  const basePaise = baseFeeFor(featuresPaise, settings);
+  const subtotalPaise = basePaise + featuresPaise;
   const taxPaise = applyBps(subtotalPaise, settings.taxRateBps);
   return {
     currency: 'INR',
     lines,
-    basePaise: settings.baseFeePaise,
+    basePaise,
     featuresPaise,
     subtotalPaise,
     taxRateBps: settings.taxRateBps,

@@ -1,0 +1,60 @@
+body {
+  width: 360px;
+}
+header {
+  padding: 14px 16px 12px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+#who {
+  overflow: hidden;
+  max-width: 190px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+main,
+#recent {
+  padding: 16px;
+}
+#recent {
+  gap: 8px;
+  border-top: 1px solid var(--line);
+}
+.timer {
+  font: 700 36px/1.1 'Bricolage Grotesque', Figtree, sans-serif;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.item {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+}
+.item b {
+  overflow: hidden;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bar {
+  overflow: hidden;
+  height: 5px;
+  border-radius: 5px;
+  background: var(--surface-2);
+}
+.bar i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 14px;
+}

@@ -15,7 +15,7 @@ import { ai, contentText, imagePart, pdfPart, registerAiFixture, type AiUserCont
 import { getDb, withTransaction, type Db } from '@/lib/db';
 import { getEnv } from '@/lib/env';
 import { forbidden, notFound, validation } from '@/lib/errors';
-import { requireFeature } from '@/lib/features';
+import { requireAiHelpers, requireFeature } from '@/lib/features';
 import { errorForLog, logger } from '@/lib/logger';
 import { createFileRecord, getFileRow, getObject, softDeleteFile } from '@/lib/storage';
 import { track } from '@/lib/usage';
@@ -451,6 +451,7 @@ async function scanPart(ctx: TeacherContext, fileId: string) {
  */
 export async function proposeSyllabusImport(ctx: TeacherContext, raw: ProposeImportInput): Promise<ImportProposal> {
   requireFeature(ctx, 'syllabus');
+  requireAiHelpers(ctx);
   const input = proposeImportSchema.parse(raw);
   const db = getDb();
   const subject = input.subjectId ? await loadEditableSubject(ctx, input.subjectId, db) : null;

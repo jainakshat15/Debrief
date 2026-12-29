@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Debrief class recorder: microphone</title>
+    <link rel="stylesheet" href="ui.css" />
+    <style>
+      body {
+        display: grid;
+        min-height: 100vh;
+        place-items: center;
+        padding: 24px;
+      }
+      main {
+        width: min(440px, 100%);
+        padding: 28px;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="card stack">
+      <span class="logo">
+        <svg viewBox="0 0 16 18" aria-hidden="true">
+          <rect y="9" width="4" height="9" rx="2" />
+          <rect x="6" width="4" height="18" rx="2" />
+          <rect x="12" y="5" width="4" height="13" rx="2" opacity=".6" />
+        </svg>
+        Debrief
+      </span>
+      <h1>Let the recorder hear you</h1>
+      <p class="muted">
+        A meeting tab only plays your students’ voices. Allow the microphone so yours is in the recording too. It is
+        used only while you record, and stays silent when you mute yourself in the meeting.
+      </p>
+      <p id="error" class="note bad" role="alert" hidden></p>
+      <button id="allow" class="primary big" type="button">Allow microphone</button>
+      <button id="skip" class="link" type="button">Skip for now</button>
+    </main>
+    <script type="module" src="microphone.js"></script>
+  </body>
+</html>

@@ -32,7 +32,7 @@ describe('parseEnv', () => {
     expect(env.storage.provider === 'local-fs' && env.storage.dir.replaceAll('\\', '/')).toBe('/tmp/debrief-data/files');
     expect(env.auth.rateLimit).toEqual({ enabled: false, signInPerMinute: 10 });
     expect(env.ai.provider).toBe('fake');
-    expect(env.recall.provider).toBe('fake');
+    expect(env.recall.provider).toBe('none');
     expect(env.email.provider).toBe('console');
     expect(env.storage.provider).toBe('local-fs');
     expect(env.jobs.inline).toBe(true);
@@ -81,9 +81,30 @@ describe('parseEnv', () => {
     const p = problems({ NODE_ENV: 'production' });
     expect(p.join('\n')).toMatch(/BETTER_AUTH_SECRET/);
     expect(p.join('\n')).toMatch(/OPENROUTER_API_KEY/);
-    expect(p.join('\n')).toMatch(/RECALL_API_KEY/);
+    // The meeting bot is optional.
+    expect(p.join('\n')).not.toMatch(/RECALL/);
     expect(p.join('\n')).toMatch(/RESEND_API_KEY/);
     expect(p.join('\n')).toMatch(/CRON_SECRET/);
+  });
+
+  it('switches the meeting bot on with the Recall key only', () => {
+    expect(parseEnv(prodBase).recall.provider).toBe('RECALL_API_KEY' in prodBase ? 'recall' : 'none');
+    expect(parseEnv({ RECALL_API_KEY: 'k', RECALL_WEBHOOK_SECRET: 'whsec_a' }).recall.provider).toBe('recall');
+    expect(parseEnv({ RECALL_API_KEY: '', RECALL_PROVIDER: '' }).recall.provider).toBe('none');
+  });
+
+  it('finds its own address on Vercel', () => {
+    const vercel = { VERCEL_PROJECT_PRODUCTION_URL: 'debrief.vercel.app' };
+    expect(parseEnv(vercel).appUrl).toBe('https://debrief.vercel.app');
+    expect(parseEnv({ ...vercel, APP_URL: 'https://debrief.example/' }).appUrl).toBe('https://debrief.example');
+  });
+
+  it('uses the Google client for Drive recordings', () => {
+    expect(parseEnv({}).drive).toBeNull();
+    expect(parseEnv({ GOOGLE_CLIENT_ID: 'i', GOOGLE_CLIENT_SECRET: 's' }).drive).toMatchObject({
+      clientId: 'i',
+      apiBaseUrl: 'https://www.googleapis.com',
+    });
   });
 
   it('refuses local-fs storage in production', () => {

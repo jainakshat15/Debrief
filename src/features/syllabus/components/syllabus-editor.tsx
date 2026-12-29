@@ -57,6 +57,8 @@ import {
 } from '../actions';
 import { mergeOutline } from '../lib/outline';
 import type { BatchCoverage, SyllabusSubject } from '../server/service';
+import { aiHelpersOn } from '@/lib/features/catalog';
+import { useFeatures } from '@/lib/features/client';
 import { ImportDialog, type ImportResult } from './import-dialog';
 
 interface DraftTopic {
@@ -114,6 +116,7 @@ export function SyllabusEditor({
   initialSubjectId: string | null;
 }) {
   const router = useRouter();
+  const aiOn = aiHelpersOn(useFeatures());
   const [currentId, setCurrentId] = useState(initialSubjectId ?? subjects[0]?.id ?? null);
   const current = subjects.find((s) => s.id === currentId) ?? subjects[0];
   const [draft, setDraft] = useState<DraftChapter[]>(() => toDraft(current));
@@ -261,9 +264,11 @@ export function SyllabusEditor({
       description="Subjects, chapters and topics for this workspace. Every class links to a chapter, and summaries and content link to topics."
       actions={
         <>
-          <Button iconLeft={<Sparkles aria-hidden />} onClick={() => setImportOpen('text')}>
-            Import with AI
-          </Button>
+          {aiOn && (
+            <Button iconLeft={<Sparkles aria-hidden />} onClick={() => setImportOpen('text')}>
+              Import with AI
+            </Button>
+          )}
           <Button variant="primary" iconLeft={<Plus aria-hidden />} onClick={() => setNewOpen(true)}>
             New subject
           </Button>
@@ -301,17 +306,27 @@ export function SyllabusEditor({
           <EmptyState
             icon={<BookOpen aria-hidden />}
             title="No subjects yet"
-            description="Add a subject, then its chapters and topics — or let AI read your syllabus."
-            action={
-              <Button
-                variant="primary"
-                iconLeft={<Sparkles aria-hidden />}
-                onClick={() => setImportOpen('text')}
-              >
-                Import with AI
-              </Button>
+            description={
+              aiOn
+                ? 'Add a subject, then its chapters and topics — or let AI read your syllabus.'
+                : 'Add a subject, then its chapters and topics.'
             }
-            secondaryAction={<Button onClick={() => setNewOpen(true)}>New subject</Button>}
+            action={
+              aiOn ? (
+                <Button
+                  variant="primary"
+                  iconLeft={<Sparkles aria-hidden />}
+                  onClick={() => setImportOpen('text')}
+                >
+                  Import with AI
+                </Button>
+              ) : (
+                <Button variant="primary" iconLeft={<Plus aria-hidden />} onClick={() => setNewOpen(true)}>
+                  New subject
+                </Button>
+              )
+            }
+            secondaryAction={aiOn ? <Button onClick={() => setNewOpen(true)}>New subject</Button> : undefined}
           />
         </Card>
         {dialogs}
@@ -346,13 +361,15 @@ export function SyllabusEditor({
           actions={
             editable ? (
               <div className="flex flex-wrap items-center gap-2">
-                <Button
-                  iconLeft={<Sparkles aria-hidden />}
-                  variant={draft.length ? 'secondary' : 'primary'}
-                  onClick={() => setImportOpen(draft.length ? 'text' : 'subject')}
-                >
-                  {draft.length ? 'Import more with AI' : 'Draft with AI'}
-                </Button>
+                {aiOn && (
+                  <Button
+                    iconLeft={<Sparkles aria-hidden />}
+                    variant={draft.length ? 'secondary' : 'primary'}
+                    onClick={() => setImportOpen(draft.length ? 'text' : 'subject')}
+                  >
+                    {draft.length ? 'Import more with AI' : 'Draft with AI'}
+                  </Button>
+                )}
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <IconButton
@@ -365,9 +382,11 @@ export function SyllabusEditor({
                     <DropdownMenuItem icon={<Pencil />} onSelect={() => setRenameOpen(true)}>
                       Rename subject
                     </DropdownMenuItem>
-                    <DropdownMenuItem icon={<Upload />} onSelect={() => setImportOpen('text')}>
-                      Import from text or a file
-                    </DropdownMenuItem>
+                    {aiOn && (
+                      <DropdownMenuItem icon={<Upload />} onSelect={() => setImportOpen('text')}>
+                        Import from text or a file
+                      </DropdownMenuItem>
+                    )}
                     <DropdownMenuItem tone="danger" icon={<Archive />} onSelect={() => setArchiveOpen(true)}>
                       Archive subject
                     </DropdownMenuItem>
@@ -386,7 +405,11 @@ export function SyllabusEditor({
               size="compact"
               icon={<Layers aria-hidden />}
               title="No chapters yet"
-              description="Let AI draft an outline from the subject, import your syllabus, or add your own."
+              description={
+                aiOn
+                  ? 'Let AI draft an outline from the subject, import your syllabus, or add your own.'
+                  : 'Add your first chapter below.'
+              }
             />
           ) : (
             <ol className="grid gap-3">

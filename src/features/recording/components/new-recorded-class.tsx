@@ -2,7 +2,8 @@
 
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Bot, Check, Upload, Users } from 'lucide-react';
+import NextLink from 'next/link';
+import { Bot, Check, Upload, Users, Video } from 'lucide-react';
 import {
   Alert,
   Button,
@@ -38,6 +39,10 @@ export interface NewRecordedClassData {
   batches: { id: string; name: string; studentIds: string[] }[];
   students: { id: string; name: string; email: string }[];
   /** Null when `syllabus` is off. */
+  /** The server has a meeting bot ("Record by link"). */
+  botOn: boolean;
+  /** The server turns speech into text. */
+  transcribes: boolean;
   syllabus: { subjects: PickerSubject[]; batchSubjects: Record<string, string[]> } | null;
 }
 
@@ -69,9 +74,14 @@ export function NewRecordedClassButtons({ data }: { data: NewRecordedClassData }
   const [open, setOpen] = useState<Mode | null>(null);
   return (
     <>
-      <Button iconLeft={<Bot aria-hidden />} onClick={() => setOpen('link')}>
-        Record by link
+      <Button asChild iconLeft={<Video aria-hidden />}>
+        <NextLink href="/teach/recorder">Class recorder</NextLink>
       </Button>
+      {data.botOn && (
+        <Button iconLeft={<Bot aria-hidden />} onClick={() => setOpen('link')}>
+          Record by link
+        </Button>
+      )}
       <Button iconLeft={<Upload aria-hidden />} onClick={() => setOpen('upload')}>
         Upload a recording
       </Button>
@@ -179,7 +189,7 @@ function NewRecordedClassForm({ mode, data, onClose }: { mode: Mode; data: NewRe
         setFormError(r.error.code === 'VALIDATION' ? 'Check the highlighted fields.' : r.error.message);
         return;
       }
-      toast.success('Recording uploaded. We are transcribing it now.');
+      toast.success(data.transcribes ? 'Recording uploaded. We are transcribing it now.' : 'Recording uploaded.');
       onClose();
       router.push(`/teach/classes/${r.data.classId}?tab=recording`);
     } catch {
@@ -203,7 +213,7 @@ function NewRecordedClassForm({ mode, data, onClose }: { mode: Mode; data: NewRe
         <DialogDescription>
           {mode === 'link'
             ? 'For a class that is running now. The recorder joins the meeting, records it and writes the transcript.'
-            : 'For a class that already happened. We transcribe the file, then you review the class.'}
+            : `For a class that already happened. ${data.transcribes ? 'We transcribe the file, then you' : 'You'} review the class before students see it.`}
         </DialogDescription>
       </DialogHeader>
       <DialogBody>
@@ -290,7 +300,7 @@ function NewRecordedClassForm({ mode, data, onClose }: { mode: Mode; data: NewRe
           </div>
           <Field
             label={mode === 'link' ? 'Expected students' : 'Students in this class'}
-            info="Attendance is matched against these students, and they get the summary when you share it."
+            info="Attendance is matched against these students, and they see the class when you share it."
             hint={
               batchIds.length
                 ? `Everyone in ${batchIds.map((id) => data.batches.find((b) => b.id === id)?.name).join(', ')} is selected. Add or remove anyone.`

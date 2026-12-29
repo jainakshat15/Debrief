@@ -18,7 +18,8 @@ disagree, fix one of them in the same change.
 | Database | PostgreSQL + Drizzle ORM (`drizzle-kit` migrations). PGlite (in-process Postgres) for tests and zero-setup dev |
 | Auth | Better Auth (email + password, Google), Drizzle adapter, database sessions |
 | LLM | OpenRouter (OpenAI-compatible API), model chosen by **tier** per teacher |
-| Meeting bot | Recall.ai (bots join Zoom / Meet / Teams links; webhooks deliver status, transcript, recording) |
+| Class recorder | Our Chrome extension (`extension/`): records the meeting tab and who spoke when, uploads to the teacher's Google Drive |
+| Meeting bot (optional, on with `RECALL_API_KEY`) | Recall.ai (bots join Zoom / Meet / Teams links; webhooks deliver status, transcript, recording) |
 | Files | Any S3-compatible store (AWS S3, Cloudflare R2, MinIO locally) |
 | Email | Resend (console provider in dev and tests) |
 | Jobs | Own Postgres-backed queue (`jobs` table, `FOR UPDATE SKIP LOCKED`), run by a worker process or a cron route |

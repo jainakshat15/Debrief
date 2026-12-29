@@ -91,8 +91,18 @@ export async function transcribeUpload(recordingId: string) {
   if (rec.status === 'done') return { skipped: true };
   const file = rec.mediaFileId ? await getFileRow(rec.mediaFileId) : null;
   if (!file) throw new AppError('NOT_FOUND', { message: 'The uploaded file is missing.', retryable: false });
+  const transcriber = getTranscriber();
+  if (!transcriber) {
+    // No speech-to-text here: the video is ready to watch and share as it is.
+    await db
+      .update(recordings)
+      .set({ status: 'done', transcriptStatus: 'pending', importedAt: new Date() })
+      .where(eq(recordings.id, rec.id));
+    await finishProcessing(rec);
+    return { segments: 0 };
+  }
   try {
-    const result = await getTranscriber().transcribe({
+    const result = await transcriber.transcribe({
       storageKey: file.storageKey,
       mimeType: file.mimeType,
       filename: file.filename,

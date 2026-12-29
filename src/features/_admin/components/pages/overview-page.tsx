@@ -1,4 +1,5 @@
 import 'server-only';
+import { recallEnabled } from '@/lib/recall';
 import { Activity, AlertTriangle, Bot, GraduationCap, IndianRupee, Mic, Sparkles, Users } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -69,7 +70,7 @@ export async function OverviewPage() {
       href: '/admin/jobs',
       cta: 'Open jobs',
     },
-    hooks.failures7d > 0 && {
+    recallEnabled() && hooks.failures7d > 0 && {
       tone: 'warning' as const,
       title: `${formatCount(hooks.failures7d)} recording webhook${hooks.failures7d === 1 ? '' : 's'} failed this week`,
       body: 'Recall.ai deliveries we couldn’t process. Recordings for those classes may be missing.',

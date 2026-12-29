@@ -1,0 +1,197 @@
+/* The Debrief look (tokens from src/app/globals.css). */
+@font-face {
+  font-family: 'Figtree';
+  src: url('fonts/figtree-latin-wght-normal.woff2') format('woff2');
+  font-weight: 300 900;
+}
+@font-face {
+  font-family: 'Bricolage Grotesque';
+  src: url('fonts/bricolage-grotesque-latin-wght-normal.woff2') format('woff2');
+  font-weight: 200 800;
+}
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#f3f6f5, #0d1312);
+  --surface: light-dark(#fff, #141c1b);
+  --surface-2: light-dark(#ebf0ee, #1b2523);
+  --ink: light-dark(#13201d, #e5edeb);
+  --ink-2: light-dark(#44544f, #a9b8b4);
+  --ink-3: light-dark(#5f6f6a, #8a9a96);
+  --line: light-dark(#d8e0dd, #26332f);
+  --line-strong: light-dark(#a7b4af, #3f504b);
+  --accent: light-dark(#0d7a68, #3bc2a6);
+  --accent-hover: light-dark(#0a6656, #5ad3b9);
+  --accent-ink: light-dark(#0b6a5a, #5ad3b9);
+  --accent-contrast: light-dark(#fff, #052019);
+  --danger: light-dark(#be3328, #f2776c);
+  --danger-soft: light-dark(#fae2df, #3e1d1a);
+  --danger-contrast: light-dark(#fff, #2a0906);
+  --warning-soft: light-dark(#fbedd6, #3a2a10);
+}
+* {
+  box-sizing: border-box;
+}
+[hidden] {
+  display: none !important;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 15px/1.5 Figtree, system-ui, sans-serif;
+}
+h1,
+h2,
+p,
+ul {
+  margin: 0;
+  padding: 0;
+}
+h1 {
+  font: 700 20px/1.2 'Bricolage Grotesque', Figtree, sans-serif;
+  letter-spacing: -0.015em;
+}
+h2 {
+  font-size: 13px;
+  font-weight: 650;
+}
+.logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font: 700 17px/1 'Bricolage Grotesque', Figtree, sans-serif;
+  letter-spacing: -0.02em;
+}
+.logo svg {
+  width: 16px;
+  height: 18px;
+  fill: var(--accent);
+}
+.muted {
+  color: var(--ink-2);
+}
+.small {
+  font-size: 13px;
+  line-height: 1.45;
+}
+.stack {
+  display: grid;
+  gap: 12px;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.grow {
+  flex: 1;
+  min-width: 0;
+}
+.card {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  padding: 14px;
+}
+button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--ink);
+  font: 600 14px/1.2 Figtree, sans-serif;
+  cursor: pointer;
+}
+button:hover {
+  background: var(--surface-2);
+}
+button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+button.primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+button.primary:hover {
+  background: var(--accent-hover);
+}
+button.stop {
+  border-color: var(--danger);
+  background: var(--danger);
+  color: var(--danger-contrast);
+}
+button.big {
+  width: 100%;
+  min-height: 46px;
+  font-size: 15px;
+}
+button.link {
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-ink);
+  font-size: 13px;
+}
+button.link:hover {
+  text-decoration: underline;
+}
+button:focus-visible,
+select:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+label {
+  display: grid;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 600;
+}
+select,
+input {
+  width: 100%;
+  min-height: 38px;
+  padding: 0 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--ink);
+  font: 400 14px Figtree, sans-serif;
+}
+.note {
+  padding: 10px 12px;
+  border-radius: 7px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.note.bad {
+  background: var(--danger-soft);
+}
+.note.warn {
+  background: var(--warning-soft);
+}
+.dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--danger);
+  animation: pulse 1.4s ease-in-out infinite;
+}
+@keyframes pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dot {
+    animation: none;
+  }
+}

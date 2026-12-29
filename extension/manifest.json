@@ -1,0 +1,43 @@
+{
+  "manifest_version": 3,
+  "name": "Debrief class recorder",
+  "short_name": "Debrief",
+  "version": "1.0.0",
+  "description": "Records your online class, notes who spoke when, and saves it to your Google Drive for Debrief.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAnQXgirvAj19toBeCuGItU8Ni5prbbmXemzJbwvCqj/k1sNlANEVEIGP+wRd5q5rlndYrYCZmAgdqYWciNhZ2CycYBVTdaMqsrKaIoMMFMvQ9yqw49r+pQ4dnJaok7miFsfPDklHwEkPfASTp2MNwcJeWj8pkZ8108yeAA1mGa1UgSlMvHd4N4Gd/qikGEONihot4rWBNxM66+/JgX8IVpjzAXVXGEe9kRQl+t5q0rvqRdBaWBKl7bn1yl0tr78EOHMdRoGDpdGHdNnOP0VNC6Qye9Pct/6G+fETKa0DyjoN071HxEVYif/G+94/B0+7hsf0kabtVIzWGA7BWtlKVaQIDAQAB",
+  "minimum_chrome_version": "116",
+  "icons": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png", "128": "icons/128.png" },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Debrief class recorder",
+    "default_icon": { "16": "icons/16.png", "32": "icons/32.png" }
+  },
+  "background": { "service_worker": "background.js", "type": "module" },
+  "permissions": ["activeTab", "alarms", "downloads", "offscreen", "scripting", "storage", "tabCapture", "unlimitedStorage"],
+  "host_permissions": [
+    "http://localhost/*",
+    "https://www.googleapis.com/*",
+    "https://meet.google.com/*",
+    "https://*.zoom.us/*",
+    "https://teams.microsoft.com/*",
+    "https://teams.live.com/*",
+    "https://teams.cloud.microsoft/*",
+    "https://*.webex.com/*"
+  ],
+  "content_scripts": [
+    { "matches": ["http://localhost/*"], "js": ["site.js"], "run_at": "document_start" },
+    {
+      "matches": [
+        "https://meet.google.com/*",
+        "https://*.zoom.us/*",
+        "https://teams.microsoft.com/*",
+        "https://teams.live.com/*",
+        "https://teams.cloud.microsoft/*",
+        "https://*.webex.com/*"
+      ],
+      "js": ["meeting.js"],
+      "all_frames": true,
+      "run_at": "document_idle"
+    }
+  ]
+}

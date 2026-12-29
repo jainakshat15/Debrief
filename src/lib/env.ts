@@ -74,6 +74,9 @@ const rawSchema = z.object({
   BETTER_AUTH_URL: optionalString,
   GOOGLE_CLIENT_ID: optionalString,
   GOOGLE_CLIENT_SECRET: optionalString,
+  GOOGLE_OAUTH_BASE_URL: optionalString,
+  GOOGLE_API_BASE_URL: optionalString,
+  EXTENSION_STORE_URL: optionalString,
   AUTH_REQUIRE_EMAIL_VERIFICATION: bool,
   AUTH_RATE_LIMIT: bool,
   AUTH_SIGN_IN_MAX_PER_MINUTE: intWithDefault(10, 1),
@@ -84,14 +87,20 @@ const rawSchema = z.object({
   AI_TIMEOUT_MS: intWithDefault(90_000, 1000),
   AI_MAX_RETRIES: intWithDefault(2, 0),
 
-  RECALL_PROVIDER: z.enum(['recall', 'fake']).optional(),
+  RECALL_PROVIDER: z
+    .enum(['recall', 'fake', ''])
+    .optional()
+    .transform((v) => (v === '' ? undefined : v)),
   RECALL_API_KEY: optionalString,
   RECALL_REGION: z.enum(RECALL_REGIONS).default('us-east-1'),
   RECALL_BASE_URL: optionalString,
   RECALL_WEBHOOK_SECRET: optionalString,
   RECALL_BOT_NAME: z.string().default('Debrief Notetaker'),
 
-  STORAGE_PROVIDER: z.enum(['s3', 'local-fs']).optional(),
+  STORAGE_PROVIDER: z
+    .enum(['s3', 'local-fs', ''])
+    .optional()
+    .transform((v) => (v === '' ? undefined : v)),
   S3_BUCKET: optionalString,
   S3_REGION: z.string().default('auto'),
   S3_ENDPOINT: optionalString,
@@ -141,8 +150,13 @@ export interface ServerEnv {
     timeoutMs: number;
     maxRetries: number;
   };
+  /** Google Drive for class recordings: uses the Google OAuth client above; null when it isn't configured. */
+  drive: { clientId: string; clientSecret: string; oauthBaseUrl: string; apiBaseUrl: string } | null;
+  /** Chrome Web Store page of the class recorder; null = teachers download it from this app. */
+  extensionStoreUrl: string | null;
   recall: {
-    provider: 'recall' | 'fake';
+    /** `none` (no API key): every meeting-bot feature is hidden and refused. `fake` only when asked for explicitly. */
+    provider: 'recall' | 'fake' | 'none';
     apiKey: string | null;
     region: RecallRegion;
     baseUrl: string;
@@ -196,10 +210,14 @@ export function parseEnv(source: Record<string, string | undefined>): ServerEnv 
   const isProd = e.NODE_ENV === 'production';
   const isTest = e.NODE_ENV === 'test';
 
-  const appUrl = (e.APP_URL ?? e.NEXT_PUBLIC_APP_URL ?? e.BETTER_AUTH_URL ?? 'http://localhost:3000').replace(
-    /\/+$/,
-    '',
-  );
+  // On Vercel without APP_URL: the project's production domain (Vercel sets it, without https://).
+  const vercelUrl = source.VERCEL_PROJECT_PRODUCTION_URL && `https://${source.VERCEL_PROJECT_PRODUCTION_URL}`;
+  const appUrl = (
+    e.APP_URL ??
+    e.NEXT_PUBLIC_APP_URL ??
+    e.BETTER_AUTH_URL ??
+    (vercelUrl || 'http://localhost:3000')
+  ).replace(/\/+$/, '');
   try {
     new URL(appUrl);
   } catch {
@@ -241,9 +259,8 @@ export function parseEnv(source: Record<string, string | undefined>): ServerEnv 
     problems.push('OPENROUTER_API_KEY: required when AI_PROVIDER=openrouter');
 
   // ----- Recall -----
-  const recallProvider = e.RECALL_PROVIDER ?? (e.RECALL_API_KEY ? 'recall' : isProd ? undefined : 'fake');
-  if (!recallProvider)
-    problems.push('RECALL_API_KEY: required in production (or set RECALL_PROVIDER=fake explicitly)');
+  // Optional: the API key switches the meeting bot on everywhere. Without it there is no bot.
+  const recallProvider = e.RECALL_PROVIDER ?? (e.RECALL_API_KEY ? 'recall' : 'none');
   const webhookSecrets = (e.RECALL_WEBHOOK_SECRET ?? '')
     .split(',')
     .map((s) => s.trim())
@@ -331,8 +348,18 @@ export function parseEnv(source: Record<string, string | undefined>): ServerEnv 
       timeoutMs: e.AI_TIMEOUT_MS,
       maxRetries: e.AI_MAX_RETRIES,
     },
+    drive:
+      e.GOOGLE_CLIENT_ID && e.GOOGLE_CLIENT_SECRET
+        ? {
+            clientId: e.GOOGLE_CLIENT_ID,
+            clientSecret: e.GOOGLE_CLIENT_SECRET,
+            oauthBaseUrl: (e.GOOGLE_OAUTH_BASE_URL ?? '').replace(/\/+$/, ''),
+            apiBaseUrl: (e.GOOGLE_API_BASE_URL ?? 'https://www.googleapis.com').replace(/\/+$/, ''),
+          }
+        : null,
+    extensionStoreUrl: e.EXTENSION_STORE_URL ?? null,
     recall: {
-      provider: recallProvider ?? 'fake',
+      provider: recallProvider,
       apiKey: e.RECALL_API_KEY ?? null,
       region: e.RECALL_REGION,
       baseUrl: (e.RECALL_BASE_URL ?? `https://${e.RECALL_REGION}.recall.ai`).replace(/\/+$/, ''),

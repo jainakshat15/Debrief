@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { classes, recordings } from '@/db/schema';
 import { getDb } from '@/lib/db';
 import { defineJob, enqueue, type JobDefinition } from '@/lib/jobs';
+import { recallEnabled } from '@/lib/recall';
 import { zId } from '@/lib/validation';
 import { reconcileScheduledBot, sweepPendingBots } from './server/bot';
 import { importBotRecording, processWebhookEvent, syncBot } from './server/lifecycle';
@@ -83,6 +84,8 @@ export const reconcileJob = defineJob({
   schema: z.object({ slot: z.number().int() }),
   maxAttempts: 2,
   handler: async ({ slot }) => {
+    // No bot on this server: only forget bots scheduled before the key was removed, and stop re-queueing.
+    if (!recallEnabled()) return sweepPendingBots({});
     const db = getDb();
     const now = new Date();
     const horizon = new Date(now.getTime() + 7 * 86_400_000);

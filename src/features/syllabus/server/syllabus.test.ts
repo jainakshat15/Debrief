@@ -26,7 +26,7 @@ beforeEach(async () => {
 });
 afterEach(() => clearAiFixtures());
 
-const FEATURES = ['scheduling', 'syllabus', 'student_portal'] as const;
+const FEATURES = ['scheduling', 'syllabus', 'student_portal', 'content_library', 'ai_content'] as const;
 
 async function subjectWithOutline() {
   const teacher = await makeTeacher({ features: FEATURES });

@@ -48,5 +48,5 @@ export const allAssistantTools: readonly AssistantTool[] = [
 
 /** Tools to offer a teacher: only those whose feature is effective. */
 export function assistantToolsFor(effective: ReadonlySet<FeatureKey>): AssistantTool[] {
-  return allAssistantTools.filter((tool) => effective.has(tool.feature));
+  return allAssistantTools.filter((tool) => effective.has(tool.feature) && (tool.available?.() ?? true));
 }

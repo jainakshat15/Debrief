@@ -29,6 +29,7 @@ const SOURCE_LABEL: Record<string, string> = {
   bot: 'Scheduled in Debrief',
   link: 'Recorded from a meeting link',
   upload: 'Uploaded recording',
+  extension: 'Recorded with the class recorder',
 };
 
 /** One class in the Classes list: WHEN (date block), FOR WHOM (batches), WHAT (title, subject › chapter), status. */

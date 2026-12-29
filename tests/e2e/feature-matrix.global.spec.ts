@@ -104,7 +104,7 @@ async function setInstitute(owner: Page, key: FeatureKey, allowed: boolean) {
 
 const featureBox = (teacher: Page, key: FeatureKey) =>
   teacher.getByRole('checkbox', {
-    name: new RegExp(`^${escapeRe(FEATURE_CATALOG[key].name)} ₹`),
+    name: new RegExp(`^${escapeRe(FEATURE_CATALOG[key].name)} (₹|Free)`),
   });
 
 /** The teacher's selection before a feature was switched off (turning one off also drops its dependants). */

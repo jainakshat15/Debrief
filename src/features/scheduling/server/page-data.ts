@@ -1,6 +1,7 @@
 import 'server-only';
 import { redirect } from 'next/navigation';
 import { connection } from 'next/server';
+import { recallEnabled } from '@/lib/recall';
 import { getSyllabusPickerData } from '@/features/syllabus';
 import { getStudentContext, getTeacherContext, type StudentContext, type TeacherContext } from '@/lib/context';
 import { isAppError } from '@/lib/errors';
@@ -41,6 +42,6 @@ export async function loadScheduleFormData(ctx: TeacherContext): Promise<Schedul
     students: options.students,
     syllabus,
     timeZone: ctx.timeZone,
-    recordingOn: isEnabled(ctx, 'recording'),
+    botOn: recallEnabled() && isEnabled(ctx, 'recording'),
   };
 }

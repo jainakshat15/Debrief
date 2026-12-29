@@ -74,7 +74,7 @@ export function DateBlock({ startsAt, timeZone }: { startsAt: Date; timeZone: st
 const STATUS_MAP = {
   needs_review: { label: 'Needs review', tone: 'warning' as const },
   completed: { label: 'Completed', tone: 'neutral' as const },
-  bot_joining: { label: 'Bot joining', tone: 'info' as const },
+  bot_joining: { label: 'Joining', tone: 'info' as const },
 };
 
 const PREPARING = new Set(['bot_joining', 'recording', 'processing', 'needs_review']);

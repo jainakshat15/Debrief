@@ -1,4 +1,5 @@
 import 'server-only';
+import { recallEnabled } from '@/lib/recall';
 import { Page } from '@/components/ui/page';
 import { PageHeader } from '@/components/ui/page-header';
 import { Stat, StatGrid } from '@/components/ui/stat';
@@ -29,6 +30,7 @@ function waitLabel(sec: number) {
 
 export async function JobsPage({ searchParams }: { searchParams: Promise<RawSearchParams> }) {
   await requireAdminPage('/admin/jobs');
+  const bot = recallEnabled();
   const sp = await searchParams;
   const jobsRaw = first(sp.jobs);
   const filter = jobsRaw === 'failed' || jobsRaw === 'dead' ? jobsRaw : 'all';
@@ -47,8 +49,12 @@ export async function JobsPage({ searchParams }: { searchParams: Promise<RawSear
     <Page>
       <PageHeader
         eyebrow="Platform admin"
-        title="Jobs and webhooks"
-        description="Background work (bots, transcripts, summaries, emails) and deliveries from Recall.ai."
+        title={bot ? 'Jobs and webhooks' : 'Jobs'}
+        description={
+          bot
+            ? 'Background work (bots, transcripts, summaries, emails) and deliveries from Recall.ai.'
+            : 'Background work: recordings, summaries, reminders and emails.'
+        }
         info="Jobs run on the worker, or on the cron route in serverless deployments. Retries are automatic; you only need to act on jobs that gave up."
       />
       <StatGrid className="sm:grid-cols-3">
@@ -82,12 +88,14 @@ export async function JobsPage({ searchParams }: { searchParams: Promise<RawSear
           tone={health.byStatus.dead ? 'danger' : undefined}
           info="Jobs that used every attempt. Retry them after fixing the cause."
         />
-        <Stat
-          label="Webhooks, 24 h"
-          value={formatCount(hooks.received24h)}
-          hint={`${formatCount(hooks.failures7d)} failed in 7 d`}
-          info="Recall.ai deliveries received in the last 24 hours; failures are counted over 7 days."
-        />
+        {bot && (
+          <Stat
+            label="Webhooks, 24 h"
+            value={formatCount(hooks.received24h)}
+            hint={`${formatCount(hooks.failures7d)} failed in 7 d`}
+            info="Recall.ai deliveries received in the last 24 hours; failures are counted over 7 days."
+          />
+        )}
       </StatGrid>
       <ProblemJobsTable
         rows={problems.rows.map((r) => ({
@@ -108,18 +116,20 @@ export async function JobsPage({ searchParams }: { searchParams: Promise<RawSear
             .map((n) => ({ label: n.name, value: n.queued + n.running + n.succeeded + n.failed + n.dead }))}
         />
       )}
-      <WebhooksTable
-        failedOnly={failedHooks}
-        rows={hooks.rows.map((h) => ({
-          id: h.id,
-          provider: h.provider,
-          eventType: h.eventType,
-          status: h.status,
-          error: h.error,
-          receivedAt: h.receivedAt.toISOString(),
-          processedAt: h.processedAt ? h.processedAt.toISOString() : null,
-        }))}
-      />
+      {bot && (
+        <WebhooksTable
+          failedOnly={failedHooks}
+          rows={hooks.rows.map((h) => ({
+            id: h.id,
+            provider: h.provider,
+            eventType: h.eventType,
+            status: h.status,
+            error: h.error,
+            receivedAt: h.receivedAt.toISOString(),
+            processedAt: h.processedAt ? h.processedAt.toISOString() : null,
+          }))}
+        />
+      )}
     </Page>
   );
 }

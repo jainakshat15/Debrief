@@ -35,8 +35,8 @@ export const MEETING_PLATFORMS = ['google_meet', 'zoom', 'teams', 'webex', 'othe
 export type MeetingPlatform = (typeof MEETING_PLATFORMS)[number];
 export const meetingPlatformEnum = pgEnum('meeting_platform', MEETING_PLATFORMS);
 
-/** How a class gets recorded: a scheduled bot, a bot sent to a link now, or an uploaded file. */
-export const RECORDING_SOURCES = ['bot', 'link', 'upload'] as const;
+/** How a class gets recorded: a scheduled bot, a bot sent to a link now, an uploaded file, or our Chrome extension. */
+export const RECORDING_SOURCES = ['bot', 'link', 'upload', 'extension'] as const;
 export type RecordingSource = (typeof RECORDING_SOURCES)[number];
 export const recordingSourceEnum = pgEnum('recording_source', RECORDING_SOURCES);
 

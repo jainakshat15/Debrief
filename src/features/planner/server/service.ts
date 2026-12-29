@@ -23,7 +23,7 @@ import { getDb, withTransaction } from '@/lib/db';
 import { addDays, fromZonedDateTime, toDateKey } from '@/lib/dates';
 import { getEnv } from '@/lib/env';
 import { isAppError, notFound, validation } from '@/lib/errors';
-import { isEnabled, requireFeature } from '@/lib/features';
+import { isEnabled, requireAiHelpers, requireFeature } from '@/lib/features';
 import { track } from '@/lib/usage';
 import { checkRows, distributeTopics } from '../lib/distribute';
 import { initialPlatform } from '../lib/platform';
@@ -174,6 +174,7 @@ export async function proposePlan(ctx: TeacherContext, raw: FillFromChapterInput
     }));
   if (input.useAi) {
     requireFeature(ctx, 'syllabus');
+    requireAiHelpers(ctx);
     ensureOfflineFixture();
     const result = await ai.generateObject({
       feature: 'planner',

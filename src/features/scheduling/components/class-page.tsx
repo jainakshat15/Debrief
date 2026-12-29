@@ -13,6 +13,7 @@ import { ClassTabsShell } from './class-tabs-shell';
 import type { SyllabusPickerData } from '@/features/syllabus';
 import { getStudentContext } from '@/lib/context';
 import { formatDateTime } from '@/lib/dates';
+import { recallEnabled } from '@/lib/recall';
 import { isSupportedMeetingUrl } from '@/lib/recall/meeting-url';
 
 type PickerSubject = SyllabusPickerData['subjects'][number];
@@ -97,14 +98,18 @@ export function ClassPage({
                 <Clock aria-hidden className="size-4 text-ink-3" />
                 {timeRange(c.startsAt, c.durationMin, viewerTimeZone)} · {c.durationMin} min
               </span>
-              {c.recordingSource === 'link' || c.recordingSource === 'upload' ? (
+              {c.recordingSource === 'link' || c.recordingSource === 'upload' || c.recordingSource === 'extension' ? (
                 <span className="inline-flex items-center gap-1.5">
                   {c.recordingSource === 'link' ? (
                     <Link2 aria-hidden className="size-4 text-ink-3" />
                   ) : (
                     <Upload aria-hidden className="size-4 text-ink-3" />
                   )}
-                  {c.recordingSource === 'link' ? 'Recorded from a meeting link' : 'Uploaded recording'}
+                  {c.recordingSource === 'link'
+                    ? 'Recorded from a meeting link'
+                    : c.recordingSource === 'extension'
+                      ? 'Recorded with the class recorder'
+                      : 'Uploaded recording'}
                 </span>
               ) : (
                 c.meetingPlatform && <span>{PLATFORM_LABEL[c.meetingPlatform]}</span>
@@ -146,6 +151,7 @@ export function ClassPage({
                 googleCalendarUrl: googleCalendarUrl(c),
                 canStartNow: c.status === 'scheduled' && c.notStarted,
                 botWillJoin:
+                  recallEnabled() &&
                   features.has('recording') &&
                   c.recordingSource === 'bot' &&
                   Boolean(c.meetingUrl && isSupportedMeetingUrl(c.meetingUrl)),

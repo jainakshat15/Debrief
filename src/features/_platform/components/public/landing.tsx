@@ -1,7 +1,6 @@
 import NextLink from 'next/link';
 import {
   BookOpen,
-  Bot,
   CalendarDays,
   ClipboardCheck,
   GraduationCap,
@@ -17,7 +16,7 @@ const HIGHLIGHTS = [
   {
     icon: <CalendarDays />,
     title: 'Schedule and record',
-    body: 'Schedule a class with a Meet, Zoom or Teams link. A notetaker bot joins, records and takes attendance.',
+    body: 'Schedule a class with a Meet, Zoom or Teams link. Record it from your browser and see who came and who spoke.',
   },
   {
     icon: <Sparkles />,
@@ -74,7 +73,7 @@ export function Landing() {
           className="pointer-events-none absolute inset-x-0 top-0 h-96 bg-[radial-gradient(60%_100%_at_50%_0%,var(--accent-soft),transparent)]"
         />
         <Container className="relative grid gap-6 py-20 text-center max-sm:py-12">
-          <Badge tone="accent" className="mx-auto" icon={<Bot />}>
+          <Badge tone="accent" className="mx-auto" icon={<GraduationCap />}>
             Your class notetaker and teaching assistant
           </Badge>
           <h1 className="mx-auto max-w-[18ch] font-display text-[3rem] leading-[1.05] font-bold tracking-[-0.03em] text-balance max-sm:text-[2.1rem]">

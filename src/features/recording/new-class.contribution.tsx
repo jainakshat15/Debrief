@@ -6,6 +6,8 @@ import { toDateKey } from '@/lib/dates';
 import { getEnv } from '@/lib/env';
 import { isEnabled } from '@/lib/features';
 import type { ClassesHeaderActionProps } from '@/lib/features/types';
+import { recallEnabled } from '@/lib/recall';
+import { getTranscriber } from './server/transcriber';
 import { NewRecordedClassButtons } from './components/new-recorded-class';
 
 /**
@@ -29,6 +31,8 @@ export default async function NewRecordedClassActions({ orgId }: ClassesHeaderAc
         batches: options.batches.map((b) => ({ id: b.id, name: b.name, studentIds: b.studentIds })),
         students: options.students,
         syllabus,
+        botOn: recallEnabled(),
+        transcribes: getTranscriber() !== null,
       }}
     />
   );

@@ -214,7 +214,7 @@ export function TeacherSummary({
         src: data.recording.playback.src,
         mimeType: data.recording.playback.mimeType,
         durationSec: data.recording.durationSec,
-        stageLabel: data.recording.source === 'upload' ? 'Uploaded recording' : `${platformLabel(data.cls.meetingPlatform) ?? 'Meeting'} · recorded by bot`,
+        stageLabel: data.recording.source === 'upload' ? 'Uploaded recording' : `${platformLabel(data.cls.meetingPlatform) ?? 'Meeting'} · ${data.recording.source === 'bot' ? 'recorded by bot' : 'class recorder'}`,
         lanes: data.recording.lanes,
       }
     : null;

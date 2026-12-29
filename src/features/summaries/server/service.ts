@@ -17,6 +17,7 @@ import {
   users,
   type ClassSections,
   type ReviewMode,
+  type RecordingSource,
 } from '@/db/schema';
 import {
   classBatchIds,
@@ -150,13 +151,16 @@ async function actionItems(classId: string, audience: 'teacher' | 'student' | 'a
 
 // ---------------------------------------------------------------- teacher: review + summary
 
+/** What the teacher can share after a review (every switch has a value). */
+export type ShareSections = Required<Omit<ClassSections, 'recordingShared'>>;
+
 export interface ReviewCapture {
   durationSec: number;
   lines: number;
   speakers: { name: string; talkSec: number }[];
   silent: string[];
   questions: number;
-  source: 'bot' | 'link' | 'upload';
+  source: RecordingSource;
   filename: string | null;
   /** Attendance (AI) counts when the attendance feature is on. */
   attendance: { present: number; late: number; absent: number; excused: number } | null;
@@ -170,7 +174,7 @@ export interface TeacherSummaryData {
     status: ClassRow['status'];
     reviewMode: ReviewMode | null;
     notes: string;
-    sections: Required<ClassSections>;
+    sections: ShareSections;
     contentTypes: string[];
     difficulty: string;
     batchIds: string[];
@@ -199,7 +203,7 @@ export interface TeacherSummaryData {
     segments: SegmentView[];
     playback: PlaybackSource;
     durationSec: number;
-    source: 'bot' | 'link' | 'upload';
+    source: RecordingSource;
     /** "Who talked when" lanes (teacher only). */
     lanes: SpeakerLane[];
   } | null;
@@ -215,7 +219,7 @@ export interface TeacherSummaryData {
   };
 }
 
-export function sectionsOf(s: ClassSections | null): Required<ClassSections> {
+export function sectionsOf(s: ClassSections | null): ShareSections {
   return {
     summary: s?.summary !== false,
     recording: s?.recording !== false,
@@ -409,7 +413,7 @@ export interface ReviewInput {
     syllabusTopicId?: string | null | undefined;
   }[];
   notes: string;
-  sections: Required<ClassSections>;
+  sections: ShareSections;
   contentTypes: string[];
   difficulty: 'easy' | 'medium' | 'hard' | 'mixed';
 }

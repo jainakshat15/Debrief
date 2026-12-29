@@ -1,7 +1,9 @@
 import 'server-only';
-import { CloudUpload, RotateCcw } from 'lucide-react';
+import NextLink from 'next/link';
+import { CloudUpload, RotateCcw, Video } from 'lucide-react';
 import {
   Alert,
+  Button,
   Card,
   CardBody,
   CardHeader,
@@ -13,13 +15,16 @@ import { getStudentContext } from '@/lib/context';
 import { teacherContextForTab } from '../server/context';
 import { getEnv } from '@/lib/env';
 import { isEnabled } from '@/lib/features/engine';
+import { recallEnabled } from '@/lib/recall';
 import { ensureReconciler } from '../jobs';
 import { getStudentRecordingData, getTeacherRecordingData } from '../server/queries';
+import { getTranscriber } from '../server/transcriber';
 import { BotTimeline } from './bot-timeline';
 import { AutoRefresh, LiveStatusCard, type LiveStage } from './live-status';
 import { RecordingReplay } from './recording-replay';
 import { SendBotForm } from './send-bot-form';
 import { FeatureOff, platformLabel, tabErrorState } from './shared';
+import { ShareRecording } from './share-recording';
 import { StopBotButton } from './stop-bot-button';
 import { UploadRecording } from './upload-recording';
 
@@ -43,25 +48,43 @@ function stageOf(status: string): LiveStage {
 /** Teacher "Recording" tab: bot status, live progress, failure recovery, player + transcript, download. */
 export async function TeacherRecordingTab({ classId, orgId }: { classId: string; orgId?: string }) {
   const ctx = await teacherContextForTab(orgId);
-  if (!isEnabled(ctx, 'recording')) return <FeatureOff feature="Recording bot" audience="teacher" />;
+  if (!isEnabled(ctx, 'recording')) return <FeatureOff feature="Class recording" audience="teacher" />;
   let data;
   try {
     data = await getTeacherRecordingData(ctx, classId);
   } catch (error) {
-    return tabErrorState(error, 'Recording bot', 'teacher');
+    return tabErrorState(error, 'Class recording', 'teacher');
   }
-  await ensureReconciler();
+  const bot = recallEnabled();
+  if (bot) await ensureReconciler();
+  const transcribes = getTranscriber() !== null;
   const { cls, recording: rec } = data;
   const tz = ctx.timeZone;
   const maxBytes = getEnv().storage.maxUploadBytes;
   const platform = platformLabel(cls.meetingPlatform);
   const fmtTime = new Intl.DateTimeFormat('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: tz });
 
-  const uploadCard = (title = 'Upload a recording', description = 'Recorded the class yourself? Upload the video or audio and Debrief transcribes it.') => (
+  const uploadCard = (title = 'Upload a recording', description = transcribes
+    ? 'Recorded the class yourself? Upload the video or audio and Debrief transcribes it.'
+    : 'Recorded the class yourself? Upload the video or audio to watch and share it here.') => (
     <Card>
       <CardHeader title={title} description={description} />
       <CardBody>
-        <UploadRecording classId={cls.id} orgId={cls.orgId} maxBytes={maxBytes} />
+        <UploadRecording classId={cls.id} orgId={cls.orgId} maxBytes={maxBytes} transcribes={transcribes} />
+      </CardBody>
+    </Card>
+  );
+
+  const recorderCard = (
+    <Card>
+      <CardHeader
+        title="Record with the class recorder"
+        description="Join your class in Chrome, then click the Debrief recorder and Start recording. The video goes to your Google Drive and shows up here with who spoke when."
+      />
+      <CardBody>
+        <Button asChild variant={bot ? 'secondary' : 'primary'} iconLeft={<Video aria-hidden />}>
+          <NextLink href="/teach/recorder">Set up the class recorder</NextLink>
+        </Button>
       </CardBody>
     </Card>
   );
@@ -69,6 +92,14 @@ export async function TeacherRecordingTab({ classId, orgId }: { classId: string;
   if (!rec || rec.status === 'deleted') {
     if (cls.status === 'cancelled') {
       return <EmptyState title="This class was cancelled" description="Nothing was recorded." />;
+    }
+    if (!bot) {
+      return (
+        <Grid cols={2}>
+          {recorderCard}
+          {uploadCard()}
+        </Grid>
+      );
     }
     return (
       <Grid cols={2}>
@@ -87,6 +118,16 @@ export async function TeacherRecordingTab({ classId, orgId }: { classId: string;
             <SendBotForm classId={cls.id} defaultUrl={cls.meetingUrl} />
           </CardBody>
         </Card>
+        {recorderCard}
+        {uploadCard()}
+      </Grid>
+    );
+  }
+
+  if (rec.status === 'pending' && !bot) {
+    return (
+      <Grid cols={2}>
+        {recorderCard}
         {uploadCard()}
       </Grid>
     );
@@ -119,14 +160,14 @@ export async function TeacherRecordingTab({ classId, orgId }: { classId: string;
         <AutoRefresh ms={4000} />
         <LiveStatusCard
           stage={stageOf(rec.status)}
-          upload={rec.source === 'upload'}
+          upload={rec.source === 'upload' || rec.source === 'extension'}
           botName={rec.botName}
           platform={platform}
           elapsedSec={elapsed}
           filename={rec.sourceFilename}
         />
-        {rec.status === 'recording' && <StopBotButton classId={cls.id} />}
-        {rec.source !== 'upload' && (
+        {bot && rec.status === 'recording' && <StopBotButton classId={cls.id} />}
+        {rec.source !== 'upload' && rec.source !== 'extension' && (
           <Card variant="soft">
             <CardHeader title="Bot status" titleAs="h4" />
             <CardBody>
@@ -142,15 +183,20 @@ export async function TeacherRecordingTab({ classId, orgId }: { classId: string;
     return (
       <Stack gap="lg">
         <Alert tone="danger" title={rec.joinFailure ? 'The bot was not let in' : "We couldn't record this class"}>
-          {rec.failureMessage ?? 'The recording failed.'} Try again, or upload the recording instead.
+          {rec.failureMessage ?? 'The recording failed.'}{' '}
+          {bot ? 'Try again, or upload the recording instead.' : 'Upload the recording instead.'}
         </Alert>
         <Grid cols={2}>
-          <Card>
-            <CardHeader title="Try again" description="The bot joins the meeting straight away." />
-            <CardBody>
-              <SendBotForm classId={cls.id} defaultUrl={rec.meetingUrl ?? cls.meetingUrl} label="Try again" />
-            </CardBody>
-          </Card>
+          {bot ? (
+            <Card>
+              <CardHeader title="Try again" description="The bot joins the meeting straight away." />
+              <CardBody>
+                <SendBotForm classId={cls.id} defaultUrl={rec.meetingUrl ?? cls.meetingUrl} label="Try again" />
+              </CardBody>
+            </Card>
+          ) : (
+            recorderCard
+          )}
           {uploadCard('Upload instead')}
         </Grid>
         {rec.history.length > 0 && (
@@ -169,7 +215,10 @@ export async function TeacherRecordingTab({ classId, orgId }: { classId: string;
   const stageLabel =
     rec.source === 'upload'
       ? 'Uploaded recording'
-      : `${platform ?? 'Meeting'} · recorded by bot`;
+      : `${platform ?? 'Meeting'} · ${rec.source === 'extension' ? 'class recorder' : 'recorded by bot'}`;
+  // A class with a transcript is shared together with its summary; otherwise the recording is shared by itself.
+  const viaSummary = data.segments.length > 0 && isEnabled(ctx, 'summaries');
+  const shared = cls.status === 'ready' && cls.sections?.recording !== false;
   return (
     <Stack gap="lg">
       {rec.transcriptStatus === 'failed' && (
@@ -177,7 +226,24 @@ export async function TeacherRecordingTab({ classId, orgId }: { classId: string;
           {rec.failureMessage ?? 'The transcript could not be made for this recording.'}
         </Alert>
       )}
+      {!viaSummary && <ShareRecording classId={cls.id} shared={shared} />}
       <RecordingReplay
+        driveUrl={data.playback.driveUrl}
+        notice={
+          data.playback.problem ? (
+            <Alert
+              tone="warning"
+              title="Google Drive is not connected"
+              action={
+                <Button asChild size="sm">
+                  <NextLink href="/teach/recorder">Connect Google Drive</NextLink>
+                </Button>
+              }
+            >
+              This video is in your Google Drive. Connect the same Google account again to play it here.
+            </Alert>
+          ) : undefined
+        }
         src={data.playback.src}
         mimeType={data.playback.mimeType}
         durationSec={rec.durationSec}
@@ -190,7 +256,7 @@ export async function TeacherRecordingTab({ classId, orgId }: { classId: string;
         belowPlayer={
           <details className="group rounded-md border border-line bg-surface p-3">
             <summary className="cursor-pointer text-small font-semibold text-ink">
-              {rec.source === 'upload' ? 'Upload history' : 'Bot status timeline'}
+              {rec.source === 'upload' || rec.source === 'extension' ? 'Upload history' : 'Bot status timeline'}
             </summary>
             <div className="mt-3">
               <BotTimeline history={rec.history} timeZone={tz} />
@@ -207,7 +273,7 @@ export async function TeacherRecordingTab({ classId, orgId }: { classId: string;
           <CloudUpload aria-hidden className="size-4" /> Replace the recording
         </summary>
         <div className="mt-3">
-          <UploadRecording classId={cls.id} orgId={cls.orgId} maxBytes={maxBytes} />
+          <UploadRecording classId={cls.id} orgId={cls.orgId} maxBytes={maxBytes} transcribes={transcribes} />
         </div>
       </details>
     </Stack>
@@ -234,6 +300,9 @@ export async function StudentRecordingTab({ classId }: { classId: string }) {
         }
       />
     );
+  }
+  if (!data.playback.src && data.segments.length === 0) {
+    return <EmptyState title="The recording isn’t available right now" description="Ask your teacher to share it again." />;
   }
   return (
     <RecordingReplay

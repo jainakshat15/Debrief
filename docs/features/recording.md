@@ -1,8 +1,30 @@
-# Recording bot (`recording`)
+# Class recording (`recording`)
 
-Recall.ai bots join the class meeting (Zoom, Google Meet, Teams, Webex), record it and deliver a transcript and the
-participant list. Teachers can also send a bot to a meeting that is happening now ("Record by link") or upload a
-recording. Depends on `scheduling`.
+Three ways to get a recording into a class: the **class recorder** (our Chrome extension, free), an **upload**, and the
+**Recall.ai bot**, which exists only when the server has a Recall key. Depends on `scheduling`.
+
+## Class recorder
+
+| Step | How |
+|---|---|
+| Set up | `/teach/recorder`: add the extension (store link, or `/api/extension/download`, a zip made for this website), connect Drive (`/api/drive/connect` → Google → `/api/drive/callback`), choose the folder ("Debrief Classes" is made by default; create a new one or pick another). The page and the extension greet each other with `postMessage` (`extension/site.js`). |
+| Sign-in | The extension has none of its own: it calls `/api/extension/session` with the website's cookie. |
+| Record | Popup → Start. `offscreen.js` records the tab (720p, 15 fps) plus the microphone, written to disk as it goes. `meeting.js` reads names, speaking marks and the mute button from the meeting page; `tracker.js` turns that and the sound levels into turns in ms from the start of the video. It stops when the call ends, the tab closes or the teacher presses Stop. |
+| Save | `/api/extension/uploads` opens a resumable Drive upload; the browser sends the video straight to Google and carries on after a lost connection or a restart; `/api/extension/recordings` then stores the recording, people and turns (safe to repeat: `clientId`), and writes "… - who spoke.txt" next to the video. |
+| Watch | `/api/recordings/<id>/media` streams from Drive in parts of at most 4 MB, after checking access. Students see it once the teacher presses "Share with students" (`recordingShared`) or shares the class. |
+
+Code: `server/drive.ts` (connection, folders; tokens encrypted with `@/lib/crypto`), `server/extension.ts`,
+`server/media.ts`, `server/recorder-package.ts`, `@/lib/drive` (Google API). Table `drive_connections` (one per
+teacher). If Google ends the connection, the status becomes `revoked` and the UI asks to connect again.
+
+There is no transcript yet: `getTranscriber()` returns null, so recordings finish with `transcriptStatus: 'pending'`.
+Speaking marks: Google Meet is covered by `npm run test:recorder` with a stand-in page; Zoom, Teams and Webex rely on
+page details that need checking in real calls. When nobody can be recognised the turn says "Unknown speaker".
+
+## The bot (only with `RECALL_API_KEY`)
+
+`recallEnabled()` gates every action, job, page text, assistant tool and the webhook. Bots left from before a key was
+removed are marked deleted.
 
 ## What it does
 
@@ -34,10 +56,8 @@ never recorded, with the sub code's plain reason: "The bot waited in the waiting
 ### Uploads: transcription
 
 Recall.ai only transcribes recordings its bots made (`POST /api/v1/recording/{id}/create_transcript/` takes a Recall
-recording id), so uploads go through a `Transcriber` interface (`server/transcriber.ts`). With fake providers a
-deterministic transcript is produced; in production the `unconfigured` transcriber fails with a clear message
-("Transcribing uploaded recordings isn't set up on this server yet") until the platform adds speech-to-text to
-`@/lib/ai` (platform request). Uploads have speakers but no join/leave times, so attendance stays manual for them.
+recording id), so uploads go through a `Transcriber` interface (`server/transcriber.ts`). With `RECALL_PROVIDER=fake` a
+deterministic transcript is produced; otherwise there is none yet and the upload is saved and playable without one. Uploads have speakers but no join/leave times, so attendance stays manual for them.
 
 ## Data
 
@@ -95,7 +115,9 @@ with the recording student side on. Usage: `recording.completed` (quantity = min
 other workspace), `recording.integration.test.ts` (schedule/reschedule/cancel, webhook signature valid/invalid/replay, duplicate
 delivery, full lifecycle to `needs_review` with transcript/participants/attendance/topics, out-of-order delivery,
 not-let-in failure + retry, feature off → job skipped, platform off → 403, polling, record by link, link validation,
-upload transcription, tenancy, gating).
+upload transcription, tenancy, gating), `recall-off.integration.test.ts` (no key: no bot anywhere, uploads still
+work), `extension.integration.test.ts` (Drive, folders, recording, playback ranges, sharing, other workspace, off),
+`tests/unit/recorder.test.ts` (who spoke when), `tests/recorder/run.mjs` (the real extension in Chromium).
 
 ## Notes for development
 

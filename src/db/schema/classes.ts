@@ -55,6 +55,8 @@ export const reviewModeEnum = pgEnum('review_mode', REVIEW_MODES);
 export interface ClassSections {
   summary?: boolean;
   recording?: boolean;
+  /** The recording was shared by itself (a class without a summary). */
+  recordingShared?: boolean;
   todos?: boolean;
   content?: boolean;
   qa?: boolean;

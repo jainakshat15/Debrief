@@ -1,8 +1,8 @@
 import { recordingWebhookJob } from '@/features/recording';
-import { featureDisabled } from '@/lib/errors';
+import { featureDisabled, notFound } from '@/lib/errors';
 import { loadPlatformFeatures } from '@/lib/features';
 import { enqueue } from '@/lib/jobs';
-import { attachWebhookJob, ingestRecallWebhook } from '@/lib/recall';
+import { attachWebhookJob, ingestRecallWebhook, recallEnabled } from '@/lib/recall';
 import { defineRoute } from '@/lib/routes';
 
 /**
@@ -18,6 +18,7 @@ export const POST = defineRoute({
   rawBody: true,
   maxBodyBytes: 512 * 1024,
   handler: async ({ request, body, log }) => {
+    if (!recallEnabled()) throw notFound('Webhook');
     if (((await loadPlatformFeatures()).recording?.status ?? 'off') === 'off') throw featureDisabled('recording');
     const ingested = await ingestRecallWebhook({ headers: request.headers, rawBody: body });
     // Always (re-)enqueue: the dedupe key makes this a no-op when a previous delivery already queued it, and it

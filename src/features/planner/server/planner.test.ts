@@ -29,7 +29,7 @@ beforeEach(async () => {
 });
 afterEach(() => clearAiFixtures());
 
-const FEATURES = ['scheduling', 'syllabus', 'planner'] as const;
+const FEATURES = ['scheduling', 'syllabus', 'planner', 'content_library', 'ai_content'] as const;
 const day = (n: number) => toDateKey(addDays(new Date(), n), 'Asia/Kolkata');
 
 describe('distributeTopics', () => {

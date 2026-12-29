@@ -156,9 +156,10 @@ describe('pricing', () => {
     await setFeaturePrices(ctx, [{ key: 'quizzes', priceRupees: 500 }]);
     const after = await teacherMonthlyCost(teacher.userId);
     expect(after.lines.find((l) => l.key === 'quizzes')?.pricePaise).toBe(50_000);
-    expect(after.totalPaise - before.totalPaise).toBe(
-      50_000 - (before.lines.find((l) => l.key === 'quizzes')?.pricePaise ?? 0),
-    );
+    // Everything they use was free, so there was no base fee either; the first paid feature brings it in.
+    expect(before.totalPaise).toBe(0);
+    expect(after.totalPaise).toBe(50_000 + after.basePaise);
+    expect(after.basePaise).toBeGreaterThan(0);
     const revAfter = await revenueTotals();
     expect(revAfter.featuresPaise).toBeGreaterThan(revBefore.featuresPaise);
     const audits = await getDb().select().from(auditLog).where(eq(auditLog.action, 'feature.price_changed'));

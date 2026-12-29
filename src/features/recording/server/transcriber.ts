@@ -1,6 +1,5 @@
 import 'server-only';
 import { getEnv } from '@/lib/env';
-import { AppError } from '@/lib/errors';
 import type { TranscriptSegment } from '@/lib/recall';
 
 /**
@@ -9,8 +8,8 @@ import type { TranscriptSegment } from '@/lib/recall';
  * Recall.ai only transcribes media its own bots (or desktop SDK) recorded — its async transcription endpoint
  * (`POST /api/v1/recording/{id}/create_transcript/`) takes a Recall recording id, not an arbitrary file. Uploads
  * therefore go through this interface. Implementations:
- * - `fake` (dev/test, when AI or Recall run on fake providers): a deterministic transcript;
- * - `unconfigured` (production until the platform exposes speech-to-text in `@/lib/ai`): fails clearly.
+ * - `fake` (tests and demos, RECALL_PROVIDER=fake): a deterministic transcript;
+ * - none (no speech-to-text on this server): the recording is kept and can be watched and shared, without a transcript.
  * See docs/features/recording.md ("Uploads") and the platform request for `ai.transcribe()`.
  */
 export interface TranscriptionInput {
@@ -62,17 +61,6 @@ export class FakeTranscriber implements Transcriber {
   }
 }
 
-export class UnconfiguredTranscriber implements Transcriber {
-  readonly name = 'unconfigured';
-  async transcribe(): Promise<TranscriptionResult> {
-    throw new AppError('EXTERNAL_SERVICE', {
-      retryable: false,
-      provider: 'transcription',
-      message: "Transcribing uploaded recordings isn't set up on this server yet. Send the bot to the meeting instead.",
-    });
-  }
-}
-
 let override: Transcriber | null = null;
 
 /** Test hook. */
@@ -80,9 +68,11 @@ export function setTranscriberForTests(t: Transcriber | null) {
   override = t;
 }
 
-export function getTranscriber(): Transcriber {
+/** Null when this server has no speech-to-text. */
+export function getTranscriber(): Transcriber | null {
   if (override) return override;
   const env = getEnv();
-  if (env.ai.provider === 'fake' || env.recall.provider === 'fake') return new FakeTranscriber();
-  return new UnconfiguredTranscriber();
+  // Never invent a transcript for a real upload: only when the demo recorder is asked for explicitly.
+  if (env.recall.provider === 'fake') return new FakeTranscriber();
+  return null;
 }

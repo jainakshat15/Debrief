@@ -26,6 +26,7 @@ import {
   loadInstituteSettings,
 } from '../../server/institutes';
 import { listInstituteInvites } from '../../server/invites';
+import { recallEnabled } from '@/lib/recall';
 import { BrandingForm, InstituteSettingsForm } from './institute-settings-forms';
 import { PolicyManager } from './policy-manager';
 import { TeachersManager } from './teachers-manager';
@@ -173,6 +174,7 @@ export async function InstituteSettingsPage({ slug }: { slug: string }) {
       />
       <div className="grid items-start gap-5 lg:grid-cols-2">
         <InstituteSettingsForm
+          botOn={recallEnabled()}
           tiers={s.tiers}
           initial={{
             orgId: s.orgId,

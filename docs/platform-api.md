@@ -255,6 +255,8 @@ teacherCtx) })` (`@/lib/ai/tools`).
 
 ## Recall.ai
 
+Optional: check `recallEnabled()` before showing or doing anything with the bot; `getRecall()` throws without a key.
+
 `@/lib/recall`: `getRecall(): RecallProvider` with `createBot(input, { retry? })`, `getBot`, `updateBot`, `deleteBot`
 (404 = ok), `leaveCall`, `deleteMedia`, `getRecording`, `getTranscript`, `downloadTranscript(url)`,
 `downloadParticipants(url)`, `downloadParticipantEvents(url)`, `downloadSpeakerTimeline(url)`.
