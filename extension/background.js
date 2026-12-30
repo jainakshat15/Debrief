@@ -12,7 +12,8 @@ function change(fn) {
   const run = async () => {
     const list = await items();
     const next = fn(list) ?? list;
-    await chrome.storage.local.set({ items: next.slice(0, 50) });
+    // With `voices` its voice files are still on this laptop: `tidy` needs the item to delete them.
+    await chrome.storage.local.set({ items: next.filter((i, n) => n < 50 || i.status !== 'done' || i.voices) });
   };
   queue = queue.then(run, run);
   return queue;
@@ -56,7 +57,7 @@ function badge(text) {
 
 // ---------------------------------------------------------------- actions
 
-async function start({ tabId, title, classId, teacher, owner }) {
+async function start({ tabId, title, classId, teacher, owner, lang }) {
   if ((await hasRecorder()) && (await recorder('status'))) throw new Error('A recording is already running.');
   const tab = await chrome.tabs.get(tabId);
   let streamId;
@@ -66,7 +67,7 @@ async function start({ tabId, title, classId, teacher, owner }) {
     throw new Error('Chrome didn’t let Debrief record this tab. Reload the page, join again, then start.');
   }
   const id = crypto.randomUUID();
-  const { mic } = await recorder('start', { id, streamId, tabId, teacher, meeting: !!platformOf(tab.url) });
+  const { mic } = await recorder('start', { id, streamId, tabId, teacher, lang, meeting: !!platformOf(tab.url) });
   await change((list) => [
     {
       id,
@@ -74,6 +75,8 @@ async function start({ tabId, title, classId, teacher, owner }) {
       title,
       classId,
       owner,
+      lang,
+      voices: true,
       meetingUrl: meetingKey(tab.url) ? tab.url : null,
       onMeeting: !!platformOf(tab.url),
       startedAt: Date.now(),
@@ -87,7 +90,7 @@ async function start({ tabId, title, classId, teacher, owner }) {
   badge('REC');
   // A meeting that was open before the recorder was installed doesn't have the page reader yet.
   await chrome.scripting.executeScript({ target: { tabId, allFrames: true }, files: ['meeting.js'] }).catch(() => {});
-  chrome.tabs.sendMessage(tabId, { type: 'watch', on: true }).catch(() => {});
+  chrome.tabs.sendMessage(tabId, { type: 'watch', on: true, lang }).catch(() => {});
   return { mic };
 }
 
@@ -113,13 +116,29 @@ async function recover() {
   if (await hasRecorder()) return;
   await change((list) => {
     for (const i of list) {
-      if (i.status === 'recording') Object.assign(i, { status: 'saved', note: 'Chrome closed while recording. We kept everything up to then.' });
+      if (i.status === 'recording')
+        Object.assign(i, { status: 'saved', note: 'Chrome closed while recording. We kept everything up to then.' });
       if (i.status === 'uploading') i.status = 'saved';
     }
   });
   badge('');
   await retryAll();
 }
+
+/** The voices and draft stay on the laptop for two weeks, then they are deleted. */
+const KEEP_MS = 14 * 24 * 60 * 60_000;
+async function tidy() {
+  for (const i of await items()) {
+    if (i.status !== 'done' || !i.voices || Date.now() - i.startedAt < KEEP_MS) continue;
+    await recorder('remove', { id: i.id });
+    await patch(i.id, { voices: false });
+  }
+}
+async function closeIfIdle() {
+  if ((await hasRecorder()) && !(await recorder('busy'))) await chrome.offscreen.closeDocument().catch(() => {});
+}
+const fileName = (item) =>
+  `${item.title || 'Class'} ${new Date(item.startedAt).toISOString().slice(0, 10)}`.replace(/[\\/:*?"<>|~]+/g, ' ');
 
 async function openSite(path = '') {
   await chrome.tabs.create({ url: APP_URL + path });
@@ -148,22 +167,39 @@ listen('bg', {
   download: async ({ id }) => {
     const item = await find(id);
     const url = await recorder('blobUrl', { id });
-    const name = `${item.title || 'Class'} ${new Date(item.startedAt).toISOString().slice(0, 10)}`.replace(/[\\/:*?"<>|~]+/g, ' ');
-    await chrome.downloads.download({ url, filename: `${name}.webm` });
+    await chrome.downloads.download({ url, filename: `${fileName(item)}.webm` });
   },
-  watching: async (_m, sender) => (await items()).some((i) => i.status === 'recording' && i.tabId === sender.tab?.id),
+  draft: async ({ id }) => {
+    const item = await find(id);
+    await chrome.downloads.download({
+      url: await recorder('draft', { item }),
+      filename: `${fileName(item)} draft transcript.txt`,
+    });
+  },
+  voices: async ({ id }) => {
+    const item = await find(id);
+    const files = Object.entries(await recorder('voices', { id }));
+    if (!files.length) throw new Error('The separate voices are no longer on this laptop.');
+    for (const [voice, url] of files) await chrome.downloads.download({ url, filename: `${fileName(item)} ${voice} voice.webm` });
+  },
+  micAnyway: () => recorder('micAnyway'),
+  watching: async (_m, sender) => {
+    const item = (await items()).find((i) => i.status === 'recording' && i.tabId === sender.tab?.id);
+    return item ? { lang: item.lang } : null;
+  },
   openSite: ({ path }) => openSite(path),
   openSetup,
-  idle: async () => {
-    if ((await hasRecorder()) && !(await recorder('busy'))) await chrome.offscreen.closeDocument().catch(() => {});
-  },
+  idle: closeIfIdle,
 });
 
 // Leaving the meeting site ends the recording (closing the tab does too).
+// Chrome hides the address of sites we have no access to, so "no address" also means "not the meeting any more".
 chrome.tabs.onUpdated.addListener(async (tabId, info) => {
-  if (!info.url || platformOf(info.url)) return;
+  if (!info.status && !info.url) return;
   const item = (await items()).find((i) => i.status === 'recording' && i.tabId === tabId);
-  if (item?.onMeeting) await recorder('stop');
+  if (!item?.onMeeting) return;
+  const tab = await chrome.tabs.get(tabId).catch(() => null);
+  if (!platformOf(tab?.pendingUrl ?? tab?.url) || !platformOf(tab?.url)) await recorder('stop');
 });
 
 chrome.runtime.onStartup.addListener(() => void recover());
@@ -179,5 +215,8 @@ chrome.runtime.onInstalled.addListener(async ({ reason }) => {
   if (reason === 'install') await chrome.tabs.create({ url: 'microphone.html' });
 });
 chrome.alarms.onAlarm.addListener(async () => {
-  if (!(await hasRecorder())) await retryAll();
+  if ((await hasRecorder()) && (await recorder('status'))) return; // never while a class is being recorded
+  await retryAll();
+  await tidy();
+  await closeIfIdle();
 });

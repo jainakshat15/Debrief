@@ -3,12 +3,12 @@ let file;
 let at = 0;
 let queue = Promise.resolve();
 const steps = {
-  async open({ name }) {
+  async open({ name, tick }) {
     const dir = await navigator.storage.getDirectory();
     file = await (await dir.getFileHandle(name, { create: true })).createSyncAccessHandle();
     file.truncate(0);
     postMessage({ type: 'opened' });
-    setInterval(() => postMessage({ type: 'tick' }), 200);
+    if (tick) setInterval(() => postMessage({ type: 'tick' }), 200);
   },
   async chunk({ blob }) {
     const bytes = new Uint8Array(await blob.arrayBuffer());

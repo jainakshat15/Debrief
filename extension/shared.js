@@ -39,7 +39,9 @@ export async function api(path, body) {
   if (json?.ok) return json.data;
   const code = json?.error?.code ?? 'UNKNOWN';
   const message =
-    code === 'UNAUTHENTICATED' ? 'Sign in to Debrief, then try again.' : (json?.error?.message ?? 'Debrief had a problem. Try again in a moment.');
+    code === 'UNAUTHENTICATED'
+      ? 'Sign in to Debrief, then try again.'
+      : (json?.error?.message ?? 'Debrief had a problem. Try again in a moment.');
   throw Object.assign(new Error(message), { code });
 }
 

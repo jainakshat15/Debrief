@@ -180,16 +180,36 @@ try {
   if (await refused.count()) throw new Error(`The recorder said: ${await refused.first().textContent()}`);
   const at = async () => (await pop.evaluate(() => chrome.runtime.sendMessage({ to: 'bg', type: 'status' }))).data;
   await until('two seconds', async () => (await at()).ms > 2000);
+  // Captions come on by themselves, in the class language (Hindi for a mixed class), without showing on the screen.
+  await until('hidden captions in Hindi', async () => {
+    const { cap } = await at();
+    return cap?.status === 'on' && cap.langOk === true && cap.hidden;
+  });
+  assert.equal(await meet.evaluate(() => window.captionsOn && window.captionLanguage), 'Hindi');
+  assert.equal(await meet.evaluate(() => getComputedStyle(document.querySelector('#captions [role="region"]')).opacity), '0');
+  assert.equal((await at()).mic, 'muted');
   const spoke = [['Aarav Patel', 2], ['Sneha Iyer', 3]];
   for (const [who, pid] of spoke) {
     await meet.evaluate((p) => window.speak(p), pid);
     await until(`${who} speaking`, async () => (await at()).live.includes(who));
     if (pid === 2) await pop.screenshot({ path: path.join(shots, '7-popup-recording.png') });
-    await sleep(3000);
+    // Captions grow while someone speaks, and the last words change.
+    for (const text of ['The answer', 'The answer is for tea', 'The answer is forty two.']) {
+      await meet.evaluate(([name, t]) => window.caption(name, t), [who, text]);
+      await sleep(1000);
+    }
     await meet.evaluate(() => window.speak(null));
     await sleep(2000);
   }
-  step('recorded two people speaking');
+  // The teacher unmutes (the test microphone beeps), then mutes: only the part in between may be recorded.
+  await meet.evaluate(() => window.mute(false));
+  await until('the microphone is on', async () => (await at()).mic === 'on');
+  await sleep(4000);
+  await meet.evaluate(() => window.mute(true));
+  await until('the microphone is off', async () => (await at()).mic === 'muted', 1000);
+  const mutedAgain = (await at()).ms;
+  await sleep(3000);
+  step('recorded two people speaking, and the teacher only while unmuted');
 
   // Someone else signs in before the class ends: the recording waits for its own teacher.
   const signIn = async (email) =>
@@ -199,6 +219,10 @@ try {
   await pop.getByText('This class was recorded by elena.brooks@example.com').waitFor();
   assert.ok(![...google.state.files.values()].some((f) => f.mimeType === 'video/webm'));
   await pop.screenshot({ path: path.join(shots, '8a-popup-other-account.png') });
+  const other = await popup('8b-popup-other-account', 'Recorder test class');
+  await other.locator('#who').getByText('Rahul').waitFor();
+  assert.equal(await other.getByRole('button', { name: /Draft transcript|Separate voices/ }).count(), 0, 'not for someone else');
+  await other.close();
 
   // Back with the right account it uploads, across one lost connection.
   await signIn('elena.brooks@example.com');
@@ -214,11 +238,43 @@ try {
     await pop.evaluate(async () => {
       const names = [];
       for await (const n of (await navigator.storage.getDirectory()).keys()) names.push(n);
-      return names;
+      return names.map((n) => n.slice(n.indexOf('.') + 1)).sort();
     }),
-    [],
-    'nothing is left on the computer',
+    ['json', 'students.webm', 'teacher.webm'],
+    'the video is gone; the voices and the draft stay for two weeks',
   );
+  const mine = await popup('8c-popup-mine', 'Draft transcript');
+  const save = async (label) => {
+    const before = await pop.evaluate(async () => (await chrome.downloads.search({})).map((d) => d.id));
+    await mine.getByRole('button', { name: label }).click();
+    const files = await until(`${label} saved`, async () => {
+      const all = (await pop.evaluate(() => chrome.downloads.search({}))).filter((d) => !before.includes(d.id));
+      return all.length >= (label === 'Separate voices' ? 2 : 1) && all.every((d) => d.state === 'complete') && all;
+    });
+    return files.map((f) => ({ size: f.fileSize, data: () => readFileSync(f.filename) }));
+  };
+  const [draft] = await save('Draft transcript');
+  const draftText = String(draft.data());
+  console.log(draftText);
+  for (const [who] of spoke) assert.match(draftText, new RegExp(`${who}: The answer is forty two\\.`));
+  assert.ok(!draftText.includes('for tea'), 'words Meet corrected are gone');
+  assert.match(draftText, /Class language: Hindi and English mix/);
+  for (const v of await save('Separate voices')) assert.ok(v.size > 5_000);
+  step('draft transcript and separate voices saved to the computer');
+
+  // Two weeks later they are deleted.
+  await pop.evaluate(async () => {
+    const { items } = await chrome.storage.local.get('items');
+    items[0].startedAt -= 15 * 24 * 3600_000;
+    await chrome.storage.local.set({ items });
+    await chrome.alarms.create('retry', { when: Date.now() + 500 });
+  });
+  await until('old voices deleted', () =>
+    pop.evaluate(async () => {
+      for await (const _ of (await navigator.storage.getDirectory()).keys()) return false;
+      return true;
+    }), 70_000);
+  step('old voices deleted by themselves');
   step('stopped by itself, uploaded to Drive');
 
   const [item] = (await pop.evaluate(() => chrome.storage.local.get('items'))).items;
@@ -268,9 +324,12 @@ try {
     ([, start, end, who]) => ({ who: who.trim(), start: ms(start), end: ms(end) }),
   );
   console.log({ heard, noted });
-  assert.deepEqual(noted.map((n) => n.who), spoke.map(([who]) => who));
-  assert.equal(heard.length, noted.length);
-  noted.forEach((n, i) => {
+  const students = noted.filter((n) => n.who !== 'Elena Brooks');
+  assert.deepEqual(students.map((n) => n.who), spoke.map(([who]) => who));
+  const teacher = heard.slice(students.length);
+  assert.ok(teacher.length > 0, 'the teacher is heard while unmuted');
+  assert.ok(teacher.every((h) => h.end < mutedAgain + 300), 'and not after muting');
+  students.forEach((n, i) => {
     assert.ok(Math.abs(n.start - heard[i].start) < 900 && Math.abs(n.end - heard[i].end) < 900, `${n.who} is noted at the right moment`);
   });
   step('played in Debrief. All good.');

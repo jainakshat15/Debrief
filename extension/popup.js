@@ -1,3 +1,4 @@
+import { LANGUAGES } from './draft.js';
 import { api, clock, matchClass, platformOf, send } from './shared.js';
 
 const main = document.getElementById('main');
@@ -35,7 +36,8 @@ function button(label, onclick, cls = '') {
   return [b, error];
 }
 
-const screen = (title, text, ...rest) => main.replaceChildren(h('h1', {}, title), h('p', { class: 'muted' }, text), ...rest.flat());
+const screen = (title, text, ...rest) =>
+  main.replaceChildren(h('h1', {}, title), h('p', { class: 'muted' }, text), ...rest.flat());
 const open = (type, data) => async () => {
   await send('bg', type, data);
   window.close();
@@ -48,11 +50,33 @@ async function showRecording() {
   const time = h('p', { class: 'timer', role: 'timer' }, '00:00');
   const live = h('p', { class: 'small muted' });
   const mic = h('p', { class: 'small muted' });
+  const sound = h('p', { class: 'note warn', role: 'alert', hidden: true });
+  const cap = h('p', { class: 'small muted' });
+  const noMute = h(
+    'div',
+    { class: 'note bad stack', role: 'alert', hidden: true },
+    'We can’t see your mute button, so your voice is not being recorded.',
+  );
+  noMute.append(...button('Record my voice anyway', () => send('bg', 'micAnyway'), 'link'));
+  let hiddenNow = true;
+  const capToggle = h('button', {
+    type: 'button',
+    class: 'link',
+    hidden: true,
+    onclick: async () => {
+      const item = (await send('bg', 'items')).find((i) => i.status === 'recording');
+      if (item) chrome.tabs.sendMessage(item.tabId, { type: 'captions', show: hiddenNow }).catch(() => {});
+    },
+  });
   main.replaceChildren(
     h('div', { class: 'row' }, h('span', { class: 'dot' }), h('h2', {}, 'Recording your class')),
     time,
     live,
     mic,
+    noMute,
+    sound,
+    cap,
+    capToggle,
     ...button(
       'Stop recording',
       async () => {
@@ -72,7 +96,31 @@ async function showRecording() {
     }
     time.textContent = s.time;
     live.textContent = s.live.length ? `Speaking: ${s.live.join(', ')}` : 'Nobody is speaking';
-    mic.textContent = !s.mic ? 'Your microphone is not recorded.' : s.muted ? 'You are muted.' : 'Your microphone is on.';
+    mic.textContent = {
+      none: 'Chrome is blocking your microphone, so your voice is not recorded.',
+      on: 'Your voice is being recorded.',
+      muted: 'You are muted, so your voice is not recorded.',
+      waiting: 'Your voice is recorded once you are in the class and unmuted.',
+      unknown: '',
+    }[s.mic];
+    sound.hidden = !s.silent && !s.speaker;
+    sound.textContent = s.silent
+      ? 'A student is speaking but no sound is reaching the recorder. Check that Meet isn’t muted in this tab.'
+      : `The class is playing on your laptop’s main speaker, because Chrome couldn’t use “${s.speaker}”.`;
+    noMute.hidden = s.mic !== 'unknown';
+    const c = s.cap;
+    const want = s.lang === 'en' ? 'English' : 'Hindi';
+    hiddenNow = !!c?.hidden;
+    cap.textContent =
+      !c || c.status === 'off'
+        ? ''
+        : c.status === 'starting'
+          ? 'Draft transcript: starting…'
+          : c.status === 'failed'
+            ? 'No draft transcript: captions couldn’t be turned on. Turn them on in Meet to get one.'
+            : `Draft transcript is on (${LANGUAGES[s.lang]}).${c.langOk === true ? '' : ` Check that Meet’s caption language is ${want}.`}`;
+    capToggle.hidden = c?.status !== 'on';
+    capToggle.textContent = hiddenNow ? 'Show captions on my screen' : 'Hide captions from my screen';
     return undefined;
   };
   await update();
@@ -95,7 +143,11 @@ async function showStart(session, tab) {
           'div',
           { class: 'note warn stack' },
           'Your own voice won’t be recorded until you allow the microphone.',
-          h('button', { type: 'button', class: 'link', onclick: () => chrome.tabs.create({ url: 'microphone.html' }) }, 'Allow microphone'),
+          h(
+            'button',
+            { type: 'button', class: 'link', onclick: () => chrome.tabs.create({ url: 'microphone.html' }) },
+            'Allow microphone',
+          ),
         );
   if (!/^https?:/.test(tab?.url ?? '')) {
     return screen(
@@ -119,6 +171,12 @@ async function showStart(session, tab) {
   const sync = () => (titleField.hidden = select.value !== '');
   select.addEventListener('change', sync);
   sync();
+  const { lang = 'mix' } = await chrome.storage.local.get('lang');
+  const language = h(
+    'select',
+    { id: 'lang', onchange: () => chrome.storage.local.set({ lang: language.value }) },
+    Object.entries(LANGUAGES).map(([value, label]) => h('option', { value, selected: value === lang }, label)),
+  );
 
   main.replaceChildren(
     ...[
@@ -128,6 +186,7 @@ async function showStart(session, tab) {
         : note('warn', 'This isn’t a meeting we know. We record the tab, but can’t tell your students’ voices apart by name.'),
       h('label', {}, 'Which class is this?', select),
       titleField,
+      platform === 'Google Meet' ? h('label', {}, 'Which language do you teach in?', language) : null,
       micNote,
       ...button(
         'Start recording',
@@ -139,12 +198,17 @@ async function showStart(session, tab) {
             title: cls?.title ?? title.value.trim(),
             teacher: session.user.name,
             owner: session.user.email,
+            lang: language.value,
           });
           await render();
         },
         'primary big',
       ),
-      h('p', { class: 'small muted' }, `Saved to “${session.drive.folder?.name ?? 'Debrief Classes'}” in your Google Drive. Tell your students you are recording.`),
+      h(
+        'p',
+        { class: 'small muted' },
+        `Saved to “${session.drive.folder?.name ?? 'Debrief Classes'}” in your Google Drive. Tell your students you are recording.`,
+      ),
     ].filter(Boolean),
   );
   return undefined;
@@ -152,8 +216,22 @@ async function showStart(session, tab) {
 
 // ---------------------------------------------------------------- recent recordings
 
+/** Who is signed in. On a shared computer the voices and draft are only for the teacher who recorded them. */
+let me = '';
+
+/** For links that can be used again. */
+const free = (type, id) => async () => {
+  await send('bg', type, { id });
+  await showRecent();
+};
+
 function row(item) {
-  const when = new Date(item.startedAt).toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+  const when = new Date(item.startedAt).toLocaleString([], {
+    day: 'numeric',
+    month: 'short',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
   const link = (label, fn) => {
     const [b, error] = button(label, fn, 'link');
     return [b, error];
@@ -177,7 +255,10 @@ function row(item) {
     h(
       'div',
       { class: 'actions' },
-      item.status === 'done' && link('Open in Debrief', open('openSite', { path: `/teach/classes/${item.savedClassId}?tab=recording` })),
+      item.status === 'done' &&
+        link('Open in Debrief', open('openSite', { path: `/teach/classes/${item.savedClassId}?tab=recording` })),
+      item.voices && item.owner === me && item.onMeeting && link('Draft transcript', free('draft', item.id)),
+      item.voices && item.owner === me && link('Separate voices', free('voices', item.id)),
       item.status === 'failed' && link('Try again', () => send('bg', 'upload', { id: item.id })),
       item.status === 'failed' && /Sign in/.test(item.error) && link('Sign in', open('openSite', { path: '/sign-in' })),
       item.status === 'failed' && link('Save to this computer', () => send('bg', 'download', { id: item.id })),
@@ -201,7 +282,9 @@ function row(item) {
 }
 
 async function showRecent() {
-  const items = (await send('bg', 'items')).filter((i) => i.status !== 'recording').slice(0, 4);
+  const items = (await send('bg', 'items'))
+    .filter((i) => i.status !== 'recording')
+    .filter((i, n) => n < 4 || i.status !== 'done');
   recent.hidden = items.length === 0;
   recent.replaceChildren(h('h2', {}, 'Your recordings'), ...items.map(row));
 }
@@ -232,6 +315,8 @@ async function render() {
     return screen('We couldn’t reach Debrief', e.message, button('Try again', render, 'primary big'));
   }
   document.getElementById('who').textContent = session.user.name;
+  me = session.user.email;
+  await showRecent();
   if (!session.recording) {
     return screen(
       'Class recording is off',

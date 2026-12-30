@@ -69,7 +69,13 @@ export default function PrivacyPage() {
             </li>
             <li>
               While recording, it reads from the meeting page who is in the call, who is speaking and whether
-              the teacher is muted. It works on Google Meet, Zoom, Microsoft Teams and Webex pages.
+              the teacher is muted. It works on Google Meet, Zoom, Microsoft Teams and Webex pages. The teacher’s voice is
+              recorded only while they are unmuted in the meeting.
+            </li>
+            <li>
+              On Google Meet it also switches on Meet’s own captions while recording and keeps them for a draft
+              transcript. The draft and separate copies of the voices stay on the teacher’s computer and aren’t sent
+              to us. They are deleted by themselves about two weeks after the class.
             </li>
             <li>
               The video is kept on the teacher’s computer until it is uploaded to the teacher’s own Google

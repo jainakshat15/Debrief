@@ -24,7 +24,15 @@ first; students after the recording is shared. `/teach/app` shows the app's work
 download when opened in a browser. `recorder_installs` remembers when a teacher's extension was last seen, so the app can
 show that it is connected.
 Speaking marks: Google Meet is covered by `npm run test:recorder` with a stand-in page; Zoom, Teams and Webex rely on
-page details that need checking in real calls. When nobody can be recognised the turn says "Unknown speaker".
+page details that need checking in real calls. The teacher's microphone is recorded only while the meeting shows it as
+unmuted; if the mute button can't be found it stays off until the teacher presses "Record my voice anyway".
+
+**Draft transcript (Google Meet).** `meeting.js` switches Meet's captions on in the class language, hides them (the popup or
+Meet's own button shows them) and reads them; `draft.js` makes a text file from them. It also records the teacher and the
+students as separate sound files. All of that stays in the extension's storage: only the teacher who recorded the class
+can save it from the popup, nothing is sent to Debrief, and `tidy` in `background.js` deletes it after two weeks. If no
+captions were saved, the draft file describes how the page looked (no spoken words), to send to support.
+Captions rely on Meet's page details too, so check them in a real call after Meet changes. When nobody can be recognised the turn says "Unknown speaker".
 
 ## The bot (only with `RECALL_API_KEY`)
 

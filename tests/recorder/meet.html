@@ -13,7 +13,9 @@
   <div class="tile" data-participant-id="2"><div class="bars"></div><span class="name notranslate">Aarav Patel</span></div>
   <div class="tile" data-participant-id="3"><div class="bars"></div><span class="name notranslate">Sneha Iyer</span></div>
 </div>
-<button aria-label="Turn on microphone" data-is-muted="true"><i class="google-symbols">mic_off</i></button>
+<button id="mic" aria-label="Turn on microphone" data-is-muted="true"><i class="google-symbols">mic_off</i></button>
+<button id="cc" aria-label="Turn on captions"><i class="google-symbols">closed_caption_off</i></button>
+<div id="captions"><div role="region" aria-label="Captions" tabindex="0"></div></div>
 <button id="leave" aria-label="Leave call"><i class="google-symbols">call_end</i></button>
 <script>
   // Stands in for Google Meet: a tone and a moving voice icon for whoever is speaking.
@@ -28,6 +30,63 @@
     void audio.resume();
     speaking = id;
     volume.gain.value = id ? 0.3 : 0;
+  };
+  window.mute = (on) => {
+    const b = document.getElementById('mic');
+    b.dataset.isMuted = String(on);
+    b.setAttribute('aria-label', on ? 'Turn on microphone' : 'Turn off microphone');
+    b.firstElementChild.textContent = on ? 'mic_off' : 'mic';
+  };
+  // Captions: off, and in English, until someone changes that. Like Meet, an empty caption box is always in the page, and
+  // a long speech is one row that keeps growing.
+  const LANGS = { 'en-US': 'English', 'hi-IN': 'Hindi', 'fr-FR': 'French', 'de-DE': 'German' };
+  const cc = document.getElementById('cc');
+  cc.onclick = () => {
+    const wrap = document.getElementById('captions');
+    window.captionsOn = !window.captionsOn;
+    cc.setAttribute('aria-label', window.captionsOn ? 'Turn off captions' : 'Turn on captions');
+    if (!window.captionsOn) {
+      wrap.querySelector('[role="combobox"]').remove();
+      wrap.querySelector('[role="region"]').replaceChildren();
+      return;
+    }
+    const menu = document.createElement('div');
+    menu.setAttribute('role', 'combobox');
+    menu.innerHTML = '<span>English</span>';
+    wrap.prepend(menu);
+    menu.onclick = () => {
+      const list = document.createElement('ul');
+      list.setAttribute('role', 'listbox');
+      for (const [code, name] of Object.entries(LANGS)) {
+        const li = document.createElement('li');
+        li.setAttribute('role', 'option');
+        li.dataset.value = code;
+        li.textContent = name;
+        li.onclick = () => {
+          menu.firstElementChild.textContent = name;
+          window.captionLanguage = name;
+          list.remove();
+        };
+        list.append(li);
+      }
+      document.body.append(list);
+    };
+  };
+  window.caption = (name, text) => {
+    if (!window.captionsOn) return;
+    const box = document.querySelector('#captions [role="region"]');
+    let row = box.lastElementChild;
+    if (row?.dataset.name !== name) {
+      row = document.createElement('div');
+      row.dataset.name = name;
+      row.className = 'nMcdL';
+      row.append(document.createElement('img'), document.createElement('span'), document.createElement('p'));
+      row.children[1].className = 'NWpY1d';
+      row.children[1].textContent = name;
+      row.children[2].className = 'ygicle';
+      box.append(row);
+    }
+    row.lastElementChild.textContent = text;
   };
   let n = 0;
   setInterval(() => {

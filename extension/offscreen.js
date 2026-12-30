@@ -1,4 +1,5 @@
 import { api, clock, listen, send } from './shared.js';
+import { draftText } from './draft.js';
 import { SpeakerTracker } from './tracker.js';
 import { makeSeekable } from './webm.js';
 
@@ -14,9 +15,12 @@ async function writeJson(name, data) {
   await w.write(JSON.stringify(data));
   await w.close();
 }
-async function removeFiles(id) {
+const VOICES = ['teacher', 'students'];
+/** `keepVoices`: the video is safe in Drive, but the voices stay for making the transcript on this laptop. */
+async function removeFiles(id, keepVoices = false) {
   const root = await dir();
-  for (const name of [`${id}.webm`, `${id}.json`]) await root.removeEntry(name).catch(() => {});
+  const names = keepVoices ? [`${id}.webm`] : [`${id}.webm`, `${id}.json`, ...VOICES.map((v) => `${id}.${v}.webm`)];
+  for (const name of names) await root.removeEntry(name).catch(() => {});
 }
 async function speakersOf(id) {
   try {
@@ -38,7 +42,7 @@ function level(analyser, buf) {
 
 const stopTracks = (...streams) => streams.forEach((s) => s?.getTracks().forEach((t) => t.stop()));
 
-async function start({ id, streamId, tabId, teacher, meeting }) {
+async function start({ id, streamId, tabId, teacher, meeting, lang }) {
   if (rec) throw new Error('A recording is already running.');
   const source = { chromeMediaSource: 'tab', chromeMediaSourceId: streamId };
   const tab = await navigator.mediaDevices.getUserMedia({
@@ -62,7 +66,7 @@ async function start({ id, streamId, tabId, teacher, meeting }) {
   tabNode.connect(audio.destination); // Chrome mutes a captured tab; this keeps the class audible.
   tabNode.connect(mix);
   const gain = audio.createGain();
-  gain.gain.value = 0; // opened by the first tick that knows the teacher isn't muted
+  gain.gain.value = 0; // opened only while the meeting shows the teacher as unmuted
   if (mic) audio.createMediaStreamSource(mic).connect(gain);
   gain.connect(mix);
 
@@ -76,6 +80,18 @@ async function start({ id, streamId, tabId, teacher, meeting }) {
     videoKeyFrameIntervalDuration: 5000,
   });
   const writer = new Worker('writer.js');
+  // Two extra voice-only files for the transcript: the teacher's microphone, and everyone else in the call.
+  const voice = (name, node) => {
+    const to = audio.createMediaStreamDestination();
+    to.channelCount = 1;
+    node.connect(to);
+    return {
+      name,
+      writer: new Worker('writer.js'),
+      recorder: new MediaRecorder(to.stream, { mimeType: 'audio/webm;codecs=opus', audioBitsPerSecond: 32_000 }),
+    };
+  };
+  const voices = [voice('students', tabNode), ...(mic ? [voice('teacher', gain)] : [])];
   const r = {
     id,
     tabId,
@@ -86,6 +102,15 @@ async function start({ id, streamId, tabId, teacher, meeting }) {
     gain,
     recorder,
     writer,
+    voices,
+    lang,
+    captions: new Map(),
+    cap: null,
+    sceneTime: -Infinity,
+    speaker: '',
+    speakerOk: true,
+    silentFor: 0,
+    micAnyway: false,
     callMeter: listenTo(tabNode),
     micMeter: mic ? listenTo(gain) : null,
     buf: new Float32Array(2048),
@@ -98,10 +123,12 @@ async function start({ id, streamId, tabId, teacher, meeting }) {
     note: '',
   };
   try {
-    await new Promise((ok, no) => {
-      writer.onmessage = ({ data }) => (data.type === 'opened' ? ok() : data.type === 'error' && no(new Error(data.message)));
-      writer.postMessage({ type: 'open', name: `${id}.webm` });
-    });
+    const open = (w, name, tick) =>
+      new Promise((ok, no) => {
+        w.onmessage = ({ data }) => (data.type === 'opened' ? ok() : data.type === 'error' && no(new Error(data.message)));
+        w.postMessage({ type: 'open', name, tick });
+      });
+    await Promise.all([open(writer, `${id}.webm`, true), ...voices.map((v) => open(v.writer, `${id}.${v.name}.webm`, false))]);
   } catch (e) {
     stopTracks(tab, mic);
     void audio.close();
@@ -116,6 +143,13 @@ async function start({ id, streamId, tabId, teacher, meeting }) {
       void stop();
     }
   };
+  for (const v of voices) {
+    v.writer.onmessage = ({ data }) => {
+      if (data.type === 'closed') v.onClosed?.();
+      if (data.type === 'error' && !r.note) r.note = `The separate voices stopped early: ${data.message}`;
+    };
+    v.recorder.ondataavailable = (e) => e.data.size && v.writer.postMessage({ type: 'chunk', blob: e.data });
+  }
   recorder.ondataavailable = (e) => e.data.size && writer.postMessage({ type: 'chunk', blob: e.data });
   recorder.onerror = () => {
     r.note = 'Recording stopped early.';
@@ -125,31 +159,85 @@ async function start({ id, streamId, tabId, teacher, meeting }) {
   // Time zero of the video. Not the recorder's "start" event: Chrome sends that with the first saved piece, 2 s later.
   r.startedAt = Date.now();
   recorder.start(2000);
+  for (const v of voices) v.recorder.start(5000);
   return { mic: !!mic };
 }
+
+/**
+ * The teacher's voice is recorded only while the meeting itself is sending it.
+ * 'on' | 'muted' | 'waiting' (not in the class yet, or the page went quiet) | 'unknown' (no mute button found: stays off)
+ */
+function micState(r) {
+  if (!r.meeting) return 'on'; // not a meeting site: there is no mute button to follow
+  if (!r.wasInCall || r.outSince !== null || Date.now() - r.sceneTime > 5000) return 'waiting';
+  const { muted } = r.tracker.scene;
+  if (muted === true) return 'muted';
+  return muted === false || r.micAnyway ? 'on' : 'unknown';
+}
+/** Plays the class on the speaker or headset the teacher chose in the meeting, not on the laptop's default one. */
+async function followSpeaker(r, label) {
+  if (r.speaker === label) return;
+  r.speaker = label;
+  const devices = label ? await navigator.mediaDevices.enumerateDevices().catch(() => []) : [];
+  const id = devices.find((d) => d.kind === 'audiooutput' && d.label === label)?.deviceId ?? '';
+  try {
+    await r.audio.setSinkId(id);
+    r.speakerOk = !label || !!id;
+  } catch {
+    r.speakerOk = false;
+  }
+}
+const setMic = (r) => (r.gain.gain.value = micState(r) === 'on' ? 1 : 0);
+
+const recordingData = (r, t) => ({
+  diag: r.diag,
+  ...r.tracker.result(t),
+  captions: [...r.captions.values()].map((c) => ({ ...c, name: r.tracker.label(c.name) })),
+});
 
 function tick(r) {
   if (r.stopping) return;
   const t = Date.now() - r.startedAt;
-  // Muted in the meeting = muted in the recording. A meeting page gets 2 s to tell us before the microphone opens.
-  const unsure = r.meeting && r.tracker.sceneAt === -Infinity && t < 2000;
-  r.gain.gain.value = unsure || r.tracker.scene.muted === true ? 0 : 1;
-  r.tracker.tick(t, level(r.micMeter, r.buf), level(r.callMeter, r.buf));
+  setMic(r);
+  if (r.audio.state === 'suspended') void r.audio.resume();
+  const call = level(r.callMeter, r.buf);
+  // The page shows a student speaking, but no sound arrives.
+  const shown = t - r.tracker.sceneAt < 1500 && r.tracker.scene.active.some((n) => !r.tracker.isSelf(n));
+  if (call > 0.001) r.silentFor = 0;
+  else if (shown && r.tracker.self) r.silentFor += 200;
+  r.tracker.tick(t, micState(r) === 'on' ? level(r.micMeter, r.buf) : 0, call);
   if (r.outSince !== null && Date.now() - r.outSince > 6000) void stop(); // the meeting ended
   if (t - r.savedAt > 10_000) {
     r.savedAt = t;
-    void writeJson(`${r.id}.json`, r.tracker.result(t)).catch(() => {});
+    void writeJson(`${r.id}.json`, recordingData(r, t)).catch(() => {});
   }
 }
 
-function scene({ state }, sender) {
+function scene({ state, page, captions = [] }, sender) {
   const r = rec;
-  if (!r || r.stopping || sender.tab?.id !== r.tabId) return;
+  if (!r || r.stopping || sender.tab?.id !== r.tabId) return undefined;
   if (state.inCall) {
     r.wasInCall = true;
     r.outSince = null;
-    r.tracker.see(Date.now() - r.startedAt, state);
+    r.sceneTime = Date.now();
+    r.cap = state.cap;
+    if (state.cap?.diag) r.diag = state.cap.diag;
+    void followSpeaker(r, state.speaker ?? '');
+    const t = r.sceneTime - r.startedAt;
+    r.tracker.see(t, state);
+    for (const c of captions) {
+      const id = `${page}:${c.id}`;
+      const o = r.captions.get(id);
+      if (!o) r.captions.set(id, { name: c.name, text: c.text, start: t, marks: [[0, t]] });
+      else {
+        const last = o.marks.at(-1);
+        if (t - last[1] > 1500 && c.text.length > o.text.length) o.marks.push([o.text.length, t]);
+        Object.assign(o, { name: c.name, text: c.text });
+      }
+    }
   } else if (r.wasInCall) r.outSince ??= Date.now();
+  setMic(r); // at once, not at the next tick: the teacher may have just muted
+  return { mic: r.mic ? micState(r) : 'none' };
 }
 
 function stop() {
@@ -168,10 +256,26 @@ function stop() {
       setTimeout(ok, 15_000);
       r.writer.postMessage({ type: 'close' });
     });
+    await Promise.all(
+      r.voices.map(async (v) => {
+        if (v.recorder.state !== 'inactive') {
+          await new Promise((ok) => {
+            v.recorder.onstop = ok;
+            v.recorder.stop();
+          });
+        }
+        await new Promise((ok) => {
+          v.onClosed = ok;
+          setTimeout(ok, 15_000);
+          v.writer.postMessage({ type: 'close' });
+        });
+        v.writer.terminate();
+      }),
+    );
     r.writer.terminate();
     stopTracks(r.tab, r.mic);
     void r.audio.close();
-    await writeJson(`${r.id}.json`, r.tracker.result(durationMs));
+    await writeJson(`${r.id}.json`, recordingData(r, durationMs));
     rec = null;
     await send('bg', 'finished', { id: r.id, durationMs, note: r.note });
   })();
@@ -227,7 +331,8 @@ async function upload({ item }) {
   try {
     // On a shared computer someone else may be signed in now: their Drive must not get this class.
     const { user } = await api('/api/extension/session');
-    if (user.email !== item.owner) throw new Error(`This class was recorded by ${item.owner}. Sign in with that account to upload it.`);
+    if (user.email !== item.owner)
+      throw new Error(`This class was recorded by ${item.owner}. Sign in with that account to upload it.`);
     const speakers = await speakersOf(item.id);
     const { blob, durationMs } = await makeSeekable(await readFile(`${item.id}.webm`));
     if (!blob.size) throw new Error('This recording is empty.');
@@ -261,7 +366,7 @@ async function upload({ item }) {
       turns: speakers.turns,
     });
     await patch({ status: 'done', savedClassId: saved.classId, error: '' });
-    await removeFiles(item.id);
+    await removeFiles(item.id, true);
   } catch (e) {
     await patch({ status: 'failed', error: e.message });
   } finally {
@@ -270,19 +375,38 @@ async function upload({ item }) {
   }
 }
 
+/** Files handed to Chrome's downloads: this page has to stay open until they are saved. */
+let servingUntil = 0;
+function serve(blob) {
+  const url = URL.createObjectURL(blob);
+  servingUntil = Date.now() + 10 * 60_000;
+  setTimeout(() => URL.revokeObjectURL(url), 10 * 60_000);
+  return url;
+}
+
 listen('rec', {
   start,
   stop,
   scene,
   upload: (m) => void upload(m), // carries on in the background; progress goes to the background page
   remove: ({ id }) => removeFiles(id),
+  micAnyway: () => {
+    if (rec) rec.micAnyway = true;
+  },
+  draft: async ({ item }) => serve(new Blob([draftText(item, await speakersOf(item.id))], { type: 'text/plain' })),
+  voices: async ({ id }) => {
+    const out = {};
+    for (const v of VOICES) {
+      const file = await readFile(`${id}.${v}.webm`).catch(() => null);
+      if (file?.size) out[v] = serve(file.slice(0, file.size, 'audio/webm'));
+    }
+    return out;
+  },
   blobUrl: async ({ id }) => {
     const { blob } = await makeSeekable(await readFile(`${id}.webm`));
-    const url = URL.createObjectURL(blob);
-    setTimeout(() => URL.revokeObjectURL(url), 30 * 60_000);
-    return url;
+    return serve(blob);
   },
-  busy: () => !!rec || uploading.size > 0,
+  busy: () => !!rec || uploading.size > 0 || Date.now() < servingUntil,
   status: () =>
     rec && {
       id: rec.id,
@@ -290,8 +414,11 @@ listen('rec', {
       time: clock(Date.now() - rec.startedAt),
       live: rec.tracker.live,
       people: rec.tracker.people.size,
-      mic: !!rec.mic,
-      muted: rec.tracker.scene.muted === true,
+      mic: rec.mic ? micState(rec) : 'none',
+      speaker: rec.speakerOk ? '' : rec.speaker,
+      silent: rec.silentFor > 5000,
+      cap: rec.meeting ? rec.cap : null,
+      lang: rec.lang,
       stopping: !!rec.stopping,
     },
 });

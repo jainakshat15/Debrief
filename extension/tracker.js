@@ -31,6 +31,7 @@ export class SpeakerTracker {
     this.loudAt = -Infinity;
     this.unknownFrom = null;
     this.live = [];
+    this.votes = new Map();
   }
 
   /** What the meeting page shows now. */
@@ -61,6 +62,22 @@ export class SpeakerTracker {
     return null;
   }
 
+  /** The microphone is loud, the call is quiet and exactly one tile lights up: that tile is the teacher. */
+  voteSelf(t, micLevel) {
+    if (this.self || this.scene.muted !== false || micLevel <= MIC_LEVEL || t - this.loudAt < 900 || t - this.sceneAt > 1000)
+      return;
+    const active = this.scene.active.filter((n) => norm(n) !== 'you'); // captions call the teacher "You"
+    if (active.length !== 1) return;
+    this.votes.set(active[0], (this.votes.get(active[0]) ?? 0) + 1);
+    const [first, second] = [...this.votes].sort((a, b) => b[1] - a[1]);
+    if (first[1] >= 8 && first[1] > 2 * (second?.[1] ?? 0)) this.self = first[0];
+  }
+
+  /** The name to show for someone the meeting calls `name`. */
+  label(name) {
+    return this.isSelf(name) ? this.teacher : name;
+  }
+
   isSelf(name) {
     return norm(name) === 'you' || (this.self !== null && norm(name) === norm(this.self));
   }
@@ -69,6 +86,7 @@ export class SpeakerTracker {
     const speaking = new Set();
     if (this.scene.muted !== true && micLevel > MIC_LEVEL) speaking.add(TEACHER);
     if (callLevel > CALL_LEVEL) this.loudAt = t;
+    this.voteSelf(t, micLevel);
     if (t - this.loudAt < 400) {
       const fresh = t - this.sceneAt < 1500;
       let who = fresh ? this.scene.active.filter((n) => !this.isSelf(n)) : [];
@@ -109,7 +127,7 @@ export class SpeakerTracker {
       .sort((a, b) => a.start - b.start)
       .map((s) => ({ speaker: index(s.who), startMs: Math.round(s.start), endMs: Math.round(Math.min(s.end, durationMs)) }));
     const participants = names.map((n) => {
-      const p = this.people.get(n);
+      const p = this.people.get(n === TEACHER ? this.self : n);
       return {
         name: n === TEACHER ? this.teacher : n,
         isSelf: n === TEACHER,

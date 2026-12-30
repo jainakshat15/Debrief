@@ -152,7 +152,7 @@ export async function makeSeekable(file, type = 'video/webm') {
     else if (e.id === ID.simpleBlock) {
       const b = await r.at(e.start, 4);
       const track = b[0] & 0x7f;
-      const at = clusterAt + (((b[1] << 8) | b[2]) << 16 >> 16);
+      const at = clusterAt + ((((b[1] << 8) | b[2]) << 16) >> 16);
       last = Math.max(last, at);
       if (track === videoTrack && !cued && b[3] & 0x80) {
         cues.push({ at, cluster });
@@ -162,7 +162,7 @@ export async function makeSeekable(file, type = 'video/webm') {
       const inner = await element(r, e.start);
       if (inner?.id === ID.block) {
         const b = await r.at(inner.start, 3);
-        last = Math.max(last, clusterAt + (((b[1] << 8) | b[2]) << 16 >> 16));
+        last = Math.max(last, clusterAt + ((((b[1] << 8) | b[2]) << 16) >> 16));
       }
     }
     pos = e.start + e.size;
@@ -175,7 +175,12 @@ export async function makeSeekable(file, type = 'video/webm') {
   const tracksEl = el(ID.tracks, tracks);
   const seek = (id, at) => el(0x4dbb, el(0x53ab, idBytes(id)), el(0x53ac, uint8(at)));
   const cuesEl = (shift) =>
-    el(0x1c53bb6b, ...cues.map((c) => el(0xbb, el(0xb3, uint8(c.at)), el(0xb7, el(0xf7, [videoTrack]), el(0xf1, uint8(c.cluster - firstCluster + shift))))));
+    el(
+      0x1c53bb6b,
+      ...cues.map((c) =>
+        el(0xbb, el(0xb3, uint8(c.at)), el(0xb7, el(0xf7, [videoTrack]), el(0xf1, uint8(c.cluster - firstCluster + shift)))),
+      ),
+    );
   const seekHead = (a, b, c) => el(0x114d9b74, seek(ID.info, a), seek(ID.tracks, b), seek(0x1c53bb6b, c));
   const s = seekHead(0, 0, 0).length;
   const headLen = s + infoEl.length + tracksEl.length + cuesEl(0).length;
