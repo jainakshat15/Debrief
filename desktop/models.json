@@ -38,9 +38,9 @@
   {
     "id": "lite",
     "name": "Debrief Lite",
-    "summary": "A small download for older laptops. Good with clear English, rough with Hindi.",
-    "tags": ["Small", "Older laptops"],
-    "languages": ["en", "hi"],
+    "summary": "A small download for older laptops. Good with clear English. Hindi classes need Debrief Core.",
+    "tags": ["Small", "English only"],
+    "languages": ["en"],
     "kind": "whisper",
     "ramGb": 3,
     "cores": 2,
@@ -55,7 +55,7 @@
   {
     "id": "mini",
     "name": "Debrief Mini",
-    "summary": "The smallest one, for very old laptops and slow internet. Expect mistakes.",
+    "summary": "The smallest one, for very old laptops and slow internet. English only. Expect mistakes.",
     "tags": ["Smallest", "Basic quality"],
     "languages": ["en"],
     "kind": "whisper",

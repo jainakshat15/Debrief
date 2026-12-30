@@ -85,8 +85,8 @@ pub fn load(kind: Kind, dir: &Path, language: &str) -> Result<Reader, String> {
                 c.model_config.whisper.task = Some("transcribe".into());
             }
             let recognizer = OfflineRecognizer::create(&c).ok_or("the model could not be loaded")?;
-            let longest = if kind == Kind::Parakeet { 28.0 } else { 14.0 };
-            Ok(Reader { model: Model::Whole(recognizer), language: language.into(), longest })
+            // Short: with longer pieces these models skip whole sentences now and then.
+            Ok(Reader { model: Model::Whole(recognizer), language: language.into(), longest: 14.0 })
         }
     }
 }
@@ -178,53 +178,102 @@ impl Cutter {
     }
 }
 
+/// Stretches (seconds from the start of the piece) where someone clearly speaks but the model gave no words. Models
+/// sometimes skip a sentence, or a whole piece.
+fn missed(samples: &[f32], rate: usize, said: &[f64]) -> Vec<(f64, f64)> {
+    let levels: Vec<f32> = samples.chunks(rate / 10).map(loudness).collect();
+    let mut sorted = levels.clone();
+    sorted.sort_by(f32::total_cmp);
+    let normal = sorted.get(sorted.len() * 9 / 10).copied().unwrap_or(0.0);
+    let loud = (normal / 4.0).max(0.004);
+    let length = samples.len() as f64 / rate as f64;
+    let mut out = vec![];
+    let mut from = 0.0;
+    for next in said.iter().copied().chain([length]) {
+        let to = if next < length { next - 0.1 } else { length };
+        let heard = levels.iter().take((to * 10.0).max(0.0) as usize).skip((from * 10.0) as usize).filter(|l| **l > loud).count();
+        if to - from > 2.5 && heard >= 15 {
+            out.push((from, to));
+        }
+        from = next + 0.7; // the word itself
+    }
+    out
+}
+
+type Words = Vec<(f64, String)>;
+
 impl Reader {
     pub fn read(&self, piece: &Piece) -> Option<Segment> {
         let Piece { begin, end, rate, samples } = piece;
-        let (begin, end, rate) = (*begin, *end, *rate);
+        let (begin, end, rate) = (*begin, *end, *rate as usize);
         // Silence makes some models invent text, and costs time.
-        if !samples.chunks(rate as usize / 10).any(|c| loudness(c) > 0.002) {
+        if !samples.chunks(rate / 10).any(|c| loudness(c) > 0.002) {
             return None;
         }
-        let quiet = vec![0.0; (PAD * rate as f64) as usize];
+        let (mut words, timed) = self.hear(samples, rate, begin, PAD);
+        if timed || words.is_empty() {
+            let said: Vec<f64> = words.iter().map(|w| w.0 - begin).collect();
+            for (from, to) in missed(samples, rate, &said) {
+                let part = &samples[(from * rate as f64) as usize..((to * rate as f64) as usize).min(samples.len())];
+                words.extend(self.hear_again(part, rate, begin + from));
+            }
+            words.sort_by(|a, b| a.0.total_cmp(&b.0));
+        }
+        let start = words.first()?.0;
+        let last = words.last()?.0.clamp(start, end.max(start)) + 0.6;
+        Some(Segment { start, end: last, words })
+    }
+
+    /// Another go at a skipped part: with more quiet around it, then in two halves.
+    fn hear_again(&self, samples: &[f32], rate: usize, begin: f64) -> Words {
+        let (words, _) = self.hear(samples, rate, begin, 2.5 * PAD);
+        if !words.is_empty() {
+            return words;
+        }
+        let (a, b) = samples.split_at(quietest(samples, rate));
+        let mut words = self.hear(a, rate, begin, PAD).0;
+        words.extend(self.hear(b, rate, begin + a.len() as f64 / rate as f64, PAD).0);
+        words
+    }
+
+    /// The words in this sound, and whether the model itself says when each one was spoken.
+    fn hear(&self, samples: &[f32], rate: usize, begin: f64, pad: f64) -> (Words, bool) {
+        let end = begin + samples.len() as f64 / rate as f64;
+        let quiet = vec![0.0; (pad * rate as f64) as usize];
         let sound = [&quiet[..], samples, &quiet].concat();
         let heard = match &self.model {
             Model::Live(m) => {
                 let stream = m.create_stream();
                 stream.set_option("language", &self.language);
-                stream.accept_waveform(rate, &sound);
-                stream.accept_waveform(rate, &quiet); // it reads in pieces of half a second: push the last one through
+                stream.accept_waveform(rate as i32, &sound);
+                stream.accept_waveform(rate as i32, &quiet); // it reads in pieces of half a second: push the last one through
                 stream.input_finished();
                 while m.is_ready(&stream) {
                     m.decode(&stream);
                 }
-                let r = m.get_result(&stream)?;
-                Heard { text: r.text, tokens: r.tokens, times: r.timestamps }
+                m.get_result(&stream).map(|r| Heard { text: r.text, tokens: r.tokens, times: r.timestamps })
             }
             Model::Whole(m) => {
                 let stream = m.create_stream();
-                stream.accept_waveform(rate, &sound);
+                stream.accept_waveform(rate as i32, &sound);
                 m.decode(&stream);
-                let r = stream.get_result()?;
-                Heard { text: r.text, tokens: r.tokens, times: r.timestamps }
+                stream.get_result().map(|r| Heard { text: r.text, tokens: r.tokens, times: r.timestamps })
             }
         };
-        let words = match heard.times {
+        let Some(heard) = heard else { return (vec![], false) };
+        match heard.times {
             Some(t) if !t.is_empty() && t.len() == heard.tokens.len() => {
-                let mut w = words(&heard.tokens, &t, begin - PAD);
+                let mut w = words(&heard.tokens, &t, begin - pad);
                 w.iter_mut().for_each(|w| w.0 = w.0.clamp(begin, end));
-                w
+                (w, true)
             }
             // No word times from this model: spread the words over the piece.
             _ => {
                 let list: Vec<_> = heard.text.split_whitespace().collect();
                 let step = (end - begin) / list.len().max(1) as f64;
-                list.iter().enumerate().map(|(i, w)| (begin + i as f64 * step, w.to_string())).collect()
+                (list.iter().enumerate().map(|(i, w)| (begin + i as f64 * step, w.to_string())).collect(), false)
             }
-        };
-        let start = words.first()?.0;
-        let end = words.last()?.0.max(start) + 0.6;
-        Some(Segment { start, end, words })
+        }
     }
 }
 
@@ -247,5 +296,15 @@ mod tests {
         s[112_000..118_000].fill(0.0);
         let cut = quietest(&s, 16_000);
         assert!((112_000..118_000).contains(&cut), "{cut}");
+    }
+
+    #[test]
+    fn notices_speech_without_words() {
+        let mut s = vec![0.1; 16_000 * 12];
+        s[16_000 * 8..].fill(0.0);
+        assert_eq!(missed(&s, 16_000, &[]), [(0.0, 12.0)]); // nothing at all
+        assert_eq!(missed(&s, 16_000, &[0.2, 0.9, 6.0, 7.5]), [(1.6, 5.9)]); // a hole in the middle, quiet at the end
+        assert!(missed(&s, 16_000, &[0.5, 2.5, 4.5, 6.5, 7.8]).is_empty()); // slow speech
+        assert!(missed(&[0.001; 16_000 * 12], 16_000, &[]).is_empty()); // only hiss
     }
 }

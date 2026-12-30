@@ -93,7 +93,7 @@ function InApp({ changelog }: { changelog: ChangelogEntry[] }) {
       <Updates state={state} run={run} />
       <Queue state={state} run={run} />
       <Models state={state} run={run} />
-      <Settings settings={state.settings} run={run} />
+      <Settings settings={state.settings} model={state.models.find((m) => m.inUse)} run={run} />
       <WhatsNew changelog={changelog} current={state.version} />
     </div>
   );
@@ -430,7 +430,7 @@ function ModelRow({ model: m, run }: { model: AppModel; run: Run }) {
 
 // ----------------------------------------------------------------------------------------------------------- settings
 
-function Settings({ settings, run }: { settings: AppSettings; run: Run }) {
+function Settings({ settings, model, run }: { settings: AppSettings; model?: AppModel; run: Run }) {
   const set = (patch: Partial<AppSettings>) =>
     void run(tellApp('set_settings', { settings: { ...settings, ...patch } }));
   return (
@@ -464,6 +464,12 @@ function Settings({ settings, run }: { settings: AppSettings; run: Run }) {
             ]}
           />
         </Field>
+        {model && settings.language !== 'auto' && !model.languages.includes(settings.language) && (
+          <Alert tone="warning">
+            {model.name} only understands {model.languages.map((l) => LANGUAGE[l] ?? l).join(' and ')}. For Hindi classes, use
+            Debrief Core.
+          </Alert>
+        )}
       </CardBody>
     </Card>
   );

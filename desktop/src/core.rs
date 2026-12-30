@@ -520,7 +520,9 @@ impl Core {
             let mut d = self.lock();
             let usable = |m: &String| d.saved.models.get(m).is_some_and(|s| s.ready);
             let model = job.model.clone().filter(usable).or(d.saved.model.clone().filter(usable)).ok_or(Trouble::Stopped)?;
-            let language = job.language.clone().unwrap_or(d.saved.settings.language.clone());
+            // A model for one language is told so; guessing would only give it a chance to be wrong.
+            let only = models::find(&model).filter(|m| m.languages.len() == 1).map(|m| m.languages[0].clone());
+            let language = job.language.clone().or(only).unwrap_or(d.saved.settings.language.clone());
             if let Some(j) = d.saved.jobs.iter_mut().find(|j| j.id == id) {
                 (j.model, j.language) = (Some(model.clone()), Some(language.clone()));
             }

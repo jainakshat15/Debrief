@@ -4,7 +4,7 @@
  *   node scripts/try-models.mjs <path to the app> [model id …]
  *
  * Checks the words (English and Hindi), the speed, and that work goes on correctly after being killed in the middle.
- * Speech: LibriSpeech samples that come with the models, and Google's FLEURS (CC BY 4.0). Runs in CI; downloads ~1.7 GB.
+ * Speech: LibriSpeech samples that come with the models, and Google's FLEURS (CC BY 4.0). Runs in CI; downloads ~1.9 GB.
  */
 /* eslint-disable no-console -- a command line script */
 import assert from 'node:assert/strict';
@@ -140,16 +140,32 @@ join(
   path.join(dir, 'hi.webm'),
 );
 
+// Many people reading different English sentences.
+const fleursEn = fleurs.replace('hi_in', 'en_us');
+const enRows = readFileSync(await get(`${fleursEn}/dev.tsv`, path.join(dir, 'en.tsv')), 'utf8')
+  .split('\n')
+  .map((l) => l.split('\t'))
+  .filter((r) => r.length > 3)
+  .slice(0, 30);
+mkdirSync(path.join(dir, 'en'), { recursive: true });
+const enTar = await get(`${fleursEn}/audio/dev.tar.gz`, path.join(dir, 'en.tar.gz'));
+execFileSync('tar', ['xzf', enTar, '-C', path.join(dir, 'en'), ...enRows.map((r) => `dev/${r[1]}`)]);
+join(
+  enRows.map((r) => path.join(dir, 'en', 'dev', r[1])),
+  path.join(dir, 'people.webm'),
+);
+
 const TESTS = {
+  people: { media: path.join(dir, 'people.webm'), text: enRows.map((r) => r[2]).join(' ') },
   en: { media: path.join(dir, 'en.webm'), text: `${enText} ${enText} ${enText}` },
   hi: { media: path.join(dir, 'hi.webm'), text: rows.map((r) => r[2]).join(' ') },
 };
-/** The most mistakes we accept. The small models are honest about Hindi in the app, so only Core is held to it. */
+/** The most mistakes we accept. Only Core offers Hindi. */
 const LIMIT = {
-  core: { en: 0.12, hi: 0.25 },
-  'english-pro': { en: 0.08 },
-  lite: { en: 0.15 },
-  mini: { en: 0.25 },
+  core: { en: 0.08, people: 0.2, hi: 0.25 },
+  'english-pro': { en: 0.08, people: 0.15 },
+  lite: { en: 0.15, people: 0.3 },
+  mini: { en: 0.2, people: 0.4 },
 };
 
 let bad = 0;
@@ -171,7 +187,7 @@ async function tryModel(m) {
       media,
       model,
       kind: m.kind,
-      language: 'auto',
+      language: m.languages.length === 1 ? m.languages[0] : 'auto',
       threads: 4,
       out: path.join(dir, `${m.id}-${language}.jsonl`),
     };
