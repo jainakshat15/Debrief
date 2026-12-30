@@ -127,6 +127,9 @@ test('teacher runs the app page inside the app', async ({ browser }) => {
 
   for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme });
+    // Colours fade when the scheme changes: measure them once they are there.
+    await page.waitForTimeout(50);
+    await page.waitForFunction(() => document.getAnimations().every((x) => !(x instanceof CSSTransition)));
     const { violations } = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
       .analyze();
