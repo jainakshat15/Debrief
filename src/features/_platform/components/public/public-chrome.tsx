@@ -55,6 +55,9 @@ export function PublicChrome({ children }: { children: ReactNode }) {
             <Link href="/#students" variant="muted">
               For students
             </Link>
+            <Link href="/download" variant="muted">
+              Download
+            </Link>
           </nav>
           <span className="grow" />
           <ThemeSwitch variant="toggle" />
@@ -74,6 +77,9 @@ export function PublicChrome({ children }: { children: ReactNode }) {
           <nav aria-label="Footer" className="flex flex-wrap gap-4">
             <Link href="/features" variant="muted">
               Features
+            </Link>
+            <Link href="/download" variant="muted">
+              Download the app
             </Link>
             <Link href="/sign-in" variant="muted">
               Sign in

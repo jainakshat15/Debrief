@@ -157,6 +157,8 @@ const eslintConfig = defineConfig([
     '.data/**',
     '.claude/**',
     'playwright-report/**',
+    'desktop/target/**',
+    'desktop/gen/**',
     'test-results/**',
     'next-env.d.ts',
   ]),

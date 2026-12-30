@@ -1,0 +1,3 @@
+# The speech engine's prebuilt Windows libraries use the static C runtime; so does the app (no redistributable needed).
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

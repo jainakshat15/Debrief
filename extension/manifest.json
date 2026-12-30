@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Debrief class recorder",
   "short_name": "Debrief",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Records your online class, notes who spoke when, and saves it to your Google Drive for Debrief.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAnQXgirvAj19toBeCuGItU8Ni5prbbmXemzJbwvCqj/k1sNlANEVEIGP+wRd5q5rlndYrYCZmAgdqYWciNhZ2CycYBVTdaMqsrKaIoMMFMvQ9yqw49r+pQ4dnJaok7miFsfPDklHwEkPfASTp2MNwcJeWj8pkZ8108yeAA1mGa1UgSlMvHd4N4Gd/qikGEONihot4rWBNxM66+/JgX8IVpjzAXVXGEe9kRQl+t5q0rvqRdBaWBKl7bn1yl0tr78EOHMdRoGDpdGHdNnOP0VNC6Qye9Pct/6G+fETKa0DyjoN071HxEVYif/G+94/B0+7hsf0kabtVIzWGA7BWtlKVaQIDAQAB",
   "minimum_chrome_version": "116",

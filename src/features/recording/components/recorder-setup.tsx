@@ -2,7 +2,16 @@
 
 import { useEffect, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
-import { Check, Download, ExternalLink, FolderOpen, FolderPlus, HardDrive, Puzzle, Unplug } from 'lucide-react';
+import {
+  Check,
+  Download,
+  ExternalLink,
+  FolderOpen,
+  FolderPlus,
+  HardDrive,
+  Puzzle,
+  Unplug,
+} from 'lucide-react';
 import {
   Alert,
   Badge,
@@ -26,6 +35,8 @@ import {
 } from '@/components/ui';
 import { toast } from '@/components/ui/toast';
 import { useAction } from '@/lib/actions/use-action';
+import { tellApp, useDesktopApp } from '@/lib/desktop/bridge';
+
 import {
   chooseDriveFolderAction,
   disconnectDriveAction,
@@ -121,56 +132,96 @@ export function RecorderSetup({
   result,
   storeUrl,
   version,
+  lastSeen,
 }: {
   drive: DriveView;
   result: string | undefined;
   storeUrl: string | null;
   version: string;
+  /** When the recorder last talked to Debrief, from any browser. */
+  lastSeen: string | null;
 }) {
+  const app = useDesktopApp();
+  const router = useRouter();
   const installed = useRecorderVersion();
+  // In the app, setting up happens in Chrome: look again when the teacher comes back.
+  useEffect(() => {
+    if (!app) return;
+    const again = () => router.refresh();
+    window.addEventListener('focus', again);
+    return () => window.removeEventListener('focus', again);
+  }, [app, router]);
   const outdated = !!installed && installed !== version;
   const note = result ? RESULT[result] : undefined;
-  const ready = !!installed && drive.connected && !!drive.folder;
+  const ready = (!!installed || (!!app && !!lastSeen)) && drive.connected && !!drive.folder;
   return (
     <div className="grid max-w-[760px] gap-4">
       {note && <Alert tone={note.tone}>{note.text}</Alert>}
-      <Step
-        n={1}
-        testId="step-install"
-        done={!!installed}
-        title="Add the recorder to Chrome"
-        description={
-          installed
-            ? 'The Debrief recorder is in this browser.'
-            : 'Works in Chrome, Edge and Brave on a computer. This page moves on by itself once it is added.'
-        }
-      >
-        {installed === undefined ? (
-          <Spinner label="Looking for the recorder" />
-        ) : installed === null || outdated ? (
-          <div className="grid gap-4">
-            {outdated && !storeUrl && (
-              <Alert tone="warning" title="A newer version is ready">
-                Download it, replace the old folder with the new one, then press the reload arrow on the recorder in
-                your extensions page.
-              </Alert>
-            )}
-            {storeUrl ? (
-              !outdated && (
-                <div>
-                  <Button asChild variant="primary" iconLeft={<Puzzle aria-hidden />}>
-                    <a href={storeUrl} target="_blank" rel="noreferrer">
-                      Add to Chrome
-                    </a>
-                  </Button>
-                </div>
+      {app ? (
+        <Step
+          n={1}
+          testId="step-install"
+          done={!!lastSeen}
+          title="Add the recorder to Chrome"
+          description={
+            lastSeen
+              ? `The recorder is connected. Last used on ${new Date(lastSeen).toLocaleDateString('en-IN', { day: 'numeric', month: 'long' })}.`
+              : 'The recorder works inside Chrome, Edge or Brave, next to your class. Open this page there to add it.'
+          }
+        >
+          <Button
+            variant={lastSeen ? 'secondary' : 'primary'}
+            size={lastSeen ? 'sm' : 'md'}
+            className="justify-self-start"
+            iconLeft={<ExternalLink aria-hidden />}
+            onClick={() =>
+              void tellApp('open_external', { url: `${window.location.origin}/teach/recorder` }).catch(
+                (e: Error) => toast.error(e.message),
               )
-            ) : (
-              <InstallByHand />
-            )}
-          </div>
-        ) : null}
-      </Step>
+            }
+          >
+            Open in the browser
+          </Button>
+        </Step>
+      ) : (
+        <Step
+          n={1}
+          testId="step-install"
+          done={!!installed}
+          title="Add the recorder to Chrome"
+          description={
+            installed
+              ? 'The Debrief recorder is in this browser.'
+              : 'Works in Chrome, Edge and Brave on a computer. This page moves on by itself once it is added.'
+          }
+        >
+          {installed === undefined ? (
+            <Spinner label="Looking for the recorder" />
+          ) : installed === null || outdated ? (
+            <div className="grid gap-4">
+              {outdated && !storeUrl && (
+                <Alert tone="warning" title="A newer version is ready">
+                  Download it, replace the old folder with the new one, then press the reload arrow on the
+                  recorder in your extensions page.
+                </Alert>
+              )}
+              {storeUrl ? (
+                !outdated && (
+                  <div>
+                    <Button asChild variant="primary" iconLeft={<Puzzle aria-hidden />}>
+                      <a href={storeUrl} target="_blank" rel="noreferrer">
+                        Add to Chrome
+                      </a>
+                    </Button>
+                  </div>
+                )
+              ) : (
+                <InstallByHand />
+              )}
+            </div>
+          ) : null}
+        </Step>
+      )}
       <DriveStep drive={drive} />
       <FolderStep drive={drive} />
       {ready && (
@@ -206,7 +257,10 @@ function InstallByHand() {
       </li>
       <li>3. Turn on “Developer mode” in the top right corner.</li>
       <li>4. Press “Load unpacked” and choose the unzipped folder.</li>
-      <li>5. Pin it: press the puzzle icon next to the address bar, then the pin next to “Debrief class recorder”.</li>
+      <li>
+        5. Pin it: press the puzzle icon next to the address bar, then the pin next to “Debrief class
+        recorder”.
+      </li>
     </ol>
   );
 }
@@ -229,11 +283,17 @@ function DriveStep({ drive }: { drive: DriveView }) {
     >
       {!drive.configured ? (
         <Alert tone="warning">
-          Google Drive isn’t set up on this server yet. Ask the person who runs Debrief to add the Google keys.
+          Google Drive isn’t set up on this server yet. Ask the person who runs Debrief to add the Google
+          keys.
         </Alert>
       ) : drive.connected ? (
         <>
-          <Button size="sm" className="justify-self-start" iconLeft={<Unplug aria-hidden />} onClick={() => setAsking(true)}>
+          <Button
+            size="sm"
+            className="justify-self-start"
+            iconLeft={<Unplug aria-hidden />}
+            onClick={() => setAsking(true)}
+          >
             Disconnect
           </Button>
           <ConfirmDialog
@@ -343,7 +403,13 @@ function NewFolder({ onSaved, onClose }: { onSaved: (name: string) => void; onCl
       </DialogHeader>
       <DialogBody>
         <Field label="Folder name" required error={create.fieldErrors?.name?.[0]}>
-          <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={100} placeholder="My classes" autoFocus />
+          <Input
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            maxLength={100}
+            placeholder="My classes"
+            autoFocus
+          />
         </Field>
       </DialogBody>
       <DialogFooter>

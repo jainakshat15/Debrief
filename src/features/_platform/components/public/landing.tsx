@@ -99,6 +99,10 @@ export function Landing() {
             >
               Sign in
             </NextLink>
+            {' · '}
+            <NextLink href="/download" className="font-semibold text-accent-ink underline-offset-2 hover:underline">
+              Download the app
+            </NextLink>
           </p>
         </Container>
       </section>

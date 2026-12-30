@@ -213,7 +213,7 @@ async function render() {
   if (await send('bg', 'status').catch(() => null)) return showRecording();
   let session;
   try {
-    session = await api('/api/extension/session');
+    session = await api(`/api/extension/session?v=${chrome.runtime.getManifest().version}`);
   } catch (e) {
     if (e.code === 'UNAUTHENTICATED') {
       return screen(

@@ -77,3 +77,25 @@ export const uploadNewClassSchema = z.object({
   ...recordedClassFields,
 });
 export type UploadNewClassInput = z.input<typeof uploadNewClassSchema>;
+
+const sec = z
+  .number()
+  .min(0)
+  .max(24 * 3600);
+/** A transcript made by the desktop app: pieces of speech with the second each word starts at. */
+export const desktopTranscriptSchema = z.object({
+  /** Debrief's own name for the model, for usage numbers. */
+  model: z.string().regex(/^[a-z0-9-]{1,40}$/),
+  language: z.enum(['auto', 'hi', 'en']),
+  durationSec: sec,
+  segments: z
+    .array(
+      z.object({
+        startSec: sec,
+        endSec: sec,
+        words: z.array(z.tuple([sec, z.string().max(200)])).max(2000),
+      }),
+    )
+    .max(20_000),
+});
+export type DesktopTranscriptInput = z.output<typeof desktopTranscriptSchema>;

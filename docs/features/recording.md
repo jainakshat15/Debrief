@@ -17,7 +17,12 @@ Code: `server/drive.ts` (connection, folders; tokens encrypted with `@/lib/crypt
 `server/media.ts`, `server/recorder-package.ts`, `@/lib/drive` (Google API). Table `drive_connections` (one per
 teacher). If Google ends the connection, the status becomes `revoked` and the UI asks to connect again.
 
-There is no transcript yet: `getTranscriber()` returns null, so recordings finish with `transcriptStatus: 'pending'`.
+The transcript comes from the **desktop app** ([desktop.md](../desktop.md)): `getTranscriber()` returns null, so recordings
+finish with `transcriptStatus: 'pending'`, the app picks them up from `/api/desktop/recordings`, and
+`saveDesktopTranscript` (`server/desktop.ts`) stores the words, given to speakers by `speakers.ts`. The teacher sees it
+first; students after the recording is shared. `/teach/app` shows the app's work, models, settings and updates, or the
+download when opened in a browser. `recorder_installs` remembers when a teacher's extension was last seen, so the app can
+show that it is connected.
 Speaking marks: Google Meet is covered by `npm run test:recorder` with a stand-in page; Zoom, Teams and Webex rely on
 page details that need checking in real calls. When nobody can be recognised the turn says "Unknown speaker".
 
@@ -117,6 +122,7 @@ delivery, full lifecycle to `needs_review` with transcript/participants/attendan
 not-let-in failure + retry, feature off → job skipped, platform off → 403, polling, record by link, link validation,
 upload transcription, tenancy, gating), `recall-off.integration.test.ts` (no key: no bot anywhere, uploads still
 work), `extension.integration.test.ts` (Drive, folders, recording, playback ranges, sharing, other workspace, off),
+`desktop.integration.test.ts` (what the app may fetch and send), `speakers.test.ts` (words to speakers),
 `tests/unit/recorder.test.ts` (who spoke when), `tests/recorder/run.mjs` (the real extension in Chromium).
 
 ## Notes for development

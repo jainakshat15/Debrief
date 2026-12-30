@@ -1,0 +1,9 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "website",
+  "description": "Only the Debrief website, only in the main window, only our own commands: no file, shell or system access.",
+  "windows": ["main"],
+  "local": false,
+  "remote": { "urls": ["https://debrief.yourwingmanai.com/*"] },
+  "permissions": ["website"]
+}

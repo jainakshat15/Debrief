@@ -1,0 +1,15 @@
+"$schema" = "../gen/schemas/desktop-schema.json"
+
+[[set]]
+identifier = "website"
+description = "What the Debrief website can do when it runs inside the app"
+permissions = [
+  "allow-app-state",
+  "allow-model-action",
+  "allow-job-action",
+  "allow-transcribe",
+  "allow-check-recordings",
+  "allow-set-settings",
+  "allow-update-action",
+  "allow-open-external",
+]

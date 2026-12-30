@@ -20,7 +20,8 @@ features out one by one and prices them; teachers pick the features they pay for
 2. `docs/features/README.md` — the feature-module contract and gating checklist. **Every feature is switchable.**
 3. `docs/conventions.md` — code, errors, UI copy, tests, git.
 4. `docs/features/<key>.md` — the spec of the feature you are touching.
-5. `docs/design-system.md` — tokens, themes and components. Build UI only from `@/components/ui`.
+5. `docs/desktop.md` — when you touch `desktop/`, `/api/desktop/*` or `src/lib/desktop/`. The app shows the live website.
+6. `docs/design-system.md` — tokens, themes and components. Build UI only from `@/components/ui`.
 
 The original clickable prototype (behaviour and copy reference) is in `../prototype/` (`admin.html` = teacher,
 `participant.html` = student, sources in `../prototype/src/`).

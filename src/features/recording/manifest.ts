@@ -13,6 +13,14 @@ export const manifest = {
         order: 22,
         group: 'Teach',
       },
+      {
+        id: 'recording.app',
+        label: 'Desktop app',
+        href: '/teach/app',
+        icon: 'Laptop',
+        order: 23,
+        group: 'Teach',
+      },
     ],
   },
   classTabs: [

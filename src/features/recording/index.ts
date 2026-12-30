@@ -58,6 +58,13 @@ export {
   startExtensionUpload,
   type ExtensionSession,
 } from './server/extension';
+export {
+  noteRecorder,
+  recorderSeen,
+  recordingSource,
+  recordingsToTranscribe,
+  saveDesktopTranscript,
+} from './server/desktop';
 export { recordingMedia } from './server/media';
 export { recorderZip } from './server/recorder-package';
 export { driveConnectUrl, driveStatus, finishDriveCallback, type DriveStatus } from './server/drive';

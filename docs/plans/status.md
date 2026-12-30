@@ -66,7 +66,7 @@ Updated 2026-11-14.
 ## Remaining (known, by decision or external dependency)
 - Docker images/compose not run here (Docker Desktop not running); compose files validate with `docker compose config`.
 - Real OpenRouter / Recall / Resend / S3 / Google need keys; all are behind interfaces with fakes for dev and tests.
-- Speech-to-text provider for uploaded recordings (Transcriber interface; fails clearly in production).
+- Speech-to-text on our server (Transcriber interface; none). The desktop app does it on the teacher's computer.
 - Product decisions: lowering marks after grading; attendance minutes across two devices; per-teacher digest time;
   reminders honouring extensions.
 - Prototype gaps listed in docs/parity.md (class-by-class charts, Draft with AI for assignments, per-row Remind,

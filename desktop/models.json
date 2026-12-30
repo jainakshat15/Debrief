@@ -1,0 +1,72 @@
+[
+  {
+    "id": "core",
+    "name": "Debrief Core",
+    "summary": "Our best model for classes in Hindi and English. Follows the class word by word and adds punctuation.",
+    "tags": ["Best quality", "Hindi and English"],
+    "languages": ["hi", "en"],
+    "kind": "nemotron_live",
+    "ramGb": 6,
+    "cores": 4,
+    "repo": "csukuangfj2/sherpa-onnx-nemotron-3.5-asr-streaming-0.6b-560ms-int8-2026-06-11",
+    "revision": "ab43d895f5985b1bbab8b6eac8607fcdc05343f3",
+    "files": [
+      { "name": "encoder.int8.onnx", "size": 657601403, "sha256": "012e9321373af99021415e0b0eb3ec827b4be3153be6f30d9b448fe65e896e68" },
+      { "name": "decoder.int8.onnx", "size": 14978075, "sha256": "19f9c98fc6d0a2c33a65a43b36fdb2e914c26c0aa9764be3aebc502a1e982fb0" },
+      { "name": "joiner.int8.onnx", "size": 9504438, "sha256": "4101c7c679a0bc30483794b27a059e34e79232aa2068d78d51231a22c8b0d7ce" },
+      { "name": "tokens.txt", "size": 131440, "sha256": "729cc103155bafa785f9cd45746cd41cabe97eab7182fc04d594129587958f8a" }
+    ]
+  },
+  {
+    "id": "english-pro",
+    "name": "Debrief English Pro",
+    "summary": "For classes taught only in English. Very accurate with names, numbers and punctuation.",
+    "tags": ["English only", "Fast"],
+    "languages": ["en"],
+    "kind": "parakeet",
+    "ramGb": 6,
+    "cores": 4,
+    "repo": "csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8",
+    "revision": "1b9656b62082e659d631466eedad15e7fa75b2e0",
+    "files": [
+      { "name": "encoder.int8.onnx", "size": 653312901, "sha256": "75746d7d8c3c386eb12e4a853f97bc821c577f2635aba078777ed3466c5dfd2f" },
+      { "name": "decoder.int8.onnx", "size": 11845274, "sha256": "0222a86147299d4dee90edf95b6d13827edb42ad8b7c9cf0b2582f030937c0b5" },
+      { "name": "joiner.int8.onnx", "size": 6355277, "sha256": "cbd02f3696e9944970111fb439d9c3fd365a80374565f13f2b9c7007d253fc98" },
+      { "name": "tokens.txt", "size": 93939 }
+    ]
+  },
+  {
+    "id": "lite",
+    "name": "Debrief Lite",
+    "summary": "A small download for older laptops. Good with clear English, rough with Hindi.",
+    "tags": ["Small", "Older laptops"],
+    "languages": ["en", "hi"],
+    "kind": "whisper",
+    "ramGb": 3,
+    "cores": 2,
+    "repo": "csukuangfj/sherpa-onnx-whisper-base",
+    "revision": "bb53ee204431c90d314c1cc08d28d23e5b7927cc",
+    "files": [
+      { "name": "base-encoder.int8.onnx", "size": 29120534, "sha256": "0b8fb1304b6109976038efff5ace81720e00386f3ff6b54ee8c75291ca0a1e11" },
+      { "name": "base-decoder.int8.onnx", "size": 130672026, "sha256": "9759d217388a01b3a4c7c15533201067b48ae819c4daafc8624e64b9409dc02d" },
+      { "name": "base-tokens.txt", "size": 816730 }
+    ]
+  },
+  {
+    "id": "mini",
+    "name": "Debrief Mini",
+    "summary": "The smallest one, for very old laptops and slow internet. Expect mistakes.",
+    "tags": ["Smallest", "Basic quality"],
+    "languages": ["en"],
+    "kind": "whisper",
+    "ramGb": 2,
+    "cores": 2,
+    "repo": "csukuangfj/sherpa-onnx-whisper-tiny",
+    "revision": "65176e2deb88badc814a94058666cadccc29b61c",
+    "files": [
+      { "name": "tiny-encoder.int8.onnx", "size": 12937772, "sha256": "d24fb083ae3b1041fc24e97971d60e280c9342201fbb67b0ab428a8b4a51a434" },
+      { "name": "tiny-decoder.int8.onnx", "size": 89855401, "sha256": "d2fece8dd42771f1df975c6c0445770d0c292bf7547c2cae04a6c0cc57540925" },
+      { "name": "tiny-tokens.txt", "size": 816730 }
+    ]
+  }
+]

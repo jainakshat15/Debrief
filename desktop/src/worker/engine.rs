@@ -1,0 +1,251 @@
+//! Speech to text on this computer. The sound is cut into pieces at quiet moments and each piece is read by itself, so
+//! work can stop and go on at any piece without losing or repeating a word.
+use super::audio::Block;
+use serde::{Deserialize, Serialize};
+use sherpa_onnx::{
+    OfflineRecognizer, OfflineRecognizerConfig, OnlineRecognizer, OnlineRecognizerConfig,
+};
+use std::path::Path;
+
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq)]
+#[serde(rename_all = "snake_case")]
+pub enum Kind {
+    NemotronLive,
+    Parakeet,
+    Whisper,
+}
+
+/// A sentence or so: its words with the second each one starts at.
+#[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq)]
+pub struct Segment {
+    pub start: f64,
+    pub end: f64,
+    pub words: Vec<(f64, String)>,
+}
+
+/// A stretch of sound to read. The next piece begins where it ends.
+pub struct Piece {
+    pub begin: f64,
+    pub end: f64,
+    rate: i32,
+    samples: Vec<f32>,
+}
+
+/// What a model says about one piece: the text, and its bits with their second (from the start of the piece) if known.
+struct Heard {
+    text: String,
+    tokens: Vec<String>,
+    times: Option<Vec<f32>>,
+}
+
+enum Model {
+    Live(OnlineRecognizer),
+    Whole(OfflineRecognizer),
+}
+
+fn find(dir: &Path, part: &str) -> Result<Option<String>, String> {
+    let mut names: Vec<_> = std::fs::read_dir(dir)
+        .map_err(|e| e.to_string())?
+        .filter_map(|e| e.ok()?.file_name().into_string().ok())
+        .filter(|n| n.contains(part) && (n.ends_with(".onnx") || n.ends_with(".txt")))
+        .collect();
+    // The small (int8) version when both are there.
+    names.sort_by_key(|n| (!n.contains("int8"), n.clone()));
+    Ok(names.first().map(|n| dir.join(n).to_string_lossy().into_owned()))
+}
+
+pub fn load(kind: Kind, dir: &Path, language: &str) -> Result<Reader, String> {
+    let file = |part: &str| find(dir, part)?.ok_or(format!("model file missing: {part}")).map(Some);
+    match kind {
+        Kind::NemotronLive => {
+            let mut c = OnlineRecognizerConfig::default();
+            c.model_config.transducer.encoder = file("encoder")?;
+            c.model_config.transducer.decoder = file("decoder")?;
+            c.model_config.transducer.joiner = file("joiner")?;
+            c.model_config.tokens = file("tokens")?;
+            c.model_config.num_threads = 1; // pieces are read side by side instead: see `work`
+            c.decoding_method = Some("greedy_search".into());
+            let recognizer = OnlineRecognizer::create(&c).ok_or("the model could not be loaded")?;
+            Ok(Reader { model: Model::Live(recognizer), language: language.into(), longest: 20.0 })
+        }
+        Kind::Parakeet | Kind::Whisper => {
+            let mut c = OfflineRecognizerConfig::default();
+            c.model_config.tokens = file("tokens")?;
+            c.model_config.num_threads = 1; // pieces are read side by side instead: see `work`
+            c.decoding_method = Some("greedy_search".into());
+            if kind == Kind::Parakeet {
+                c.model_config.transducer.encoder = file("encoder")?;
+                c.model_config.transducer.decoder = file("decoder")?;
+                c.model_config.transducer.joiner = file("joiner")?;
+                c.model_config.model_type = Some("nemo_transducer".into());
+            } else {
+                c.model_config.whisper.encoder = file("encoder")?;
+                c.model_config.whisper.decoder = file("decoder")?;
+                c.model_config.whisper.language = Some(if language == "auto" { String::new() } else { language.into() });
+                c.model_config.whisper.task = Some("transcribe".into());
+            }
+            let recognizer = OfflineRecognizer::create(&c).ok_or("the model could not be loaded")?;
+            let longest = if kind == Kind::Parakeet { 28.0 } else { 14.0 };
+            Ok(Reader { model: Model::Whole(recognizer), language: language.into(), longest })
+        }
+    }
+}
+
+/// Model pieces ("▁hel", "lo") → words with their start time.
+fn words(tokens: &[String], times: &[f32], offset: f64) -> Vec<(f64, String)> {
+    let mut out: Vec<(f64, String)> = vec![];
+    for (token, t) in tokens.iter().zip(times) {
+        let starts = token.starts_with([' ', '▁']);
+        let text = token.trim_matches([' ', '▁']);
+        match out.last_mut() {
+            Some(last) if !starts => last.1.push_str(text),
+            _ => out.push((offset + *t as f64, text.to_string())),
+        }
+    }
+    out.retain(|w| !w.1.is_empty() && !(w.1.starts_with('<') && w.1.ends_with('>')));
+    out
+}
+
+/// Shared by all reading threads: the model is in memory once.
+pub struct Reader {
+    model: Model,
+    language: String,
+    /// The longest piece the model reads well, in seconds.
+    pub longest: f64,
+}
+
+/// Cuts the sound into pieces at quiet moments.
+pub struct Cutter {
+    longest: f64,
+    buffer: Vec<f32>,
+    rate: i32,
+    begin: Option<f64>,
+}
+
+fn loudness(samples: &[f32]) -> f32 {
+    (samples.iter().map(|s| s * s).sum::<f32>() / samples.len().max(1) as f32).sqrt()
+}
+
+/// Where to cut: the quietest 0.2 s in the second half.
+pub fn quietest(samples: &[f32], rate: usize) -> usize {
+    let window = (rate / 5).max(1);
+    let from = samples.len() / 2;
+    (from..samples.len().saturating_sub(window))
+        .step_by((window / 2).max(1))
+        .min_by(|a, b| loudness(&samples[*a..a + window]).total_cmp(&loudness(&samples[*b..b + window])))
+        .map_or(samples.len(), |i| i + window / 2)
+}
+
+/// Quiet before and after the words: models miss a word that starts right at the edge.
+const PAD: f64 = 0.4;
+
+impl Cutter {
+    pub fn new(longest: f64) -> Self {
+        Self { longest, buffer: vec![], rate: 16_000, begin: None }
+    }
+
+    pub fn feed(&mut self, block: Block) -> Vec<Piece> {
+        let mut pieces = vec![];
+        let expected = self.begin.map(|b| b + self.buffer.len() as f64 / self.rate as f64);
+        if expected.is_none_or(|e| (block.at - e).abs() > 0.5) {
+            pieces = self.finish(); // a long hole in the recording: start counting afresh
+            self.begin = Some(block.at);
+        }
+        self.rate = block.rate;
+        self.buffer.extend(block.samples);
+        while self.buffer.len() as f64 >= self.longest * self.rate as f64 {
+            let max = (self.longest * self.rate as f64) as usize;
+            let at = quietest(&self.buffer[..max], self.rate as usize);
+            pieces.push(self.cut(at));
+        }
+        pieces
+    }
+
+    pub fn finish(&mut self) -> Vec<Piece> {
+        if self.buffer.is_empty() {
+            return vec![];
+        }
+        vec![self.cut(self.buffer.len())]
+    }
+
+    fn cut(&mut self, len: usize) -> Piece {
+        let rest = self.buffer.split_off(len);
+        let samples = std::mem::replace(&mut self.buffer, rest);
+        let begin = self.begin.unwrap_or(0.0);
+        let end = begin + samples.len() as f64 / self.rate as f64;
+        self.begin = Some(end);
+        Piece { begin, end, rate: self.rate, samples }
+    }
+}
+
+impl Reader {
+    pub fn read(&self, piece: &Piece) -> Option<Segment> {
+        let Piece { begin, end, rate, samples } = piece;
+        let (begin, end, rate) = (*begin, *end, *rate);
+        // Silence makes some models invent text, and costs time.
+        if !samples.chunks(rate as usize / 10).any(|c| loudness(c) > 0.002) {
+            return None;
+        }
+        let quiet = vec![0.0; (PAD * rate as f64) as usize];
+        let sound = [&quiet[..], samples, &quiet].concat();
+        let heard = match &self.model {
+            Model::Live(m) => {
+                let stream = m.create_stream();
+                stream.set_option("language", &self.language);
+                stream.accept_waveform(rate, &sound);
+                stream.accept_waveform(rate, &quiet); // it reads in pieces of half a second: push the last one through
+                stream.input_finished();
+                while m.is_ready(&stream) {
+                    m.decode(&stream);
+                }
+                let r = m.get_result(&stream)?;
+                Heard { text: r.text, tokens: r.tokens, times: r.timestamps }
+            }
+            Model::Whole(m) => {
+                let stream = m.create_stream();
+                stream.accept_waveform(rate, &sound);
+                m.decode(&stream);
+                let r = stream.get_result()?;
+                Heard { text: r.text, tokens: r.tokens, times: r.timestamps }
+            }
+        };
+        let words = match heard.times {
+            Some(t) if !t.is_empty() && t.len() == heard.tokens.len() => {
+                let mut w = words(&heard.tokens, &t, begin - PAD);
+                w.iter_mut().for_each(|w| w.0 = w.0.clamp(begin, end));
+                w
+            }
+            // No word times from this model: spread the words over the piece.
+            _ => {
+                let list: Vec<_> = heard.text.split_whitespace().collect();
+                let step = (end - begin) / list.len().max(1) as f64;
+                list.iter().enumerate().map(|(i, w)| (begin + i as f64 * step, w.to_string())).collect()
+            }
+        };
+        let start = words.first()?.0;
+        let end = words.last()?.0.max(start) + 0.6;
+        Some(Segment { start, end, words })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn joins_pieces_into_words() {
+        let t = ["▁Hel", "lo", ",", " दुनि", "या", "<en-US>"].map(String::from);
+        let w = words(&t, &[0.0, 0.1, 0.2, 0.5, 0.6, 0.9], 10.0);
+        assert_eq!(w[0], (10.0, "Hello,".into()));
+        assert_eq!(w[1].1, "दुनिया<en-US>");
+        assert_eq!(w.len(), 2);
+    }
+
+    #[test]
+    fn cuts_at_the_quiet_part() {
+        let mut s = vec![0.5; 16_000 * 10];
+        s[112_000..118_000].fill(0.0);
+        let cut = quietest(&s, 16_000);
+        assert!((112_000..118_000).contains(&cut), "{cut}");
+    }
+}

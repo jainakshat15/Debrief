@@ -4,6 +4,8 @@ import { useState } from 'react';
 import { Button, Separator } from '@/components/ui';
 import { toast } from '@/components/ui/toast';
 import { signIn } from '@/lib/auth/client';
+import { getDesktopApp } from '@/lib/desktop/bridge';
+import { WaitForBrowser } from './app-sign-in';
 
 function GoogleMark() {
   return (
@@ -35,6 +37,7 @@ function GoogleMark() {
 /** "Continue with Google". Rendered only when Google sign-in is configured. */
 export function GoogleButton({ callbackURL }: { callbackURL: string }) {
   const [pending, setPending] = useState(false);
+  const [inBrowser, setInBrowser] = useState(false);
   return (
     <div className="grid gap-4">
       <Button
@@ -43,6 +46,8 @@ export function GoogleButton({ callbackURL }: { callbackURL: string }) {
         loading={pending}
         iconLeft={<GoogleMark />}
         onClick={async () => {
+          // Google doesn't allow its sign-in page inside an app.
+          if (getDesktopApp()) return setInBrowser(true);
           setPending(true);
           const { error } = await signIn.social({ provider: 'google', callbackURL });
           if (error) {
@@ -54,6 +59,7 @@ export function GoogleButton({ callbackURL }: { callbackURL: string }) {
         Continue with Google
       </Button>
       <Separator label="or" />
+      {inBrowser && <WaitForBrowser next={callbackURL} onClose={() => setInBrowser(false)} />}
     </div>
   );
 }

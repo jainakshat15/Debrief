@@ -316,6 +316,7 @@ npm run test:e2e                         # build, seed a fresh database, start t
 PW_CHANNEL=chrome npm run test:e2e       # installed Google Chrome instead of Playwright's Chromium
 E2E_SKIP_BUILD=1 npm run test:e2e        # reuse the last `npm run build` (faster reruns)
 npm run test:recorder                    # the class recorder extension, end to end (needs a build)
+node tests/desktop/run.mjs …              # the real desktop app on Windows, see docs/desktop.md
 npm run test:postgres                    # server tests through postgres.js, the driver production uses (run before a deploy)
 npx playwright test tests/e2e/journeys-class.spec.ts --project=desktop   # one spec, one project
 E2E_BASE_URL=http://localhost:3000 npx playwright test                   # against an app you started yourself

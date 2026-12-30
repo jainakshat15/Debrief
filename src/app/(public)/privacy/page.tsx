@@ -79,6 +79,24 @@ export default function PrivacyPage() {
           </Points>
         </Part>
 
+        <Part title="The desktop app">
+          <Points>
+            <li>
+              The app shows this website and keeps you signed in the same way. It can also turn your class recordings into
+              text. That happens on your own computer: the audio isn’t sent to us or to a speech company.
+            </li>
+            <li>
+              To do that it downloads the recording from your Google Drive (or from our storage, for files you uploaded),
+              deletes that copy when it’s done, and saves the text to Debrief. You see the text; your students see it once
+              you share the recording.
+            </li>
+            <li>
+              It downloads speech models from Hugging Face and new versions of itself from GitHub. They see your IP
+              address, like any website you visit, but nothing about you or your classes.
+            </li>
+          </Points>
+        </Part>
+
         <Part title="Google Drive and Google user data">
           <p>
             If a teacher connects Google Drive, we ask for access only to files Debrief creates and folders the

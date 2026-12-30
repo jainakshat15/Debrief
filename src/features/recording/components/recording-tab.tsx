@@ -26,6 +26,7 @@ import { SendBotForm } from './send-bot-form';
 import { FeatureOff, platformLabel, tabErrorState } from './shared';
 import { ShareRecording } from './share-recording';
 import { StopBotButton } from './stop-bot-button';
+import { TranscriptOnDevice } from './transcript-on-device';
 import { UploadRecording } from './upload-recording';
 
 const ACTIVE: ReadonlySet<string> = new Set(['pending', 'joining', 'waiting_room', 'recording', 'processing']);
@@ -225,6 +226,18 @@ export async function TeacherRecordingTab({ classId, orgId }: { classId: string;
         <Alert tone="warning" title="No transcript">
           {rec.failureMessage ?? 'The transcript could not be made for this recording.'}
         </Alert>
+      )}
+      {rec.transcriptStatus === 'pending' && !transcribes && !data.playback.problem && (
+        <TranscriptOnDevice
+          userId={ctx.userId}
+          recording={{
+            id: rec.id,
+            orgId: cls.orgId,
+            classId: cls.id,
+            title: cls.title,
+            durationSec: rec.durationSec || null,
+          }}
+        />
       )}
       {!viaSummary && <ShareRecording classId={cls.id} shared={shared} />}
       <RecordingReplay

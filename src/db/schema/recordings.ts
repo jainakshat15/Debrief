@@ -120,6 +120,15 @@ export const driveConnections = pgTable('drive_connections', {
   ...timestamps(),
 });
 
+/** Browsers a teacher records from: tells the desktop app and the setup page that the class recorder is really in use. */
+export const recorderInstalls = pgTable('recorder_installs', {
+  userId: text()
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  version: text(),
+  lastSeenAt: tstz().notNull(),
+});
+
 export const PARTICIPANT_ROLES = ['host', 'student', 'guest'] as const;
 export type ParticipantRole = (typeof PARTICIPANT_ROLES)[number];
 export const participantRoleEnum = pgEnum('participant_role', PARTICIPANT_ROLES);

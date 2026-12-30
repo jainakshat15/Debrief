@@ -5,6 +5,7 @@ import { getTeacherContext } from '@/lib/context';
 import { getEnv } from '@/lib/env';
 import { isEnabled } from '@/lib/features/engine';
 import { RECORDER_VERSION } from '../recorder-version';
+import { recorderSeen } from '../server/desktop';
 import { driveStatus } from '../server/drive';
 import { RecorderSetup } from './recorder-setup';
 
@@ -26,6 +27,7 @@ export async function RecorderPage({ drive }: { drive: string | undefined }) {
       </Page>
     );
   }
+  const seen = await recorderSeen(ctx.userId);
   return (
     <Page>
       <PageHeader
@@ -37,6 +39,7 @@ export async function RecorderPage({ drive }: { drive: string | undefined }) {
         result={drive}
         storeUrl={getEnv().extensionStoreUrl}
         version={RECORDER_VERSION}
+        lastSeen={seen?.lastSeenAt.toISOString() ?? null}
       />
     </Page>
   );

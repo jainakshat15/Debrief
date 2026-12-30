@@ -90,9 +90,10 @@ export async function startFakeGoogle(port = 0) {
     const file = files.get(decodeURIComponent(p.replace('/drive/v3/files/', '')));
     if (!file) return json(404, {});
     if (url.searchParams.get('alt') !== 'media') return json(200, view(file));
-    const [, a, b] = /bytes=(\d+)-(\d+)/.exec(req.headers.range) ?? [];
-    res.writeHead(206, { 'content-type': file.mimeType });
-    return res.end(file.data.subarray(Number(a), Number(b) + 1));
+    // Like Drive: everything, from a point on, or a piece.
+    const [, a, b] = /bytes=(\d+)-(\d*)/.exec(req.headers.range) ?? [];
+    res.writeHead(a ? 206 : 200, { 'content-type': file.mimeType });
+    return res.end(file.data.subarray(Number(a ?? 0), b ? Number(b) + 1 : undefined));
   });
   await new Promise((ok) => server.listen(port, '127.0.0.1', ok));
   return { url: `http://localhost:${server.address().port}`, state, close: () => new Promise((ok) => server.close(ok)) };

@@ -8,6 +8,7 @@ import { getDb } from '@/lib/db';
 import { sendEmail } from '@/lib/email';
 import { getEnv } from '@/lib/env';
 import { newId, type IdPrefix } from '@/lib/ids';
+import { desktopLink } from './desktop-link';
 import { logger } from '@/lib/logger';
 import { track } from '@/lib/usage';
 import { zTimeZone } from '@/lib/validation';
@@ -132,7 +133,7 @@ function createAuth() {
         },
       },
     },
-    plugins: [nextCookies()],
+    plugins: [desktopLink(), nextCookies()],
   });
 }
 

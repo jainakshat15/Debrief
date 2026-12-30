@@ -36,6 +36,13 @@
       "when": 1798552995861,
       "tag": "0004_lock_ai_features",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798567453180,
+      "tag": "0005_desktop_app",
+      "breakpoints": true
     }
   ]
 }

@@ -71,6 +71,7 @@ Start with [`AGENTS.md`](AGENTS.md). The contracts:
 - [`docs/platform-api.md`](docs/platform-api.md) — the platform APIs (actions, routes, jobs, context, features, AI, Recall, storage)
 - [`docs/design-system.md`](docs/design-system.md) — tokens, themes and components
 - [`docs/conventions.md`](docs/conventions.md) — code, errors, copy, tests, git
+- [`docs/desktop.md`](docs/desktop.md) — the Windows, Mac and Linux app: how it works and how to release it
 - [`docs/parity.md`](docs/parity.md) — screen-by-screen comparison with the original prototype
 - [`docs/review/`](docs/review/) — security and correctness review with fix status
 - [`docs/plans/`](docs/plans/) — how it was built, and [`status.md`](docs/plans/status.md) for open items

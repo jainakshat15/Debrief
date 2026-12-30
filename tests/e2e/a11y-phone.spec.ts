@@ -30,6 +30,8 @@ const TEACHER_PAGES = [
   '/teach/students',
   '/teach/batches',
   '/teach/notifications',
+  '/teach/recorder',
+  '/teach/app',
   '/teach/settings',
 ];
 const STUDENT_PAGES = [
@@ -66,7 +68,7 @@ const OWNER_PAGES = [
   '/institute/brightpath-academy/features',
   '/institute/brightpath-academy/settings',
 ];
-const PUBLIC_PAGES = ['/', '/features', '/privacy', '/sign-in', '/sign-up', '/forgot-password'];
+const PUBLIC_PAGES = ['/', '/features', '/download', '/licences', '/privacy', '/sign-in', '/sign-up', '/forgot-password'];
 
 /** Pages reached through a link (dynamic ids), resolved once per role. */
 async function resolve(page: Page, path: string): Promise<string> {
@@ -116,20 +118,20 @@ const ROLES = [
 ] as const;
 
 for (const { role, email, pages } of ROLES) {
-  test(`${role}: no serious accessibility violations, light and dark`, async ({ browser }) => {
-    const page = email ? await asUser(browser, email) : await (await browser.newContext()).newPage();
-    const problems: string[] = [];
-    for (const raw of pages) {
-      const path = await resolve(page, raw);
-      for (const scheme of ['light', 'dark'] as const) {
-        await page.emulateMedia({ colorScheme: scheme });
+  for (const scheme of ['light', 'dark'] as const) {
+    test(`${role}: no serious accessibility violations, ${scheme}`, async ({ browser }) => {
+      const page = email ? await asUser(browser, email) : await (await browser.newContext()).newPage();
+      await page.emulateMedia({ colorScheme: scheme });
+      const problems: string[] = [];
+      for (const raw of pages) {
+        const path = await resolve(page, raw);
         await page.goto(path);
         await settle(page);
         problems.push(...(await axe(page, `${path} [${scheme}]`)));
       }
-    }
-    expect(problems, problems.join('\n')).toEqual([]);
-  });
+      expect(problems, problems.join('\n')).toEqual([]);
+    });
+  }
 
   test(`${role}: every page fits a phone (360 and 390 px)`, async ({ browser }) => {
     const problems: string[] = [];
