@@ -3,14 +3,23 @@ import { Container, Link } from '@/components/ui';
 
 export const metadata: Metadata = { title: 'Credits and licences' };
 
-/** Required by the licences of the speech models (attribution). The same list ships with the app: desktop/THIRD-PARTY.md. */
+/** Required by the licences of the models (attribution). The same list ships with the app: desktop/THIRD-PARTY.md. */
 const MODELS = [
   { ours: 'Debrief Core', model: 'Nemotron 3.5 ASR Streaming 0.6B', by: 'NVIDIA', licence: 'OpenMDW 1.1', url: 'https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b' },
   { ours: 'Debrief English Pro', model: 'Parakeet TDT 0.6B v3', by: 'NVIDIA', licence: 'CC BY 4.0', url: 'https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3' },
   { ours: 'Debrief Lite', model: 'Whisper base', by: 'OpenAI', licence: 'MIT', url: 'https://github.com/openai/whisper' },
   { ours: 'Debrief Mini', model: 'Whisper tiny', by: 'OpenAI', licence: 'MIT', url: 'https://github.com/openai/whisper' },
 ];
+const AI_MODELS = [
+  { ours: 'Debrief AI Max', model: 'Gemma 4 26B A4B', by: 'Google', licence: 'Apache 2.0', url: 'https://huggingface.co/google/gemma-4-26B-A4B-it' },
+  { ours: 'Debrief AI Balanced', model: 'Gemma 4 E4B', by: 'Google', licence: 'Apache 2.0', url: 'https://huggingface.co/google/gemma-4-E4B-it' },
+  { ours: 'Debrief AI Quick', model: 'Gemma 4 E2B', by: 'Google', licence: 'Apache 2.0', url: 'https://huggingface.co/google/gemma-4-E2B-it' },
+  { ours: 'Debrief AI Deep', model: 'Qwen3.5 9B', by: 'Alibaba Cloud', licence: 'Apache 2.0', url: 'https://huggingface.co/Qwen/Qwen3.5-9B' },
+  { ours: 'Debrief AI Languages', model: 'Qwen3.5 4B', by: 'Alibaba Cloud', licence: 'Apache 2.0', url: 'https://huggingface.co/Qwen/Qwen3.5-4B' },
+  { ours: 'Debrief AI Mini', model: 'Qwen3.5 2B', by: 'Alibaba Cloud', licence: 'Apache 2.0', url: 'https://huggingface.co/Qwen/Qwen3.5-2B' },
+];
 const SOFTWARE = [
+  { name: 'llama.cpp', licence: 'MIT', url: 'https://github.com/ggml-org/llama.cpp' },
   { name: 'sherpa-onnx', licence: 'Apache 2.0', url: 'https://github.com/k2-fsa/sherpa-onnx' },
   { name: 'ONNX Runtime', licence: 'MIT', url: 'https://github.com/microsoft/onnxruntime' },
   { name: 'Tauri', licence: 'MIT or Apache 2.0', url: 'https://tauri.app' },
@@ -33,6 +42,19 @@ export default function LicencesPage() {
           </p>
           <ul className="grid list-disc gap-1.5 pl-5 text-ink-2">
             {MODELS.map((m) => (
+              <li key={m.ours}>
+                <strong className="text-ink">{m.ours}</strong> is <Link href={m.url}>{m.model}</Link> by {m.by} ({m.licence})
+              </li>
+            ))}
+          </ul>
+        </section>
+        <section className="grid gap-3">
+          <h2 className="text-h2">AI models</h2>
+          <p className="text-ink-2">
+            Also under our own names, unchanged, in the smaller format (GGUF, 4-bit) prepared by ggml-org and Unsloth.
+          </p>
+          <ul className="grid list-disc gap-1.5 pl-5 text-ink-2">
+            {AI_MODELS.map((m) => (
               <li key={m.ours}>
                 <strong className="text-ink">{m.ours}</strong> is <Link href={m.url}>{m.model}</Link> by {m.by} ({m.licence})
               </li>

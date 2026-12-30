@@ -6,9 +6,10 @@ import { setClassStatus } from '@/features/recording';
 import { ai, aiCallerForTeacher, registerAiFixture, type AiCaller } from '@/lib/ai';
 import { getDb, withTransaction } from '@/lib/db';
 import { getEnv } from '@/lib/env';
+import { inputCharsFor } from '@/lib/ai/connections';
 import { AppError } from '@/lib/errors';
 import { isFeatureEnabledFor } from '@/lib/features/engine';
-import { enqueue } from '@/lib/jobs';
+import { enqueue, isJobWaiting } from '@/lib/jobs';
 import { logger } from '@/lib/logger';
 import { notify } from '@/lib/notifications';
 import {
@@ -70,8 +71,8 @@ async function callerFor(cls: Cls, orgMaxTier: string | null): Promise<AiCaller>
 }
 
 /** Map step for long transcripts: notes, topics and moments per chunk. */
-async function chunkNotes(cls: Cls, caller: AiCaller, system: string, segments: ChunkSegment[]) {
-  const chunks = chunkTranscript(segments);
+async function chunkNotes(cls: Cls, caller: AiCaller, system: string, segments: ChunkSegment[], maxChars: number) {
+  const chunks = chunkTranscript(segments, { maxChars: Math.min(48_000, maxChars) });
   const notes: string[] = [];
   for (const chunk of chunks) {
     const res = await ai.generateObject({
@@ -92,15 +93,25 @@ async function chunkNotes(cls: Cls, caller: AiCaller, system: string, segments: 
       ...o.moments.map((m) => `- moment at ${Math.round(m.atSec)}s: ${m.title}: ${m.text}`),
     );
   }
-  return notes.join('\n');
+  return fitNotes(notes, maxChars);
+}
+
+/** Notes of a long class for a small model: every part gives up its last points until all of them fit. */
+export function fitNotes(notes: readonly string[], maxChars: number): string {
+  const parts = notes.join('\n').split(/\n(?=Part \d+ \()/);
+  const share = Math.floor(maxChars / parts.length);
+  const total = parts.reduce((n, p) => n + p.length + 1, 0);
+  if (total <= maxChars) return parts.join('\n');
+  return parts.map((p) => (p.length <= share ? p : p.slice(0, share).replace(/\n[^\n]*$/, ''))).join('\n');
 }
 
 /** Transcript text for a prompt: the full transcript, or chunk notes when it is too long. */
 async function transcriptForPrompt(cls: Cls, caller: AiCaller, system: string, segments: ChunkSegment[]) {
-  if (transcriptLength(segments) <= DIRECT_LIMIT_CHARS) {
+  const limit = await inputCharsFor(caller.teacherId ?? caller.userId, DIRECT_LIMIT_CHARS);
+  if (transcriptLength(segments) <= limit) {
     return { kind: 'transcript' as const, text: segments.map(formatLine).join('\n') };
   }
-  return { kind: 'notes' as const, text: await chunkNotes(cls, caller, system, segments) };
+  return { kind: 'notes' as const, text: await chunkNotes(cls, caller, system, segments, limit) };
 }
 
 /** Cleans AI topics: sorted, inside the recording, no overlaps, no zero-length parts. */
@@ -196,6 +207,10 @@ async function markFailed(classId: string, message: string) {
 export async function generateSummary(classId: string, section: GenerateSection, requestedBy: string | null) {
   const cls = await loadClass(classId);
   if (!cls) return { skipped: 'class_missing' };
+  if (!(await isFeatureEnabledFor({ teacherId: cls.teacherId, orgId: cls.orgId }, 'summaries'))) {
+    await markFailed(cls.id, 'AI summaries were turned off before this was written.');
+    return { skipped: 'feature_off' };
+  }
   const transcript = await transcriptOf(cls);
   if (!transcript || transcript.segments.length === 0) {
     await markFailed(cls.id, 'There is no transcript to summarise.');
@@ -238,6 +253,7 @@ export async function generateSummary(classId: string, section: GenerateSection,
     await writeSummary(cls, res.object, mode, given, transcript.durationSec, { model: res.model, tier: caller.aiTier.key }, requestedBy);
     return { ok: true, topics: res.object.topics.length };
   } catch (error) {
+    if (isJobWaiting(error)) throw error; // the teacher's computer is working on it
     const message = error instanceof AppError ? error.message : 'The AI could not write the summary.';
     logger.warn({ classId, section, err: message }, 'summaries: generation failed');
     await markFailed(cls.id, message);
@@ -377,7 +393,9 @@ async function regenerateTldr(cls: Cls, caller: AiCaller, system: string, topics
 async function regenerateTopic(cls: Cls, caller: AiCaller, system: string, segments: ChunkSegment[], topicId: string, requestedBy: string | null) {
   const topic = (await topicsOf(cls.id)).find((t) => t.id === topicId);
   if (!topic) throw new AppError('NOT_FOUND', { message: 'Topic not found.', retryable: false });
-  const lines = segments.filter((s) => s.startSec >= topic.startSec - 5 && s.startSec < topic.endSec + 5);
+  const part = segments.filter((s) => s.startSec >= topic.startSec - 5 && s.startSec < topic.endSec + 5);
+  const limit = await inputCharsFor(caller.teacherId ?? caller.userId, DIRECT_LIMIT_CHARS);
+  const lines = chunkTranscript(part, { maxChars: limit })[0]?.text ?? '';
   devFixture<z.infer<typeof topicSummarySchema>>('summaries.topic_summary', () => {
     const d = draftSummary(segments, [topic], null).topics[0];
     if (!d) throw new Error('no draft');
@@ -391,7 +409,7 @@ async function regenerateTopic(cls: Cls, caller: AiCaller, system: string, segme
     system,
     schema: topicSummarySchema,
     schemaName: 'topic_summary',
-    prompt: `Rewrite the summary of the topic "${topic.title}" (${Math.round(topic.startSec)}s–${Math.round(topic.endSec)}s) of the class "${cls.title}". Keep the title and times.\n\nTranscript of this part:\n${lines.map(formatLine).join('\n')}`,
+    prompt: `Rewrite the summary of the topic "${topic.title}" (${Math.round(topic.startSec)}s–${Math.round(topic.endSec)}s) of the class "${cls.title}". Keep the title and times.\n\nTranscript of this part:\n${lines}`,
   });
   const summary = await summaryOf(cls.id);
   await saveVersion(cls, 'regenerated', requestedBy);

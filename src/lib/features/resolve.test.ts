@@ -89,6 +89,22 @@ describe('resolveFeatures — single feature, every switch combination', () => {
   }
 });
 
+describe('resolveFeatures — AI features', () => {
+  it('says the institute blocks one, not that it needs an AI', () => {
+    const blocked = (ownAi: boolean) =>
+      resolveFeatures(
+        input({
+          org: { id: 'org_x', type: 'institute' },
+          platform: { ...ALL_ON, summaries: { status: 'off', betaUserIds: [], betaOrgIds: [] } },
+          institutePolicy: { summaries: false },
+          ownAi,
+        }),
+      ).states.summaries.reason;
+    expect(blocked(false)).toBe('institute_blocked');
+    expect(blocked(true)).toBe('institute_blocked');
+  });
+});
+
 describe('resolveFeatures — dependencies', () => {
   it('turns off dependants when a dependency is off at platform level', () => {
     const r = resolveFeatures(

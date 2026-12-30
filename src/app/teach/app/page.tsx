@@ -1,8 +1,6 @@
-import type { Metadata } from 'next';
-import { DesktopPage } from '@/features/recording/components/desktop-page';
+import { redirect } from 'next/navigation';
 
-export const metadata: Metadata = { title: 'Desktop app' };
-
-export default function Page() {
-  return <DesktopPage />;
+/** The old "Desktop app" page. Its parts are in Settings and on Recordings now; links to it keep working. */
+export default function Page(): never {
+  redirect('/teach/settings?section=app');
 }

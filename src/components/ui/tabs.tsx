@@ -85,6 +85,10 @@ export function TabsList({ className, children, ...props }: ComponentProps<typeo
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
+    // Opened by a link on a narrow screen: the chosen tab may be out of sight.
+    const active = el.querySelector<HTMLElement>('[data-state="active"]');
+    const [tab, list] = [active?.getBoundingClientRect(), el.getBoundingClientRect()];
+    if (tab && tab.right > list.right) el.scrollLeft += tab.left - list.left - (list.width - tab.width) / 2;
     measure();
     if (typeof ResizeObserver === "undefined") return;
     const ro = new ResizeObserver(measure);

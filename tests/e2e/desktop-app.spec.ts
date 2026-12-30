@@ -11,11 +11,13 @@ interface ModelFile {
 }
 const MODELS = JSON.parse(readFileSync('desktop/models.json', 'utf8')) as ModelFile[];
 
-function fakeApp({ models, site }: { models: ModelFile[]; site: string }) {
+const AI_IDS = (JSON.parse(readFileSync('desktop/llms.json', 'utf8')) as { models: { id: string; size: number }[] }).models;
+
+function fakeApp({ models, llms, site }: { models: ModelFile[]; llms: typeof AI_IDS; site: string }) {
   const state = {
     version: '1.0.0',
     os: 'windows',
-    hardware: { cpu: 'Intel Core i3', cores: 4, ramGb: 7.8 },
+    hardware: { cpu: 'Intel Core i5', cores: 8, realCores: 4, appleChip: false, ramGb: 7.8 },
     freeDiskBytes: 42e9,
     models: models.map((m, i) => ({
       ...m,
@@ -51,6 +53,14 @@ function fakeApp({ models, site }: { models: ModelFile[]; site: string }) {
         finishedAt: 1,
       },
     ],
+    ai: {
+      supported: true,
+      models: llms.map((m) => ({ id: m.id, sizeBytes: m.size, doneBytes: 0, status: 'none', message: null })),
+      ollama: { version: '0.32.0', newEnough: true, models: [{ name: 'my-model:latest', sizeBytes: 5e9 }] },
+      chosen: null,
+      starting: false,
+      working: false,
+    },
     settings: { autoTranscribe: true, language: 'auto', autoUpdate: true },
     signedIn: true,
     online: true,
@@ -80,7 +90,7 @@ function fakeApp({ models, site }: { models: ModelFile[]; site: string }) {
     },
   });
 }
-const inApp = (page: Page) => page.addInitScript(fakeApp, { models: MODELS, site: 'http://localhost' });
+const inApp = (page: Page) => page.addInitScript(fakeApp, { models: MODELS, llms: AI_IDS, site: 'http://localhost' });
 const calls = (page: Page) =>
   page.evaluate(() => (window as unknown as { calls: [string, unknown][] }).calls);
 
@@ -104,32 +114,15 @@ test('download page recognises the computer', async ({ browser, baseURL }) => {
   }
 });
 
-test('teacher runs the app page inside the app', async ({ browser }) => {
-  const page = await asUser(browser, ACCOUNTS.elena);
-  await inApp(page);
-  await page.goto('/teach/app');
-  await expect(page.getByTestId('app-updates')).toContainText('Version 1.1.0 is ready');
-  await expect(page.getByTestId('model-core')).toContainText('Runs well on this computer');
-  await expect(page.locator('main')).not.toContainText(/nemotron|parakeet|whisper|nvidia/i);
-
-  const algebra = page.getByTestId('app-job').filter({ hasText: 'Algebra' });
-  await algebra.getByRole('button', { name: 'Pause' }).click();
-  await expect(algebra.getByText('Paused at 40%')).toBeVisible();
-  await page.getByRole('button', { name: 'Take Optics off the list' }).click();
-  await expect(page.getByText('That recording isn’t on the list any more.')).toBeVisible();
-
-  await page.getByTestId('model-lite').getByRole('button', { name: 'Download' }).click();
-  await expect(page.getByTestId('model-lite')).toContainText('50 MB of 161 MB');
-  await page.getByRole('switch', { name: /Update the app by itself/ }).click();
-  await expect(page.getByRole('switch', { name: /Update the app by itself/ })).not.toBeChecked();
-  await page.getByRole('button', { name: 'Restart and update' }).click();
-  expect((await calls(page)).at(-1)).toEqual(['update_action', { action: 'install' }]);
-
+async function expectAccessible(page: Page) {
   for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme });
     // Colours fade when the scheme changes: measure them once they are there.
     await page.waitForTimeout(50);
-    await page.waitForFunction(() => document.getAnimations().every((x) => !(x instanceof CSSTransition)));
+    // On a timer: an idle page may draw no next frame to check on.
+    await page.waitForFunction(() => document.getAnimations().every((x) => !(x instanceof CSSTransition)), undefined, {
+      polling: 100,
+    });
     const { violations } = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
       .analyze();
@@ -141,17 +134,74 @@ test('teacher runs the app page inside the app', async ({ browser }) => {
   }
   await page.setViewportSize({ width: 360, height: 740 });
   await expectNoHorizontalScroll(page);
+  await page.setViewportSize({ width: 1280, height: 800 });
+}
+
+test('inside the app: transcripts on Recordings, models and updates in Settings', async ({ browser }) => {
+  const page = await asUser(browser, ACCOUNTS.elena);
+  await inApp(page);
+  await page.goto('/teach/recordings');
+  const algebra = page.getByTestId('app-job').filter({ hasText: 'Algebra' });
+  await algebra.getByRole('button', { name: 'Pause' }).click();
+  await expect(algebra.getByText('Paused at 40%')).toBeVisible();
+  await page.getByRole('button', { name: 'Stop making a transcript of Optics' }).click();
+  await expect(page.getByText('That recording isn’t on the list any more.')).toBeVisible();
+  await expectAccessible(page);
+
+  await page.getByRole('link', { name: 'Speech model' }).click();
+  await expect(page.getByTestId('model-core')).toContainText('Runs well on this computer');
+  await expect(page.locator('main')).not.toContainText(/nemotron|parakeet|whisper|nvidia/i);
+  await page.getByTestId('model-lite').getByRole('button', { name: 'Download' }).click();
+  await expect(page.getByTestId('model-lite')).toContainText('50 MB of 161 MB');
+  await expectAccessible(page);
+
+  await page.goto('/teach/app'); // the old address
+  await expect(page.getByTestId('app-updates')).toContainText('Version 1.1.0 is ready');
+  await page.getByRole('switch', { name: /Update the app by itself/ }).click();
+  await expect(page.getByRole('switch', { name: /Update the app by itself/ })).not.toBeChecked();
+  await page.getByRole('button', { name: 'Restart and update' }).click();
+  expect((await calls(page)).filter(([c]) => c !== 'ai_wake').at(-1)).toEqual(['update_action', { action: 'install' }]);
+  await expectAccessible(page);
 });
 
-test('in a browser the app page offers the download, and app sign-in needs a full link', async ({
-  browser,
-}) => {
+test('inside the app: AI models that suit this computer, and Ollama', async ({ browser }) => {
   const page = await asUser(browser, ACCOUNTS.elena);
-  await page.goto('/teach/app');
-  await expect(page.locator('main').getByRole('link', { name: /Download Debrief/ })).toHaveAttribute(
-    'href',
-    '/download',
-  );
+  await inApp(page);
+  await page.goto('/teach/settings?section=ai');
+  const local = page.getByTestId('local-ai');
+  await expect(local).toContainText('We suggest Debrief AI Quick');
+  await expect(page.getByTestId('model-ai-max').getByRole('button', { name: 'Download' })).toBeDisabled();
+  await expect(page.locator('main')).not.toContainText(/gemma|qwen/i);
+  await page.getByTestId('model-ai-quick').getByRole('button', { name: 'Download' }).click();
+  await page.getByRole('button', { name: 'Use my-model:latest' }).click();
+  expect((await calls(page)).filter(([c]) => c === 'ai_action')).toEqual([
+    ['ai_action', { runtime: 'builtin', id: 'ai-quick', action: 'download' }],
+    ['ai_action', { runtime: 'ollama', id: 'my-model:latest', action: 'use' }],
+  ]);
+  await page.getByText('Which model for which laptop?').click();
+  await expect(page.getByTestId('laptop-map')).toContainText('Best choice');
+  await expectAccessible(page);
+});
+
+test('in a browser: cloud AI can be connected, local AI and app settings lead to the app', async ({ browser }) => {
+  const page = await asUser(browser, ACCOUNTS.elena);
+  await page.goto('/teach/settings?section=ai');
+  await expect(page.locator('main').getByRole('link', { name: 'Get the desktop app' })).toHaveAttribute('href', '/download');
+  await page.getByRole('button', { name: 'Connect Google Gemini' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('link', { name: /Get a key/ })).toHaveAttribute('href', /aistudio\.google\.com/);
+  await expect(dialog.getByRole('button', { name: 'Connect' })).toBeDisabled();
+  await dialog.getByLabel(/Your key/).fill('has a space');
+  await dialog.getByRole('button', { name: 'Connect' }).click();
+  await expect(dialog.getByText('A key has no spaces. Copy it again.')).toBeVisible();
+  await expectAccessible(page);
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await page.goto('/teach/settings?section=app');
+  await expect(page.locator('main').getByRole('link', { name: /Download Debrief/ })).toHaveAttribute('href', '/download');
+});
+
+test('app sign-in needs a full link', async ({ browser }) => {
+  const page = await asUser(browser, ACCOUNTS.elena);
   await page.goto('/app-sign-in?c=short');
   await expect(page.getByText('This link isn’t complete.')).toBeVisible();
   await page.goto(`/app-sign-in?c=${'aB3'.repeat(14)}x`);

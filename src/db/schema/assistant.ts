@@ -30,6 +30,8 @@ export interface StoredToolCall {
   id: string;
   name: string;
   arguments: string;
+  /** What the company needs back with the call (see `AiToolCall.extra`). */
+  extra?: Record<string, unknown>;
 }
 
 export const assistantMessages = pgTable(

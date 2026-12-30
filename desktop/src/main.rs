@@ -17,6 +17,10 @@ fn main() {
         std::process::exit(worker::main(args.get(2).map_or("", String::as_str)));
     }
 
+    if args.get(1).map(String::as_str) == Some("--engine") {
+        std::process::exit(core::ai::keep_engine(&args[2..]));
+    }
+
     let app = tauri::Builder::default()
         // A second start brings the open window forward: two apps would fight over the queue.
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
@@ -32,6 +36,8 @@ fn main() {
             shell::app_state,
             shell::model_action,
             shell::job_action,
+            shell::ai_action,
+            shell::ai_wake,
             shell::transcribe,
             shell::check_recordings,
             shell::set_settings,

@@ -34,6 +34,8 @@ export interface NavItem {
   icon: IconName;
   /** How the shell decides the item is active. Default "prefix". */
   match?: 'exact' | 'prefix';
+  /** Other paths that belong to this item (e.g. its settings page). */
+  also?: readonly string[];
   /** Lower comes first. */
   order: number;
   /** Optional group heading in the sidebar ("Teach", "Content", …). */

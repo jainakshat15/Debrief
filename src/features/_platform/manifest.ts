@@ -89,10 +89,9 @@ export const manifest = {
     },
     {
       id: '_platform.ai',
-      label: 'AI quality',
-      needsAi: true,
+      label: 'AI',
       order: 30,
-      load: () => import('./ai-tier-settings.contribution'),
+      load: () => import('./ai-settings.contribution'),
     },
     {
       id: '_platform.context',
@@ -100,6 +99,12 @@ export const manifest = {
       needsAi: true,
       order: 35,
       load: () => import('./ai-context-settings.contribution'),
+    },
+    {
+      id: '_platform.app',
+      label: 'Desktop app',
+      order: 45,
+      load: () => import('./desktop-app-settings.contribution'),
     },
     {
       id: '_platform.workspaces',

@@ -4,6 +4,8 @@ fn main() {
         "app_state",
         "model_action",
         "job_action",
+        "ai_action",
+        "ai_wake",
         "transcribe",
         "check_recordings",
         "set_settings",

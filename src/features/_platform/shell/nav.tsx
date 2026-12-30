@@ -17,6 +17,7 @@ export function toShellNav(items: readonly NavItem[], replace: Record<string, st
       href,
       icon: item.icon,
       ...(item.match ? { match: item.match } : {}),
+      ...(item.also ? { also: item.also } : {}),
     };
     const label = item.group;
     const last = out.at(-1);

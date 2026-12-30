@@ -4,6 +4,7 @@ export * from './schema/auth';
 export * from './schema/orgs';
 export * from './schema/features';
 export * from './schema/ops';
+export * from './schema/ai';
 export * from './schema/batches';
 export * from './schema/syllabus';
 export * from './schema/classes';

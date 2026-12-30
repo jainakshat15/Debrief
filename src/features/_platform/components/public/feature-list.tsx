@@ -1,18 +1,19 @@
 import 'server-only';
 import NextLink from 'next/link';
 import { connection } from 'next/server';
-import { GraduationCap, Lock } from 'lucide-react';
+import { GraduationCap, Sparkles } from 'lucide-react';
 import { Badge, Button, Card, CardBody, CardHeader, EmptyState } from '@/components/ui';
 import { loadPlatformFeatures, platformAllows } from '@/lib/features';
-import { FEATURE_CATALOG, FEATURE_CATEGORIES, isComingSoon } from '@/lib/features/catalog';
+import { FEATURE_CATALOG, FEATURE_CATEGORIES, needsOwnAi } from '@/lib/features/catalog';
 import { FEATURE_KEYS } from '@/lib/features/keys';
+import { BySession, ButtonSkeleton } from './by-session';
 
-/** Public feature list: what is switched on for everyone, and the AI features that are coming soon. */
+/** Public feature list: what is switched on for everyone, and the AI features, which need the teacher's own AI. */
 export async function FeatureList() {
   await connection();
   const platform = await loadPlatformFeatures();
   const reason = (k: (typeof FEATURE_KEYS)[number]) => platformAllows(platform[k], '', null).reason;
-  const keys = FEATURE_KEYS.filter((k) => reason(k) === null || isComingSoon(k, reason(k)));
+  const keys = FEATURE_KEYS.filter((k) => reason(k) === null || needsOwnAi(k, reason(k)));
   if (!keys.some((k) => reason(k) === null)) {
     return (
       <EmptyState
@@ -28,13 +29,23 @@ export async function FeatureList() {
           <div className="grid gap-1">
             <p className="font-display text-h2">Free starter pack</p>
             <p className="max-w-[60ch] text-small text-ink-2">
-              Every feature below that isn’t marked “Coming soon”, plus your workspace, batches, invites and
-              student accounts.
+              Everything below, plus your workspace, batches, invites and student accounts. AI features run on
+              your own AI: free on your computer, or with a key from Google, OpenAI and others.
             </p>
           </div>
-          <Button asChild variant="primary" size="lg">
-            <NextLink href="/sign-up">Start as a teacher</NextLink>
-          </Button>
+          <BySession
+            fallback={<ButtonSkeleton size="lg" className="w-44" />}
+            signedOut={
+              <Button asChild variant="primary" size="lg">
+                <NextLink href="/sign-up">Start as a teacher</NextLink>
+              </Button>
+            }
+            signedIn={
+              <Button asChild variant="primary" size="lg">
+                <NextLink href="/continue">Open Debrief</NextLink>
+              </Button>
+            }
+          />
         </CardBody>
       </Card>
       {FEATURE_CATEGORIES.map((cat) => {
@@ -48,13 +59,13 @@ export async function FeatureList() {
             <div className="grid gap-3 md:grid-cols-2">
               {inCat.map((k) => {
                 const def = FEATURE_CATALOG[k];
-                const soon = reason(k) !== null;
+                const needsAi = reason(k) !== null;
                 return (
                   <Card key={k} data-feature={k}>
                     <CardHeader
                       title={def.name}
                       description={def.description}
-                      actions={soon ? <Badge icon={<Lock aria-hidden />}>Coming soon</Badge> : undefined}
+                      actions={needsAi ? <Badge icon={<Sparkles aria-hidden />}>With your own AI</Badge> : undefined}
                     />
                     {def.studentBenefit && (
                       <CardBody className="pt-0 text-small text-ink-2">

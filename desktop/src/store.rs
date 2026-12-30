@@ -85,6 +85,25 @@ pub struct Saved {
     pub jobs: Vec<Job>,
     /// Recordings the teacher took off the list: not added again by themselves.
     pub skipped: Vec<String>,
+    pub ai: AiSaved,
+}
+
+/// The AI that answers Debrief's questions on this computer.
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct AiSaved {
+    pub models: BTreeMap<String, ModelState>,
+    /// `builtin` or `ollama`.
+    pub runtime: String,
+    pub model: Option<String>,
+    pub chosen_at: u64,
+    /// Who chose it.
+    pub user: Option<String>,
+    /// Tried out, and Debrief knows about it.
+    pub connected: bool,
+    pub message: Option<String>,
+    pub tries: u32,
+    pub next_try: u64,
 }
 
 pub fn now() -> u64 {

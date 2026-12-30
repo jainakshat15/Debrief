@@ -9,7 +9,7 @@ import { validation } from '@/lib/errors';
 import { loadTeacherSelection, resolveEffectiveFeatures, validateTeacherSelection } from '@/lib/features';
 import type { FeatureKey } from '@/lib/features/keys';
 import type { FeatureResolution } from '@/lib/features/resolve';
-import { FEATURE_CATALOG } from '@/lib/features/catalog';
+import { FEATURE_CATALOG, needsOwnAi } from '@/lib/features/catalog';
 import { track } from '@/lib/usage';
 import { ensureTeacher, setTeacherFeatures } from '@/lib/tenancy';
 import { sweepAfterAccessChange } from './access-cleanup';
@@ -157,16 +157,22 @@ export async function saveFeatureSelection(
   requested: readonly FeatureKey[],
 ): Promise<FeatureSaveResult> {
   const before = await loadTeacherSelection(scope.userId);
-  const result = await validateTeacherSelection(scope, requested);
+  const resolution = await resolveEffectiveFeatures(scope);
+  // AI features chosen earlier wait for the teacher to connect an AI again; the picker can't tick or untick them.
+  const waitsForAi = (k: FeatureKey) => needsOwnAi(k, resolution.states[k].reason);
+  const result = await validateTeacherSelection(
+    scope,
+    requested.filter((k) => !(waitsForAi(k) && before.includes(k))),
+  );
   if (!result.ok) {
     const names = result.rejected.map((k) => FEATURE_CATALOG[k].name).join(', ');
     throw validation({ features: [`Not available to you: ${names}`] }, `Not available to you: ${names}`);
   }
   // Keep features the teacher had selected that are blocked only in this workspace (they pay per teacher, not
   // per workspace): an institute policy must not silently drop their personal selection.
-  const resolution = await resolveEffectiveFeatures(scope);
   const keptBlocked = before.filter(
-    (k) => !resolution.available.has(k) && resolution.states[k].reason === 'institute_blocked',
+    (k) =>
+      !resolution.available.has(k) && (resolution.states[k].reason === 'institute_blocked' || waitsForAi(k)),
   );
   const selection = [...new Set([...result.selection, ...keptBlocked])];
   await setTeacherFeatures(scope.userId, selection);

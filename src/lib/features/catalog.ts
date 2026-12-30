@@ -241,10 +241,10 @@ export function aiHelpersOn(features: ReadonlySet<FeatureKey>): boolean {
 }
 
 /**
- * Shown to teachers and visitors as locked, "Coming soon": an AI feature the admin hasn't switched on for them (off or
- * beta). Everything else that is off stays invisible. Only the name and description show; nothing of it works.
+ * An AI feature the platform doesn't run for this teacher (off or beta): it shows locked, "Needs AI", and works as soon
+ * as the teacher connects their own AI in Settings → AI. Everything else that is off stays invisible.
  */
-export function isComingSoon(key: FeatureKey, reason: string | null): boolean {
+export function needsOwnAi(key: FeatureKey, reason: string | null): boolean {
   return AI_FEATURES.includes(key) && (reason === 'platform_off' || reason === 'not_in_beta');
 }
 

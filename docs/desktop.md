@@ -2,7 +2,7 @@
 
 `desktop/` is the Debrief app for Windows, Mac and Linux. It is a small native window ([Tauri](https://tauri.app)) that
 shows the **live website**, so it looks and works exactly like it. On top of that it does what a web page can't: turn
-class recordings into text on the teacher's own computer, and update itself.
+class recordings into text and run AI on the teacher's own computer, and update itself.
 
 ## What needs which release
 
@@ -39,11 +39,13 @@ desktop/src/
   main.rs      start; `--transcribe` runs the worker instead of the window
   shell.rs     the window, what opens in the browser, the commands the website may call
   core.rs      the queue: get models, download a recording, transcribe, send the text
+  ai.rs        AI models: get them, run them (or use Ollama), answer Debrief's questions
   worker/      a separate process per recording: sound → pieces → text
   store.rs     what is remembered (state.json, written safely, with a backup)
   net.rs       downloads that continue, calls to Debrief
   updates.rs   new versions of the app
 desktop/models.json   the speech models: names, sizes, needs, checksums
+desktop/llms.json     the AI models and the engine that runs them
 ```
 
 - **Sign-in.** The window keeps the website's cookies; the background work uses the same ones. Google doesn't allow its
@@ -59,7 +61,14 @@ desktop/models.json   the speech models: names, sizes, needs, checksums
 - **Staying out of the way.** The worker runs at low priority, reads one piece per thread (at most half of the
   processor, 4 at most), and gives its memory back when it is done. If it crashes, the window doesn't.
 - **Model names.** We show our own names. The licences require naming the originals, which `/licences` and
-  `desktop/THIRD-PARTY.md` do. Change both when you change `models.json`.
+  `desktop/THIRD-PARTY.md` do. Change both when you change `models.json` or `llms.json`.
+- **AI.** Off until the teacher picks a model in Settings → AI. The engine (llama.cpp's `llama-server`) starts with the
+  first question on a free port, only reachable from this computer and with a one-time key, at low priority, and leaves
+  the memory after 5 idle minutes. It runs under `debrief --engine`, which ends it when the app is gone, even after a
+  crash. How questions get here: `docs/ai.md`. `cargo test -- --ignored` tries it with a real model (1.3 GB); GitHub does
+  that on every system before a release.
+- **Feels like an app.** `src/lib/desktop/app-feel.ts` and `html[data-app]` in `globals.css` (no bouncing, no pinch zoom,
+  no dragging of links and pictures) and `BROWSER_ARGS` in `shell.rs`. Ctrl +/- still zooms.
 
 Everything the app stores is in one folder: `%LOCALAPPDATA%\com.yourwingmanai.debrief` (Windows),
 `~/Library/Application Support/com.yourwingmanai.debrief` (Mac), `~/.local/share/com.yourwingmanai.debrief` (Linux).

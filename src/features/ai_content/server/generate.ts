@@ -6,7 +6,7 @@ import type { TeacherContext } from '@/lib/context';
 import { getDb, withTransaction } from '@/lib/db';
 import { conflict, featureDisabled, isAppError, notFound } from '@/lib/errors';
 import { isEnabled, isFeatureEnabledFor, requireFeature } from '@/lib/features';
-import { enqueue } from '@/lib/jobs';
+import { enqueue, isJobWaiting } from '@/lib/jobs';
 import { logger } from '@/lib/logger';
 import { track } from '@/lib/usage';
 import { levelOf, shiftLevel, type DifficultyChoice } from '@/features/difficulty';
@@ -31,7 +31,7 @@ import {
   type RegenerateQuestionInput,
   type StartGenerationInput,
 } from '../schemas';
-import { classMaterial, textMaterial, topicMaterial, topicNames, type SourceMaterial } from './source';
+import { classMaterial, fitMaterial, textMaterial, topicMaterial, topicNames, type SourceMaterial } from './source';
 
 const TYPE_LABEL: Record<GeneratableType, string> = {
   quiz: 'Quiz',
@@ -79,10 +79,21 @@ function questionRules(kinds: readonly string[]) {
   ].join(' ');
 }
 
+/** The material, cut to what the teacher's AI can read at once. */
 async function loadMaterial(
   orgId: string,
   teacherId: string,
-  req: Pick<GenerationRequest, 'source' | 'classId' | 'topicIds' | 'weights' | 'text'>,
+  req: MaterialRequest,
+): Promise<SourceMaterial> {
+  return fitMaterial(teacherId, await readMaterial(orgId, teacherId, req));
+}
+
+type MaterialRequest = Pick<GenerationRequest, 'source' | 'classId' | 'topicIds' | 'weights' | 'text'>;
+
+async function readMaterial(
+  orgId: string,
+  teacherId: string,
+  req: MaterialRequest,
 ): Promise<SourceMaterial> {
   if (req.source === 'class' && req.classId) {
     const m = await classMaterial(orgId, teacherId, req.classId);
@@ -361,6 +372,10 @@ export async function runGeneration(itemId: string, signal?: AbortSignal): Promi
     );
     return 'done';
   } catch (error) {
+    if (isJobWaiting(error)) {
+      await setGeneration(itemId, { progress: 40, message: 'Waiting for the AI on your computer' });
+      throw error;
+    }
     const message = isAppError(error) ? error.message : 'Something went wrong while writing. Try again.';
     logger.warn({ err: error, itemId }, 'ai_content: generation failed');
     await setGeneration(itemId, { state: 'failed', progress: 100, message: null, error: message, finishedAt: new Date().toISOString() });
@@ -411,7 +426,7 @@ export async function draftQuizQuestions(ctx: TeacherContext, raw: DraftQuestion
   const material = input.classId
     ? await loadMaterial(ctx.orgId, ctx.userId, { source: 'class', classId: input.classId, topicIds: input.topicIds, weights: input.weights, text: null })
     : input.topicIds.length
-      ? await topicMaterial(ctx.orgId, ctx.userId, input.topicIds, input.weights)
+      ? await fitMaterial(ctx.userId, await topicMaterial(ctx.orgId, ctx.userId, input.topicIds, input.weights))
       : null;
   if (!material) throw conflict('Pick at least one topic for the AI.');
   const difficultyOn = isEnabled(ctx, 'difficulty');

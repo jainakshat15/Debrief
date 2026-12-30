@@ -87,6 +87,32 @@ test('syllabus: edit the outline and import with AI', async ({ page }, info) => 
   await expect(page.getByRole('textbox', { name: /Chapter \d name/ }).last()).toHaveValue(new RegExp(`Narrative writing ${info.project.name}`));
 });
 
+test('planner: a slow connection does not wipe a new plan, and the old one can be opened again', async ({ page }) => {
+  await signIn(page, ELENA);
+  await page.goto('/teach/planner');
+  const plans = page.getByRole('list', { name: 'Your plans' }).getByRole('button', { name: /classes/ });
+  const existing = (await plans.count()) > 0;
+  if (existing) {
+    await plans.first().click();
+    await expect(page.getByLabel('Plan name')).not.toHaveValue('');
+  }
+  await page.route(/planner\?.*_rsc=/, async (route) => {
+    await new Promise((ok) => setTimeout(ok, 1500));
+    await route.continue().catch(() => undefined);
+  });
+  await page.getByRole('button', { name: 'New plan' }).first().click();
+  await expect(page).toHaveURL(/new=1/);
+  await page.getByRole('dialog', { name: 'Fill from chapter' }).getByRole('button', { name: 'Close' }).first().click();
+  await page.getByLabel('Plan name').fill('Typed at once');
+  await page.waitForTimeout(3000);
+  await expect(page.getByLabel('Plan name')).toHaveValue('Typed at once');
+  if (existing) {
+    await plans.first().click();
+    await expect(page.getByLabel('Plan name')).not.toHaveValue('Typed at once');
+    await expect(page).toHaveURL(/plan=/);
+  }
+});
+
 test('planner: fill from a chapter and schedule the plan', async ({ page }, info) => {
   await signIn(page, ELENA);
   await page.goto('/teach/planner');

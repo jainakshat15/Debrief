@@ -23,6 +23,7 @@ import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { chromium } from 'playwright';
+import { startFakeOllama } from '../support/fake-ollama.mjs';
 import { startFakeGoogle } from '../support/fake-google.mjs';
 import { compareLook } from './look.mjs';
 
@@ -53,6 +54,7 @@ async function until(what, fn, ms = 30_000) {
 }
 
 const google = await startFakeGoogle();
+const ollama = await startFakeOllama();
 const env = {
   ...process.env,
   NODE_ENV: 'production',
@@ -218,9 +220,39 @@ try {
   step(`signed in with code ${code}`);
   await shot(page, '3-dashboard');
 
+  if (ollama) {
+    // AI on this computer: choose a model, ask the assistant, turn it off again.
+    await page.goto(`${APP}/teach/settings?section=ai`);
+    await page.getByText(/We suggest Debrief AI/).waitFor();
+    await page.screenshot({ path: path.join(shots, '3-ai.png'), fullPage: true });
+    await page.getByRole('button', { name: 'Use test-model:latest' }).click({ timeout: 30_000 });
+    await page.getByText('AI is on').waitFor({ timeout: 60_000 });
+    await shot(page, '3-ai-on');
+    const started = performance.now();
+    const reply = await page.evaluate(async () => {
+      const res = await fetch('/api/assistant/stream', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ message: 'Hello' }),
+      });
+      return res.text();
+    });
+    assert.match(reply, /laptop/);
+    assert.match(reply, /नमस्ते/);
+    assert.doesNotMatch(reply, /"error"/);
+    const chat = ollama.asked.at(-1);
+    assert.equal(chat.model, 'test-model:latest');
+    assert.ok(chat.tools.length > 10 && chat.options.num_ctx === 16384);
+    step(`the assistant answered from this computer in ${((performance.now() - started) / 1000).toFixed(1)} s`);
+    await page.getByRole('button', { name: 'Turn off' }).click();
+    await page.getByText('AI is included for you').waitFor();
+    assert.equal((await state(page)).ai.chosen, null);
+    step('AI turned off');
+  } else step('SKIPPED the AI check: something else uses port 11434');
+
   if (!process.env.ONLY_LOOK) {
-    await page.goto(`${APP}/teach/app`);
-    await page.getByTestId('app-models').waitFor();
+    await page.goto(`${APP}/teach/recordings`);
+    await page.getByTestId('recordings').waitFor();
     const first = await state(page);
     assert.equal(first.models.find((m) => m.id === 'core').status, 'ready');
     await page.locator('[data-testid="app-job"][data-phase="transcribing"]').waitFor({ timeout: 60_000 });
@@ -287,8 +319,13 @@ try {
     step('the transcript is on the class page, with speakers');
 
     await page.goto(`${APP}/teach/recorder`);
-    await page.getByText('The recorder').first().waitFor();
+    await page.getByRole('heading', { name: 'Recorder settings' }).waitFor();
     await page.screenshot({ path: path.join(shots, '6-recorder.png'), fullPage: true });
+    for (const section of ['ai', 'transcripts', 'app']) {
+      await page.goto(`${APP}/teach/settings?section=${section}`);
+      await page.locator('main').getByText(/Your computer|Automatic updates/).first().waitFor();
+      await page.screenshot({ path: path.join(shots, `7-settings-${section}.png`), fullPage: true });
+    }
   }
 
   await compareLook({ page, site: APP, teacher, shots, step });
@@ -305,6 +342,7 @@ try {
   if (app) await stop(app).catch(() => {});
   if (server) await stop(server).catch(() => {});
   await google.close();
+  await ollama?.close();
   await sleep(1000);
   try {
     rmSync(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 });

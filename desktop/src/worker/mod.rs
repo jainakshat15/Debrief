@@ -181,13 +181,13 @@ pub fn main(task: &str) -> i32 {
 }
 
 #[cfg(windows)]
-fn lower_priority() {
+pub fn lower_priority() {
     use windows_sys::Win32::System::Threading::{GetCurrentProcess, SetPriorityClass, BELOW_NORMAL_PRIORITY_CLASS};
     // Safety: changes only this process.
     unsafe { SetPriorityClass(GetCurrentProcess(), BELOW_NORMAL_PRIORITY_CLASS) };
 }
 #[cfg(unix)]
-fn lower_priority() {
+pub fn lower_priority() {
     // Safety: changes only this process.
     unsafe { libc::nice(10) };
 }

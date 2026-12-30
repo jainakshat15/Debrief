@@ -48,7 +48,7 @@ Demo accounts after `npm run db:seed` are listed in `docs/runbook.md`.
 - **Gate every feature everywhere** (nav, pages, actions, routes, jobs, webhooks, notifications, assistant tools,
   cross-feature widgets). Use `defineAction({ feature })`, `defineRoute({ feature })`, `defineJob({ feature })`,
   `requireFeature()`, `<FeatureGate>`. A feature that is off must leave no visible trace and no working endpoint
-  (only AI features that are off show as a locked "Coming soon" card: `isComingSoon`).
+  (only AI features show as a locked "Needs AI" card until the teacher connects an AI: `needsOwnAi`).
 - **Never write a bare server action, route handler or job** — use the wrappers in `src/lib/actions`, `src/lib/routes`,
   `src/lib/jobs`. They handle auth, tenancy, feature checks, validation and error mapping.
 - **Tenant scoping**: every query filters by `orgId`; check the viewer can see the row (teacher owns / student enrolled).

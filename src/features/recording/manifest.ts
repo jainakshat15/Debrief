@@ -6,19 +6,12 @@ export const manifest = {
   nav: {
     teacher: [
       {
-        id: 'recording.recorder',
-        label: 'Class recorder',
-        href: '/teach/recorder',
+        id: 'recording.recordings',
+        label: 'Recordings',
+        href: '/teach/recordings',
+        also: ['/teach/recorder'],
         icon: 'Video',
         order: 22,
-        group: 'Teach',
-      },
-      {
-        id: 'recording.app',
-        label: 'Desktop app',
-        href: '/teach/app',
-        icon: 'Laptop',
-        order: 23,
         group: 'Teach',
       },
     ],
@@ -37,6 +30,14 @@ export const manifest = {
       order: 55,
       audience: 'student',
       component: () => import('./recording-tab.contribution'),
+    },
+  ],
+  settingsSections: [
+    {
+      id: 'recording.transcripts',
+      label: 'Transcripts',
+      order: 32,
+      load: () => import('./transcript-settings.contribution'),
     },
   ],
   classesHeaderActions: [

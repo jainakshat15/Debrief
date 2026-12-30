@@ -5,7 +5,7 @@ import { prepareTurn, runTurn } from '@/features/assistant/server/runtime';
 import { defineRoute } from '@/lib/routes';
 
 /** A turn can run a few model calls and tools; stop well before typical function limits. */
-export const maxDuration = 60;
+export const maxDuration = 300;
 
 /**
  * Streams one assistant turn as Server-Sent Events (event types in docs/features/assistant.md).
@@ -19,8 +19,10 @@ export const POST = defineRoute({
   maxBodyBytes: 32 * 1024,
   handler: async ({ ctx, body, request }) => {
     const thread = await prepareTurn(ctx, body);
+    // Say so ourselves before the host ends the request.
+    const signal = AbortSignal.any([request.signal, AbortSignal.timeout(285_000)]);
     const encoder = new TextEncoder();
-    const sse = runTurn(ctx, thread, body, { signal: request.signal }).pipeThrough(
+    const sse = runTurn(ctx, thread, body, { signal }).pipeThrough(
       new TransformStream<AssistantStreamEvent, Uint8Array>({
         transform(event, controller) {
           controller.enqueue(encoder.encode(encodeSSE(event)));

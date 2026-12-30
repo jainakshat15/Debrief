@@ -9,6 +9,7 @@ import {
   topics,
   transcriptSegments,
 } from '@/db/schema';
+import { inputCharsFor } from '@/lib/ai/connections';
 import { getDb, type Db } from '@/lib/db';
 import { featureDisabled, notFound } from '@/lib/errors';
 import { isFeatureEnabledFor } from '@/lib/features/engine';
@@ -193,4 +194,10 @@ export function textMaterial(text: string): SourceMaterial {
   const t = text.trim().slice(0, TEXT_CHARS);
   const firstLine = t.split('\n')[0]?.slice(0, 60) ?? 'Pasted text';
   return { label: firstLine, text: `Material from the teacher:\n${t}`, topics: [] };
+}
+
+/** The material, cut to what the teacher's AI can read at once (a model on their computer reads less). */
+export async function fitMaterial(teacherId: string, material: SourceMaterial): Promise<SourceMaterial> {
+  const limit = await inputCharsFor(teacherId, Infinity);
+  return material.text.length > limit ? { ...material, text: material.text.slice(0, limit) } : material;
 }

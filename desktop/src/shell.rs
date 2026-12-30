@@ -15,6 +15,11 @@ use tauri_plugin_opener::OpenerExt;
 
 const MAIN: &str = "main";
 
+/// Windows: an app doesn't bounce at the end of a page, zoom with two fingers or go back on a swipe. Setting this
+/// replaces wry's own arguments, so its three switched-off features are repeated here.
+const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,ElasticOverscroll \
+     --disable-pinch --overscroll-history-navigation=0";
+
 /// The website. Only test builds (`--features dev-site`) can be pointed somewhere else.
 pub fn site() -> String {
     #[cfg(feature = "dev-site")]
@@ -89,6 +94,7 @@ pub fn open_window(app: &AppHandle) -> tauri::Result<()> {
         .prevent_overflow() // small screens: never taller or wider than the free area
         .center()
         .zoom_hotkeys_enabled(true)
+        .additional_browser_args(BROWSER_ARGS)
         .disable_drag_drop_handler() // the website has its own drag and drop
         .initialization_script(format!("window.debriefApp = Object.freeze({about});"))
         .on_navigation(move |url| stays_here(&nav, url))
@@ -156,6 +162,16 @@ pub fn model_action(core: State<'_, Arc<Core>>, id: String, action: String) -> R
 #[tauri::command(async)]
 pub fn job_action(core: State<'_, Arc<Core>>, id: String, action: String) -> Result<(), String> {
     core.job_action(&id, &action)
+}
+
+#[tauri::command(async)]
+pub fn ai_action(core: State<'_, Arc<Core>>, runtime: String, id: String, action: String) -> Result<(), String> {
+    core.ai_action(&runtime, &id, &action)
+}
+
+#[tauri::command(async)]
+pub fn ai_wake(core: State<'_, Arc<Core>>) {
+    core.ai_wake();
 }
 
 #[tauri::command(async)]

@@ -1,10 +1,11 @@
-import { FEATURE_CATALOG, withDependencies } from './catalog';
+import { AI_FEATURES, FEATURE_CATALOG, withDependencies } from './catalog';
 import { FEATURE_KEYS, type FeatureKey, type FeatureStatus } from './keys';
 
 /**
  * Pure entitlement core (no I/O). A feature is effective for a teacher in a workspace when:
  *
- *   platform allows it (status `on`, or `beta` with the teacher or workspace allow-listed)
+ *   platform allows it (status `on`, or `beta` with the teacher or workspace allow-listed), or it is an AI feature and
+ *   the teacher connected their own AI (`ownAi`)
  *   && (workspace is personal || the institute policy doesn't block it)
  *   && the teacher selected it
  *   && every dependency is effective too.
@@ -24,6 +25,8 @@ export interface FeatureResolutionInput {
   platform: Partial<Record<FeatureKey, PlatformFeatureState>>;
   /** Institute policy: missing key = allowed. Ignored for personal workspaces. */
   institutePolicy: Partial<Record<FeatureKey, boolean>>;
+  /** The teacher connected their own AI: AI features don't need the platform's. */
+  ownAi?: boolean;
   /** The teacher's selection. */
   selection: Iterable<FeatureKey>;
 }
@@ -92,7 +95,10 @@ export function resolveFeatures(input: FeatureResolutionInput): FeatureResolutio
 
   for (const key of FEATURE_TOPO_ORDER) {
     const deps = FEATURE_CATALOG[key].dependsOn;
-    const platform = platformAllows(input.platform[key], input.userId, input.org?.id ?? null);
+    const platform =
+      input.ownAi && AI_FEATURES.includes(key)
+        ? { allowed: true, reason: null }
+        : platformAllows(input.platform[key], input.userId, input.org?.id ?? null);
     const instituteBlocked = input.org?.type === 'institute' && input.institutePolicy[key] === false;
     const unavailableDeps = deps.filter((d) => !available.has(d));
     const isAvailable = platform.allowed && !instituteBlocked && unavailableDeps.length === 0;
@@ -101,7 +107,9 @@ export function resolveFeatures(input: FeatureResolutionInput): FeatureResolutio
     const selected = selection.has(key);
     const offDeps = deps.filter((d) => !effective.has(d));
     let reason: FeatureBlockReason | null = null;
-    if (!platform.allowed) reason = platform.reason;
+    // Connecting an AI wouldn't help here: say who blocks it.
+    if (instituteBlocked && AI_FEATURES.includes(key)) reason = 'institute_blocked';
+    else if (!platform.allowed) reason = platform.reason;
     else if (instituteBlocked) reason = 'institute_blocked';
     else if (unavailableDeps.length) reason = 'dependency_unavailable';
     else if (!selected) reason = 'not_selected';

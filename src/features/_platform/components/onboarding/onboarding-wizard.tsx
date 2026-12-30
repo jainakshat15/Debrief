@@ -303,7 +303,7 @@ function AiStep({
       <AiTierPicker tiers={tiers} value={tier} onChange={setTier} capLabel={cap?.label} capRank={cap?.rank} />
       <p className="text-small text-ink-3">
         <Sparkles aria-hidden className="mr-1 inline size-4" />
-        You can switch tiers any time in Settings → AI quality. Content you already made stays as it is.
+        You can switch tiers any time in Settings → AI. Content you already made stays as it is.
       </p>
       <StepActions
         onBack={onBack}

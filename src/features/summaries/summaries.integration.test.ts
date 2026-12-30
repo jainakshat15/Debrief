@@ -174,6 +174,25 @@ describe('gating and tenancy', () => {
     expect(await getDb().select().from(classTopics).where(eq(classTopics.classId, cls.id))).toHaveLength(0);
   });
 
+  it('does not stay "being written" when summaries are turned off before the job runs', async () => {
+    const { cls, teacher } = await processedClass();
+    actAs(teacher.user, { workspace: teacher.orgId });
+    const res = await submitReviewAction({
+      classId: cls.id,
+      mode: 'auto',
+      topics: [],
+      notes: '',
+      sections: { summary: true, recording: true, todos: true, content: false, qa: true },
+      contentTypes: [],
+      difficulty: 'mixed',
+    });
+    expect(res.ok).toBe(true);
+    await setTeacherFeatures(teacher.user.id, ALL_RECORDING_FEATURES.filter((k) => k !== 'summaries'));
+    await drainAll();
+    const [row] = await getDb().select().from(classSummaries).where(eq(classSummaries.classId, cls.id));
+    expect(row).toMatchObject({ status: 'failed', generatingSection: null });
+  });
+
   it('is blocked when the platform switch is off', async () => {
     const { cls, teacher } = await processedClass();
     await platformOn(['summaries'], 'off');

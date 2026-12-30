@@ -169,7 +169,8 @@ No long-running processes: background jobs are drained by Vercel Cron hitting `/
    `RECALL_WEBHOOK_SECRET`.
    Leave `JOBS_INLINE` unset (true on Vercel). Never use `local-fs` storage or PGlite on Vercel (no writable disk).
 4. Apply migrations before each deploy — from CI or locally. On a new database this also switches on the free features;
-   AI features stay off and show as "Coming soon" until an admin turns them on (Admin → Features):
+   AI features stay off for the platform; each teacher switches them on by connecting their own AI (Settings → AI). Turning
+   them on in Admin → Features gives everyone AI at our cost:
    `DATABASE_URL=<production url> npm run db:migrate`.
 5. Jobs: emails and other work run right after the request that queued them. Class reminders and retries wait for the next
    signed-in request, and `vercel.json` runs `/api/cron/jobs` once a day (18:30–19:30 IST), the most the **Hobby** plan

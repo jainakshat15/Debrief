@@ -1,11 +1,11 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { Check, GraduationCap, Info, Lock } from 'lucide-react';
-import { Badge, Card, CardBody, CardHeader, Checkbox, InfoTip, Separator } from '@/components/ui';
+import { Check, GraduationCap, Info, Lock, Sparkles } from 'lucide-react';
+import { Badge, Card, CardBody, CardHeader, Checkbox, InfoTip, Link, Separator } from '@/components/ui';
 import { cn } from '@/components/ui/cn';
 import { priceFor, SHOW_PRICES, starterPack, type PricingSettings } from '@/lib/billing/pricing';
-import { FEATURE_CATALOG, FEATURE_CATEGORIES, isComingSoon, withDependencies } from '@/lib/features/catalog';
+import { FEATURE_CATALOG, FEATURE_CATEGORIES, needsOwnAi, withDependencies } from '@/lib/features/catalog';
 import { FEATURE_KEYS, type FeatureKey } from '@/lib/features/keys';
 import { dependantsToDeselect } from '@/lib/features/resolve';
 import { formatINR, formatMonthly } from '@/lib/money';
@@ -27,11 +27,11 @@ function names(keys: readonly FeatureKey[]): string {
   return list.length < 2 ? (list[0] ?? '') : `${list.slice(0, -1).join(', ')} and ${list.at(-1)}`;
 }
 
-/** Features the teacher can see: platform-enabled ones, and locked ones (blocked by the institute, coming soon). */
+/** Features the teacher can see: platform-enabled ones, and locked ones (blocked by the institute, needs AI). */
 export function visibleFeatures(data: FeaturePickerData): FeatureKey[] {
   return FEATURE_KEYS.filter((k) => {
     const s = data.resolution.states[k];
-    return s.available || s.reason === 'institute_blocked' || s.reason === 'dependency_unavailable' || isComingSoon(k, s.reason);
+    return s.available || s.reason === 'institute_blocked' || s.reason === 'dependency_unavailable' || needsOwnAi(k, s.reason);
   });
 }
 
@@ -121,7 +121,7 @@ export function FeaturePicker({ data, state, onToggle, disabled, twoColumn = fal
                 const def = FEATURE_CATALOG[key];
                 const st = data.resolution.states[key];
                 const locked = !st.available;
-                const soon = isComingSoon(key, st.reason);
+                const needsAi = needsOwnAi(key, st.reason);
                 const on = selected.has(key);
                 const price = settings.prices[key] ?? def.defaultPricePaise;
                 const id = `feature-${key}`;
@@ -151,8 +151,8 @@ export function FeaturePicker({ data, state, onToggle, disabled, twoColumn = fal
                       >
                         <span className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
                           <span className="font-semibold text-ink">{def.name}</span>
-                          {soon ? (
-                            <Badge icon={<Lock aria-hidden />}>Coming soon</Badge>
+                          {needsAi ? (
+                            <Badge icon={<Lock aria-hidden />}>Needs AI</Badge>
                           ) : (
                             SHOW_PRICES && (
                               <span className="text-small text-ink-2 tabular">
@@ -176,13 +176,21 @@ export function FeaturePicker({ data, state, onToggle, disabled, twoColumn = fal
                           </span>
                         </span>
                       )}
-                      {def.dependsOn.length > 0 && !soon && (
+                      {def.dependsOn.length > 0 && !needsAi && (
                         <span className="flex items-start gap-1.5">
                           <Info aria-hidden className="mt-px size-3.5 shrink-0" />
                           <span>Needs {names(def.dependsOn)} (turned on with it)</span>
                         </span>
                       )}
-                      {locked && !soon && (
+                      {needsAi && (
+                        <span className="flex items-start gap-1.5">
+                          <Sparkles aria-hidden className="mt-px size-3.5 shrink-0" />
+                          <span>
+                            <Link href="/teach/settings?section=ai">Set up AI</Link> to use this. There is a free way.
+                          </span>
+                        </span>
+                      )}
+                      {locked && !needsAi && (
                         <span className="flex items-start gap-1.5 text-warning">
                           <Lock aria-hidden className="mt-px size-3.5 shrink-0" />
                           <span>{REASON_COPY[st.reason ?? ''] ?? 'Not available right now.'}</span>

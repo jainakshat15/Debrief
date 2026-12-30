@@ -125,6 +125,11 @@ export function runDueJobsOnActivity(now = Date.now()): void {
   kickInline(new Date());
 }
 
+/** Something a job was waiting for has arrived: run it now instead of at the next activity. */
+export function runDueJobsNow(): void {
+  kickInline(new Date());
+}
+
 /** In inline mode, runs due jobs after the current response (or soon, outside a request). */
 function kickInline(runAt: Date): void {
   const drain = globalForJobs.__debriefInlineDrain;

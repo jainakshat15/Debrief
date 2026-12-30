@@ -37,6 +37,8 @@ export const jobs = pgTable(
     feature: text(),
     orgId: text().references(() => organizations.id, { onDelete: 'cascade' }),
     teacherId: text().references(() => users.id, { onDelete: 'set null' }),
+    /** Waits for this answer of a model on the teacher's computer (`ai_local_requests.id`); it wakes the job. */
+    waitingFor: text(),
     lockedAt: tstz(),
     lockedBy: text(),
     lastError: text(),
@@ -52,6 +54,9 @@ export const jobs = pgTable(
     index('jobs_running_idx')
       .on(t.lockedAt)
       .where(sql`${t.status} = 'running'`),
+    index('jobs_waiting_idx')
+      .on(t.waitingFor)
+      .where(sql`${t.waitingFor} is not null`),
     index('jobs_name_status_idx').on(t.name, t.status),
     index('jobs_org_idx').on(t.orgId),
     // Admin console: failed/dead jobs, newest first.

@@ -47,7 +47,8 @@ export interface AppSettings {
 export interface AppState {
   version: string;
   os: DesktopApp['os'];
-  hardware: { cpu: string; cores: number; ramGb: number };
+  /** `realCores` and `appleChip`: from version 1.1.0. */
+  hardware: { cpu: string; cores: number; ramGb: number; realCores?: number; appleChip?: boolean };
   freeDiskBytes: number | null;
   models: AppModel[];
   jobs: AppJob[];
@@ -62,6 +63,22 @@ export interface AppState {
     message: string | null;
     checkedAt: number | null;
   };
+  /** From version 1.1.0. */
+  ai?: AiState;
+}
+export interface AiState {
+  /** Our own models run on this kind of computer. */
+  supported: boolean;
+  models: { id: string; sizeBytes: number; doneBytes: number; status: ModelStatus; message: string | null }[];
+  ollama: { version: string; newEnough: boolean; models: { name: string; sizeBytes: number }[] } | null;
+  chosen: { runtime: 'builtin' | 'ollama'; model: string; connected: boolean; message: string | null } | null;
+  starting: boolean;
+  working: boolean;
+}
+export interface AiAction {
+  runtime: 'builtin' | 'ollama';
+  id: string;
+  action: 'download' | 'pause' | 'delete' | 'use' | 'stop';
 }
 export interface AppRecording {
   id: string;
@@ -74,6 +91,8 @@ export interface AppRecording {
 interface Commands {
   app_state: [undefined, AppState];
   model_action: [{ id: string; action: 'download' | 'pause' | 'delete' | 'use' }, null];
+  ai_action: [AiAction, null];
+  ai_wake: [undefined, null];
   job_action: [{ id: string; action: 'pause' | 'resume' | 'retry' | 'remove' }, null];
   transcribe: [{ recording: AppRecording; userId: string | null }, null];
   check_recordings: [undefined, null];

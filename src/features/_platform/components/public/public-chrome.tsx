@@ -1,24 +1,9 @@
 import 'server-only';
-import { connection } from 'next/server';
 import NextLink from 'next/link';
-import { Suspense, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { BrandLogo } from '@/components/shell';
 import { Button, Container, Link, ThemeSwitch } from '@/components/ui';
-import { getOptionalViewer } from '@/lib/context';
-
-async function HeaderAuth() {
-  // Request-time only: never prerender a session read.
-  await connection();
-  const viewer = await getOptionalViewer();
-  if (viewer) {
-    return (
-      <Button asChild variant="primary" size="sm">
-        <NextLink href="/continue">Open Debrief</NextLink>
-      </Button>
-    );
-  }
-  return <SignedOutButtons />;
-}
+import { BySession, ButtonSkeleton } from './by-session';
 
 function SignedOutButtons() {
   return (
@@ -62,9 +47,15 @@ export function PublicChrome({ children }: { children: ReactNode }) {
           <span className="grow" />
           <ThemeSwitch variant="toggle" />
           <div className="flex items-center gap-2">
-            <Suspense fallback={<SignedOutButtons />}>
-              <HeaderAuth />
-            </Suspense>
+            <BySession
+              fallback={<ButtonSkeleton size="sm" />}
+              signedOut={<SignedOutButtons />}
+              signedIn={
+                <Button asChild variant="primary" size="sm">
+                  <NextLink href="/continue">Open Debrief</NextLink>
+                </Button>
+              }
+            />
           </div>
         </Container>
       </header>
@@ -81,12 +72,24 @@ export function PublicChrome({ children }: { children: ReactNode }) {
             <Link href="/download" variant="muted">
               Download the app
             </Link>
-            <Link href="/sign-in" variant="muted">
-              Sign in
-            </Link>
-            <Link href="/sign-up?role=student" variant="muted">
-              Join as a student
-            </Link>
+            <BySession
+              fallback={null}
+              signedOut={
+                <>
+                  <Link href="/sign-in" variant="muted">
+                    Sign in
+                  </Link>
+                  <Link href="/sign-up?role=student" variant="muted">
+                    Join as a student
+                  </Link>
+                </>
+              }
+              signedIn={
+                <Link href="/continue" variant="muted">
+                  Open Debrief
+                </Link>
+              }
+            />
             <Link href="/privacy" variant="muted">
               Privacy
             </Link>

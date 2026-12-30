@@ -2,6 +2,7 @@ import 'server-only';
 import { and, eq } from 'drizzle-orm';
 import { cache } from 'react';
 import {
+  aiConnections,
   memberships,
   organizations,
   orgFeaturePolicies,
@@ -11,7 +12,7 @@ import {
 } from '@/db/schema';
 import { getDb } from '@/lib/db';
 import { AppError, featureDisabled } from '@/lib/errors';
-import { aiHelpersOn } from './catalog';
+import { AI_FEATURES, aiHelpersOn } from './catalog';
 import { isFeatureKey, type FeatureKey } from './keys';
 import {
   platformAllows,
@@ -41,7 +42,7 @@ export function requireFeature(scope: FeatureScope, key: FeatureKey): void {
 export function requireAiHelpers(scope: FeatureScope): void {
   if (!aiHelpersOn(scope.features)) {
     throw new AppError('FEATURE_DISABLED', {
-      message: 'AI help needs one of the AI features, for example AI class summaries. Turn one on in Settings → Features.',
+      message: 'AI isn’t set up yet. Choose one in Settings → AI.',
       retryable: false,
     });
   }
@@ -86,14 +87,25 @@ export const loadTeacherSelection = cache(async (userId: string): Promise<Featur
   return rows.map((r) => r.featureKey).filter(isFeatureKey);
 });
 
+/** The teacher uses their own AI (a key of theirs or a model on their computer). */
+const hasOwnAi = cache(async (userId: string): Promise<boolean> => {
+  const [row] = await getDb()
+    .select({ provider: aiConnections.provider })
+    .from(aiConnections)
+    .where(and(eq(aiConnections.userId, userId), eq(aiConnections.active, true)))
+    .limit(1);
+  return !!row;
+});
+
 const resolveCached = cache(async (userId: string, orgId: string | null): Promise<FeatureResolution> => {
-  const [platform, org, policy, selection] = await Promise.all([
+  const [platform, org, policy, selection, ownAi] = await Promise.all([
     loadPlatformFeatures(),
     orgId ? loadOrg(orgId) : Promise.resolve(null),
     orgId ? loadInstitutePolicy(orgId) : Promise.resolve({}),
     loadTeacherSelection(userId),
+    hasOwnAi(userId),
   ]);
-  return resolveFeatures({ userId, org, platform, institutePolicy: policy, selection });
+  return resolveFeatures({ userId, org, platform, institutePolicy: policy, selection, ownAi });
 });
 
 /**
@@ -174,6 +186,12 @@ export async function isPlatformEnabled(
 ): Promise<boolean> {
   const platform = await loadPlatformFeatures();
   return platformAllows(platform[key], userId ?? '', orgId ?? null).allowed;
+}
+
+/** The platform runs AI for this teacher itself, whatever they connected. */
+export async function isAiOfferedByPlatform(userId: string, orgId: string | null): Promise<boolean> {
+  const platform = await loadPlatformFeatures();
+  return AI_FEATURES.some((k) => platformAllows(platform[k], userId, orgId).allowed);
 }
 
 /** Validates a teacher's requested selection for a workspace (adds dependencies, rejects unavailable keys). */

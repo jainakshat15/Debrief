@@ -13,3 +13,6 @@ export {
   RowBatches,
   type RosterBatch,
 } from './components/students/roster-controls';
+/** Controls of the desktop app, shared by its settings pages. */
+export { ModelCard } from './components/app/model-card';
+export { makeRun, type Run } from './components/app/use-run';

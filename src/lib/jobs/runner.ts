@@ -1,7 +1,7 @@
 import 'server-only';
 import { hostname } from 'node:os';
-import { and, asc, eq, inArray, lt, lte, sql } from 'drizzle-orm';
-import { jobs } from '@/db/schema';
+import { and, asc, eq, inArray, lt, lte, notExists, sql } from 'drizzle-orm';
+import { aiLocalRequests, jobs } from '@/db/schema';
 import { getDb } from '@/lib/db';
 import { getEnv } from '@/lib/env';
 import { isAppError } from '@/lib/errors';
@@ -11,9 +11,13 @@ import { idFor } from '@/lib/ids';
 import { childLogger, errorForLog, logger } from '@/lib/logger';
 import type { JobDefinition, JobRegistry } from './define';
 import type { Scheduler } from './schedule';
+import { isJobWaiting, jobScope, type JobScope, type JobWaiting } from './scope';
 
 type JobRow = typeof jobs.$inferSelect;
-export type JobOutcome = 'succeeded' | 'failed' | 'dead' | 'skipped';
+export type JobOutcome = 'succeeded' | 'failed' | 'dead' | 'skipped' | 'waiting';
+
+/** A waiting job looks again after this long even if nothing wakes it. */
+const WAIT_AGAIN_MS = 30 * 60_000;
 
 export interface DrainStats {
   claimed: number;
@@ -21,6 +25,7 @@ export interface DrainStats {
   failed: number;
   dead: number;
   skipped: number;
+  waiting: number;
   reaped: number;
   durationMs: number;
 }
@@ -55,6 +60,7 @@ export async function claimJobs(registry: JobRegistry, workerId: string, limit: 
       lockedAt: sql`now()`,
       lockedBy: workerId,
       attempts: sql`${jobs.attempts} + 1`,
+      waitingFor: null,
     })
     .where(inArray(jobs.id, due))
     .returning();
@@ -175,8 +181,9 @@ export async function runClaimedJob(
     def.timeoutMs,
   );
   const started = Date.now();
+  const scope: JobScope = { jobId: row.id, createdAt: row.createdAt, usedLocalAi: false };
   try {
-    const result = await Promise.race([
+    const run = () =>
       def.handler(parsed.data, {
         jobId: row.id,
         name: row.name,
@@ -186,7 +193,9 @@ export async function runClaimedJob(
         teacherId: row.teacherId,
         log,
         signal: controller.signal,
-      }),
+      });
+    const result = await Promise.race([
+      jobScope.run(scope, run),
       new Promise<never>((_, reject) => {
         controller.signal.addEventListener('abort', () => reject(controller.signal.reason), { once: true });
       }),
@@ -197,14 +206,56 @@ export async function runClaimedJob(
       lastError: null,
       finishedAt: new Date(),
     });
+    if (scope.usedLocalAi) await forgetAnswers(row.id);
     log.info({ ms: Date.now() - started }, 'jobs: succeeded');
     return 'succeeded';
   } catch (error) {
-    return fail(row, def, workerId, error, log);
+    if (isJobWaiting(error)) return wait(row, workerId, error, log);
+    const outcome = await fail(row, def, workerId, error, log);
+    if (scope.usedLocalAi && outcome === 'dead') await forgetAnswers(row.id);
+    return outcome;
   } finally {
     clearTimeout(timer);
     shutdown?.removeEventListener('abort', onShutdown);
   }
+}
+
+/** Back to the queue without using up an attempt, until the teacher's computer has answered. */
+async function wait(
+  row: JobRow,
+  workerId: string,
+  { requestId }: JobWaiting,
+  log: ReturnType<typeof childLogger>,
+): Promise<JobOutcome> {
+  await finish(row, workerId, {
+    status: 'queued',
+    attempts: Math.max(0, row.attempts - 1),
+    waitingFor: requestId,
+    runAt: new Date(Date.now() + WAIT_AGAIN_MS),
+  });
+  // The answer may have come in between.
+  await getDb()
+    .update(jobs)
+    .set({ runAt: sql`now()`, waitingFor: null })
+    .where(
+      and(
+        eq(jobs.id, row.id),
+        eq(jobs.waitingFor, requestId),
+        notExists(
+          getDb()
+            .select({ id: aiLocalRequests.id })
+            .from(aiLocalRequests)
+            .where(and(eq(aiLocalRequests.id, requestId), inArray(aiLocalRequests.status, ['pending', 'running']))),
+        ),
+      ),
+    );
+  log.info({ requestId }, "jobs: waiting for the AI on the teacher's computer");
+  return 'waiting';
+}
+
+/** Answers from the teacher's computer hold class text; they are only kept while the job needs them. */
+async function forgetAnswers(jobId: string): Promise<void> {
+  await getDb().delete(aiLocalRequests).where(eq(aiLocalRequests.jobId, jobId));
 }
 
 async function fail(
@@ -250,6 +301,7 @@ export async function drainJobs(registry: JobRegistry, options: DrainOptions = {
     failed: 0,
     dead: 0,
     skipped: 0,
+    waiting: 0,
     reaped: 0,
     durationMs: 0,
   };

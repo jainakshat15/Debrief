@@ -8,16 +8,18 @@ import { AppShell, SIDEBAR_COOKIE, type AccountItem, type Workspace } from '@/co
 import { ViewerLocaleProvider } from '@/components/ui';
 import { organizations } from '@/db/schema';
 import { teacherNavBadges, withNavBadges } from '@/features/dashboard';
+import { recorderSeen } from '@/features/recording';
+import { GetTools } from '@/features/recording/ui';
 import { getNav } from '@/features/registry';
 import { getOptionalViewer, getTeacherContext, teachingWorkspaces, type Viewer } from '@/lib/context';
 import { getDb } from '@/lib/db';
-import { recallEnabled } from '@/lib/recall';
 import { FeaturesProvider } from '@/lib/features/client';
 import { matchesPrefix, signInUrlFor } from '@/lib/request-path';
 import { getRequestUrlPath } from '@/lib/routes';
 import { switchWorkspaceAction } from '../actions/account';
 import { routeFeatureTable } from '../route-features';
 import { loadTeacherAccount } from '../server/account';
+import { AppActivity } from '../components/app/app-activity';
 import { ActionToasts } from './action-toasts';
 import { toShellNav } from './nav';
 import { RouteGuard } from './route-guard';
@@ -102,14 +104,16 @@ export async function TeacherShell({ children }: { children: ReactNode }) {
   }
 
   const ctx = await getTeacherContext();
-  const [[org], navBadges] = await Promise.all([
+  const records = ctx.features.has('recording');
+  const [[org], navBadges, recorder] = await Promise.all([
     getDb()
-      .select({ settings: organizations.settings, logoFileId: organizations.logoFileId })
+      .select({ logoFileId: organizations.logoFileId })
       .from(organizations)
       .where(eq(organizations.id, ctx.orgId))
       .limit(1),
     // Counts next to nav items ("Messages 11", "Assignments 1 to grade"); each gated on its own feature.
     teacherNavBadges(ctx),
+    records ? recorderSeen(viewer.userId) : null,
   ]);
   const cookieStore = await cookies();
   const features = [...ctx.features];
@@ -117,7 +121,6 @@ export async function TeacherShell({ children }: { children: ReactNode }) {
     w.id === ctx.orgId && org?.logoFileId ? { ...w, logoUrl: `/api/files/${org.logoFileId}` } : w,
   );
   const active = workspaces.find((w) => w.id === ctx.orgId);
-  const botName = org?.settings.botName;
 
   const shell = (
     <AppShell
@@ -144,6 +147,7 @@ export async function TeacherShell({ children }: { children: ReactNode }) {
           href: '/teach/settings?section=features',
           icon: 'ToggleRight',
         },
+        { id: 'settings', label: 'Settings', href: '/teach/settings', icon: 'Settings' },
         ...crossRoleLinks(viewer, 'teacher'),
       ]}
       signOutHref="/sign-out"
@@ -157,14 +161,8 @@ export async function TeacherShell({ children }: { children: ReactNode }) {
           <AssistantSlot userId={viewer.userId} orgId={ctx.orgId} audience="teacher" />
         ) : undefined
       }
-      sidebarFooter={
-        ctx.features.has('recording') && recallEnabled() ? (
-          <div className="grid gap-1">
-            <p className="eyebrow">Class recorder</p>
-            <p className="text-small text-ink-2">{botName || 'Debrief Notetaker'}</p>
-          </div>
-        ) : undefined
-      }
+      sidebarFooter={records ? <GetTools recorderUsed={!!recorder} /> : undefined}
+      sidebarFooterCollapsed={records ? <GetTools recorderUsed={!!recorder} collapsed /> : undefined}
       defaultSidebarCollapsed={cookieStore.get(SIDEBAR_COOKIE)?.value === 'collapsed'}
     >
       <RouteGuard
@@ -181,6 +179,7 @@ export async function TeacherShell({ children }: { children: ReactNode }) {
   return (
     <ActionToasts>
       <ViewerLocaleProvider timeZone={viewer.timeZone}>
+        <AppActivity />
         <FeaturesProvider features={features}>
           <SectionFrame barePrefixes={['/teach/onboarding']} redirectTo={null} shell={shell}>
             {children}

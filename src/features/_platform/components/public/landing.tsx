@@ -11,6 +11,7 @@ import {
   Users,
 } from 'lucide-react';
 import { Badge, Button, Card, CardBody, Container } from '@/components/ui';
+import { BySession, ButtonSkeleton } from './by-session';
 
 const HIGHLIGHTS = [
   {
@@ -63,7 +64,7 @@ const STEPS = [
   },
 ];
 
-/** Public landing page. Static (no session read) so it loads instantly. */
+/** Public landing page. Static, so it loads at once; only the buttons wait until we know who is looking. */
 export function Landing() {
   return (
     <>
@@ -84,22 +85,47 @@ export function Landing() {
             and shows you which students need help. Students get everything in one place.
           </p>
           <div className="flex flex-wrap justify-center gap-3">
-            <Button asChild variant="primary" size="lg">
-              <NextLink href="/sign-up">Start as a teacher</NextLink>
-            </Button>
-            <Button asChild variant="secondary" size="lg" iconLeft={<Link2 />}>
-              <NextLink href="/sign-up?role=student">I have an invite</NextLink>
-            </Button>
+            <BySession
+              fallback={
+                <>
+                  <ButtonSkeleton size="lg" className="w-44" />
+                  <ButtonSkeleton size="lg" className="w-44" />
+                </>
+              }
+              signedOut={
+                <>
+                  <Button asChild variant="primary" size="lg">
+                    <NextLink href="/sign-up">Start as a teacher</NextLink>
+                  </Button>
+                  <Button asChild variant="secondary" size="lg" iconLeft={<Link2 />}>
+                    <NextLink href="/sign-up?role=student">I have an invite</NextLink>
+                  </Button>
+                </>
+              }
+              signedIn={
+                <Button asChild variant="primary" size="lg">
+                  <NextLink href="/continue">Open Debrief</NextLink>
+                </Button>
+              }
+            />
           </div>
           <p className="text-small text-ink-3">
-            Already using Debrief?{' '}
-            <NextLink
-              href="/sign-in"
-              className="font-semibold text-accent-ink underline-offset-2 hover:underline"
-            >
-              Sign in
-            </NextLink>
-            {' · '}
+            <BySession
+              fallback={null}
+              signedIn={null}
+              signedOut={
+                <>
+                  Already using Debrief?{' '}
+                  <NextLink
+                    href="/sign-in"
+                    className="font-semibold text-accent-ink underline-offset-2 hover:underline"
+                  >
+                    Sign in
+                  </NextLink>
+                  {' · '}
+                </>
+              }
+            />
             <NextLink href="/download" className="font-semibold text-accent-ink underline-offset-2 hover:underline">
               Download the app
             </NextLink>
@@ -179,9 +205,15 @@ export function Landing() {
               <Button asChild variant="primary" iconLeft={<GraduationCap />}>
                 <NextLink href="/sign-up?role=student">Join with a code</NextLink>
               </Button>
-              <Button asChild variant="ghost">
-                <NextLink href="/sign-in">Sign in</NextLink>
-              </Button>
+              <BySession
+                fallback={null}
+                signedIn={null}
+                signedOut={
+                  <Button asChild variant="ghost">
+                    <NextLink href="/sign-in">Sign in</NextLink>
+                  </Button>
+                }
+              />
             </div>
           </div>
           <Card variant="soft">

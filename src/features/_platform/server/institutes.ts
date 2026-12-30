@@ -20,7 +20,7 @@ import type { InstituteContext, Viewer } from '@/lib/context';
 import { getDb, withTransaction } from '@/lib/db';
 import { conflict, forbidden, notFound, validation } from '@/lib/errors';
 import { loadPlatformFeatures } from '@/lib/features';
-import { FEATURE_CATALOG } from '@/lib/features/catalog';
+import { AI_FEATURES, FEATURE_CATALOG } from '@/lib/features/catalog';
 import { FEATURE_KEYS, type FeatureKey } from '@/lib/features/keys';
 import { track } from '@/lib/usage';
 import { affectsRecording, sweepAfterAccessChange } from './access-cleanup';
@@ -329,6 +329,7 @@ export async function loadInstitutePolicy(ctx: InstituteContext): Promise<Policy
     const def = FEATURE_CATALOG[key];
     const state = platform[key];
     const offered =
+      AI_FEATURES.includes(key) || // teachers can switch these on with their own AI
       !!state && (state.status === 'on' || (state.status === 'beta' && state.betaOrgIds.includes(ctx.orgId)));
     return {
       key,

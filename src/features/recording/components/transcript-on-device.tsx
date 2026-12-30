@@ -7,7 +7,7 @@ import { Captions } from 'lucide-react';
 import { Alert, Button, Card, CardBody, CardHeader, ProgressBar } from '@/components/ui';
 import { toast } from '@/components/ui/toast';
 import { tellApp, useAppState, useDesktopApp, type AppRecording } from '@/lib/desktop/bridge';
-import { jobText } from './desktop-home';
+import { jobText } from './app-job';
 
 /** On a recording without a transcript: progress inside the desktop app, how to get one everywhere else. */
 export function TranscriptOnDevice({ recording, userId }: { recording: AppRecording; userId: string }) {
@@ -30,7 +30,7 @@ export function TranscriptOnDevice({ recording, userId }: { recording: AppRecord
         title="Want a transcript of this class?"
         action={
           <Button asChild size="sm">
-            <NextLink href="/teach/app">Get the desktop app</NextLink>
+            <NextLink href="/download">Get the desktop app</NextLink>
           </Button>
         }
       >

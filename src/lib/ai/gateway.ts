@@ -7,10 +7,13 @@ import { getEnv } from '@/lib/env';
 import { AppError, external, isAppError } from '@/lib/errors';
 import type { FeatureKey } from '@/lib/features/keys';
 import { errorForLog, logger } from '@/lib/logger';
+import { isJobWaiting } from '@/lib/jobs/scope';
+import { noteConnectionProblem, ownAiFor } from './connections';
 import { createFakeProvider } from './fake';
 import { createOpenRouterProvider } from './openrouter';
 import { loadAiTiers, modelFor, resolveTeacherAiTier, type AiTaskKind, type AiTier } from './tiers';
 import { assertValidContent } from './content';
+import { dropNulls } from './portable-schema';
 import type {
   AiMessage,
   AiPdfEngine,
@@ -107,8 +110,7 @@ export interface AiTool<S extends z.ZodType = z.ZodType> {
 let providerOverride: AiProvider | null = null;
 let cachedProvider: AiProvider | null = null;
 
-function provider(): AiProvider {
-  if (providerOverride) return providerOverride;
+function platformProvider(): AiProvider {
   if (cachedProvider) return cachedProvider;
   const env = getEnv();
   cachedProvider =
@@ -122,6 +124,35 @@ function provider(): AiProvider {
         })
       : createFakeProvider();
   return cachedProvider;
+}
+
+interface Route {
+  provider: AiProvider;
+  /** Runs on the teacher's own key or computer: no cost for us, no budget. */
+  own: boolean;
+  req: ProviderRequest;
+}
+
+const billedTo = (caller: AiCaller) => caller.teacherId ?? caller.userId;
+
+/** The teacher's own AI when they connected one, else the platform's. Admin work and tests of models stay on ours. */
+async function route(opts: AiCallOptions, req: ProviderRequest): Promise<Route> {
+  if (providerOverride) return { provider: providerOverride, own: false, req };
+  const own = opts.feature === 'platform' || opts.model ? null : await ownAiFor(billedTo(opts.caller));
+  return own
+    ? { provider: own.provider, own: true, req: { ...req, model: own.model } }
+    : { provider: platformProvider(), own: false, req };
+}
+
+/** Keeps the teacher's settings page honest about a key that stopped (or started) working. */
+async function noteOutcome({ provider, own }: Route, opts: AiCallOptions, error: unknown): Promise<void> {
+  const userId = billedTo(opts.caller);
+  if (!own || !userId || provider.name === 'local') return;
+  if (error && !(isAppError(error) && error.code === 'EXTERNAL_SERVICE' && !error.retryable)) return;
+  if (opts.signal?.aborted) return;
+  await noteConnectionProblem(userId, provider.name, isAppError(error) ? error.message : null).catch((e: unknown) =>
+    logger.warn({ err: errorForLog(e) }, 'ai: could not save the state of a connection'),
+  );
 }
 
 /** Test helper: route all AI calls to a given provider (null restores the env-selected one). */
@@ -155,6 +186,7 @@ function baseRequest(opts: AiCallOptions): ProviderRequest {
 // ---------------------------------------------------------------- metering
 
 interface MeterInput {
+  route: Pick<Route, 'provider' | 'own'>;
   opts: AiCallOptions;
   model: string;
   usage: ProviderUsage | null;
@@ -196,10 +228,11 @@ async function recentCostPerTokenMicroUsd(model: string): Promise<number> {
   return tokens > 0 ? cost / tokens : 0;
 }
 
-async function meter({ opts, model, usage, latencyMs, error, generationId }: MeterInput): Promise<void> {
+async function meter({ route, opts, model, usage, latencyMs, error, generationId }: MeterInput): Promise<void> {
   try {
     let costMicroUsd = usage?.costUsd ? Math.round(usage.costUsd * 1_000_000) : 0;
-    if (usage && usage.costUsd === null && usage.totalTokens > 0) {
+    if (route.own) costMicroUsd = 0;
+    else if (usage && usage.costUsd === null && usage.totalTokens > 0) {
       costMicroUsd = Math.round((await recentCostPerTokenMicroUsd(model)) * usage.totalTokens);
     }
     await getDb()
@@ -213,7 +246,7 @@ async function meter({ opts, model, usage, latencyMs, error, generationId }: Met
         taskKind: opts.kind ?? 'generate',
         tier: opts.caller.aiTier.key,
         model,
-        provider: provider().name,
+        provider: route.provider.name,
         promptTokens: usage?.promptTokens ?? 0,
         completionTokens: usage?.completionTokens ?? 0,
         totalTokens: usage?.totalTokens ?? 0,
@@ -246,12 +279,17 @@ async function runPreCallGuard(opts: AiCallOptions): Promise<void> {
   if (preCallGuard) await preCallGuard(opts);
 }
 
-async function chatMetered(opts: AiCallOptions, req: ProviderRequest): Promise<ProviderResponse> {
-  await runPreCallGuard(opts);
+async function chatMetered(opts: AiCallOptions, asked: ProviderRequest): Promise<ProviderResponse> {
+  const way = await route(opts, asked);
+  const { req } = way;
+  if (!way.own) await runPreCallGuard(opts);
   const started = performance.now();
   try {
-    const res = await provider().chat(req);
+    const res = await way.provider.chat(req);
+    await noteOutcome(way, opts, null);
+    if (res.again) return res;
     await meter({
+      route: way,
       opts,
       model: res.model,
       usage: res.usage,
@@ -261,7 +299,10 @@ async function chatMetered(opts: AiCallOptions, req: ProviderRequest): Promise<P
     });
     return res;
   } catch (error) {
+    if (isJobWaiting(error)) throw error;
+    await noteOutcome(way, opts, error);
     await meter({
+      route: way,
       opts,
       model: req.model,
       usage: null,
@@ -270,7 +311,7 @@ async function chatMetered(opts: AiCallOptions, req: ProviderRequest): Promise<P
       generationId: null,
     });
     if (isAppError(error)) throw error;
-    throw external('openrouter', error);
+    throw external(way.provider.name, error);
   }
 }
 
@@ -382,6 +423,7 @@ export async function generateObject<S extends z.ZodType>(
       repaired: true,
     };
   }
+  await Promise.all([first.forget?.(), second.forget?.()]);
   throw external('openrouter', new Error(secondTry.problem), {
     message: 'The AI returned an answer we could not use. Please try again.',
   });
@@ -397,7 +439,12 @@ function validate<S extends z.ZodType>(
   } catch (e) {
     return { ok: false, problem: e instanceof Error ? e.message : 'Invalid JSON' };
   }
-  const parsed = schema.safeParse(json);
+  let parsed = schema.safeParse(json);
+  // Some companies only accept schemas where a key that may be missing is null instead.
+  if (!parsed.success) {
+    const without = schema.safeParse(dropNulls(json));
+    if (without.success) parsed = without;
+  }
   if (parsed.success) return { ok: true, value: parsed.data };
   return {
     ok: false,
@@ -424,7 +471,7 @@ export interface AiStream {
 export function streamText(
   opts: AiCallOptions & { tools?: AiTool[]; toolChoice?: ProviderRequest['toolChoice'] },
 ): AiStream {
-  const req: ProviderRequest = {
+  let req: ProviderRequest = {
     ...baseRequest(opts),
     ...(opts.tools?.length ? { tools: opts.tools.map(toolSpec), toolChoice: opts.toolChoice ?? 'auto' } : {}),
   };
@@ -440,10 +487,13 @@ export function streamText(
     async start(controller) {
       const started = performance.now();
       let text = '';
-      const calls = new Map<number, { id: string; name: string; arguments: string }>();
+      const calls = new Map<number, AiToolCall>();
+      let way: Route | null = null;
       try {
-        await runPreCallGuard(opts);
-        for await (const chunk of provider().stream(req)) {
+        way = await route(opts, req);
+        req = way.req;
+        if (!way.own) await runPreCallGuard(opts);
+        for await (const chunk of way.provider.stream(req)) {
           if (chunk.type === 'text') {
             text += chunk.delta;
             controller.enqueue({ type: 'text', delta: chunk.delta });
@@ -455,12 +505,15 @@ export function streamText(
             };
             if (chunk.id) c.id = chunk.id;
             if (chunk.name) c.name = chunk.name;
+            if (chunk.extra) c.extra = { ...c.extra, ...chunk.extra };
             c.arguments += chunk.argumentsDelta;
             calls.set(chunk.index, c);
           } else {
             const toolCalls = [...calls.entries()].sort(([a], [b]) => a - b).map(([, c]) => c);
             for (const call of toolCalls) controller.enqueue({ type: 'tool_call', call });
+            await noteOutcome(way, opts, null);
             await meter({
+              route: way,
               opts,
               model: chunk.model,
               usage: chunk.usage,
@@ -486,7 +539,10 @@ export function streamText(
         controller.close();
       } catch (error) {
         const partial = [text, ...[...calls.values()].map((c) => c.arguments)].join('');
+        const via = way ?? { provider: platformProvider(), own: false };
+        if (way) await noteOutcome(way, opts, error);
         await meter({
+          route: via,
           opts,
           model: req.model,
           // Stopped before the provider reported usage: meter what was used so far (estimated).
@@ -495,7 +551,7 @@ export function streamText(
           error,
           generationId: null,
         });
-        const appError = isAppError(error) ? error : external('openrouter', error);
+        const appError = isAppError(error) ? error : external(via.provider.name, error);
         logger.error({ task: opts.task, err: errorForLog(error) }, 'ai: stream failed');
         controller.enqueue({ type: 'error', code: appError.code, message: appError.message });
         controller.close();

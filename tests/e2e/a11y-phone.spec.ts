@@ -30,8 +30,10 @@ const TEACHER_PAGES = [
   '/teach/students',
   '/teach/batches',
   '/teach/notifications',
+  '/teach/recordings',
   '/teach/recorder',
-  '/teach/app',
+  '/teach/settings?section=ai',
+  '/teach/settings?section=app',
   '/teach/settings',
 ];
 const STUDENT_PAGES = [

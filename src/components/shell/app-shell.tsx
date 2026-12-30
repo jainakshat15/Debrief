@@ -49,6 +49,8 @@ export interface AppShellProps {
   commandGroups?: CommandGroup[];
   /** Content at the bottom of the sidebar (e.g. class recorder status). */
   sidebarFooter?: ReactNode;
+  /** The same content as icons, for the collapsed sidebar. */
+  sidebarFooterCollapsed?: ReactNode;
   /** Brand when there is no workspace brand (e.g. the admin console). */
   brand?: BrandPreset;
   brandColor?: string;
@@ -98,6 +100,7 @@ export function AppShell({
   assistant,
   commandGroups = [],
   sidebarFooter,
+  sidebarFooterCollapsed,
   brand,
   brandColor,
   homeHref,
@@ -195,7 +198,12 @@ export function AppShell({
           <NavList groups={nav} pathname={pathname} collapsed={collapsed} iconMap={navIconMap} />
         </div>
 
-        {sidebarFooter && !collapsed && <div className="shrink-0 border-t border-line px-4 py-3">{sidebarFooter}</div>}
+        {sidebarFooter && !collapsed && (
+          <div className="shrink-0 px-3 py-3 empty:hidden">{sidebarFooter}</div>
+        )}
+        {sidebarFooterCollapsed && collapsed && (
+          <div className="flex shrink-0 flex-col items-center gap-1 py-2 empty:hidden">{sidebarFooterCollapsed}</div>
+        )}
         <div className={cn("flex shrink-0 border-t border-line p-2", collapsed ? "justify-center" : "justify-end")}>
           <IconButton
             label={collapsed ? "Expand sidebar" : "Collapse sidebar"}

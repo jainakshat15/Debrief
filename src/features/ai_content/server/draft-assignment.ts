@@ -13,7 +13,7 @@ import {
   type AssignmentDraftKind,
   type DraftAssignmentInput,
 } from '../schemas';
-import { classMaterial, topicMaterial, topicNames, type SourceMaterial } from './source';
+import { classMaterial, fitMaterial, topicMaterial, topicNames, type SourceMaterial } from './source';
 
 export const DRAFT_ASSIGNMENT_TASK = 'ai_content.draft_assignment';
 
@@ -100,14 +100,14 @@ export async function draftAssignment(ctx: TeacherContext, raw: DraftAssignmentI
   const input = draftAssignmentSchema.parse(raw);
   let material: SourceMaterial;
   if (input.classId) {
-    material = await classMaterial(ctx.orgId, ctx.userId, input.classId);
+    material = await fitMaterial(ctx.userId, await classMaterial(ctx.orgId, ctx.userId, input.classId));
     if (input.topicIds.length && isEnabled(ctx, 'syllabus')) {
       for (const t of await topicNames(ctx.orgId, input.topicIds)) {
         if (!material.topics.some((x) => x.id === t.id)) material.topics.push(t);
       }
     }
   } else {
-    material = await topicMaterial(ctx.orgId, ctx.userId, input.topicIds, undefined);
+    material = await fitMaterial(ctx.userId, await topicMaterial(ctx.orgId, ctx.userId, input.topicIds, undefined));
   }
   const level = isEnabled(ctx, 'difficulty') && input.difficulty ? LEVEL_RULE[input.difficulty] : '';
   const focus = input.topicIds.flatMap((id) => material.topics.find((t) => t.id === id)?.name ?? []);

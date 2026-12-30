@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-ai-wake"
+description = "Enables the ai_wake command without any pre-configured scope."
+commands.allow = ["ai_wake"]
+
+[[permission]]
+identifier = "deny-ai-wake"
+description = "Denies the ai_wake command without any pre-configured scope."
+commands.deny = ["ai_wake"]

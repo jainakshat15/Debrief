@@ -18,6 +18,23 @@ under its own names. We have not changed them.
 - https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3 (https://creativecommons.org/licenses/by/4.0/)
 - https://github.com/openai/whisper
 
+## AI models
+
+Downloaded from Hugging Face only when a teacher chooses one, unchanged, in the GGUF format (4-bit) prepared by ggml-org
+(Gemma) and Unsloth (Qwen).
+
+| In the app           | Original model      | Made by       | Licence    |
+| -------------------- | ------------------- | ------------- | ---------- |
+| Debrief AI Max       | Gemma 4 26B A4B QAT | Google        | Apache 2.0 |
+| Debrief AI Balanced  | Gemma 4 E4B QAT     | Google        | Apache 2.0 |
+| Debrief AI Quick     | Gemma 4 E2B QAT     | Google        | Apache 2.0 |
+| Debrief AI Deep      | Qwen3.5 9B          | Alibaba Cloud | Apache 2.0 |
+| Debrief AI Languages | Qwen3.5 4B          | Alibaba Cloud | Apache 2.0 |
+| Debrief AI Mini      | Qwen3.5 2B          | Alibaba Cloud | Apache 2.0 |
+
+They run in llama.cpp (MIT, © 2023-2026 The ggml authors), downloaded together with the first model:
+https://github.com/ggml-org/llama.cpp
+
 ## Software inside the app
 
 - sherpa-onnx (Apache 2.0): https://github.com/k2-fsa/sherpa-onnx

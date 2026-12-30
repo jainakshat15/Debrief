@@ -229,7 +229,7 @@ export function runTurn(
             {
               role: 'assistant',
               content: text,
-              toolCalls: usable.map((c) => ({ id: c.id, name: c.name, arguments: c.arguments })),
+              toolCalls: usable,
               model,
               promptTokens: usage?.promptTokens ?? null,
               completionTokens: usage?.completionTokens ?? null,

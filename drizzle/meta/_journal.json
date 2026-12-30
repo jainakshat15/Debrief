@@ -43,6 +43,13 @@
       "when": 1798567453180,
       "tag": "0005_desktop_app",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798659267155,
+      "tag": "0006_own_ai",
+      "breakpoints": true
     }
   ]
 }

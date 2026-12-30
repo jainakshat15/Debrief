@@ -56,6 +56,7 @@ export const ID_PREFIXES = {
   audit: 'aud',
   usageEvent: 'evt',
   aiUsage: 'aiu',
+  aiLocalRequest: 'alr',
   notification: 'ntf',
   file: 'fil',
   webhookEvent: 'whe',

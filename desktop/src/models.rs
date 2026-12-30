@@ -68,6 +68,10 @@ pub struct Hardware {
     pub cpu: String,
     /// Logical processors.
     pub cores: usize,
+    /// Real ones: what an AI model can use.
+    pub real_cores: usize,
+    /// These run AI models on their graphics part, several times faster.
+    pub apple_chip: bool,
     pub ram_gb: f64,
 }
 
@@ -80,12 +84,17 @@ impl Hardware {
         Self {
             cpu: s.as_ref().ok().and_then(|s| s.cpus().first()).map_or(String::new(), |c| c.brand().trim().to_string()),
             cores: std::thread::available_parallelism().map_or(2, |n| n.get()),
+            real_cores: System::physical_core_count().unwrap_or(2),
+            apple_chip: cfg!(all(target_os = "macos", target_arch = "aarch64")),
             ram_gb: (s.as_ref().map_or(0, |s| s.total_memory()) as f64 / (1u64 << 30) as f64 * 10.0).round() / 10.0,
         }
     }
     /// Leaves room for the class, the browser and everything else that is open.
     pub fn threads(&self) -> i32 {
         (self.cores / 2).clamp(1, 4) as i32
+    }
+    pub fn ai_threads(&self) -> usize {
+        self.real_cores.clamp(1, 8)
     }
     /// The best general model that runs well here (English Pro is a choice, never a guess).
     pub fn suggestion(&self) -> &'static str {
@@ -99,7 +108,7 @@ mod tests {
     use super::*;
 
     fn hw(ram_gb: f64, cores: usize) -> Hardware {
-        Hardware { cpu: String::new(), cores, ram_gb }
+        Hardware { cpu: String::new(), cores, real_cores: cores / 2, apple_chip: false, ram_gb }
     }
 
     #[test]

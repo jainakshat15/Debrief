@@ -7,6 +7,8 @@ permissions = [
   "allow-app-state",
   "allow-model-action",
   "allow-job-action",
+  "allow-ai-action",
+  "allow-ai-wake",
   "allow-transcribe",
   "allow-check-recordings",
   "allow-set-settings",

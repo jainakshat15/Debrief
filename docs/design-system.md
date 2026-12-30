@@ -882,7 +882,8 @@ Frame for `/teach`, `/learn`, `/institute/[orgSlug]` and `/admin`.
 | `notifications?` | `ReactNode` | Usually `<NotificationBell>` |
 | `assistant?` | `ReactNode` | Usually `<AssistantLauncher>` (only render it when the assistant feature is on) |
 | `commandGroups?` | `CommandGroup[]` | Extra palette entries (href items are serialisable) |
-| `sidebarFooter?` | `ReactNode` | e.g. class recorder status |
+| `sidebarFooter?` | `ReactNode` | stays at the bottom, e.g. the extension and app downloads |
+| `sidebarFooterCollapsed?` | `ReactNode` | the same when the sidebar is narrow: icons only |
 | `brand?`, `brandColor?` | `BrandPreset`, `string` | Used when there is no workspace brand |
 | `homeHref?` | `string` | Overrides the variant default |
 | `defaultSidebarCollapsed?` | `boolean` | Read the `debrief-sidebar` cookie (`SIDEBAR_COOKIE`) on the server to persist it |

@@ -1,0 +1,126 @@
+{
+  "engineVersion": "b13171",
+  "engine": {
+    "windows-x86_64": {
+      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13171/llama-b13171-bin-win-cpu-x64.zip",
+      "size": 25741203,
+      "sha256": "5d91f747a77f5418ba825ec7f6b7a51c31fdbada720a51ad6ba3c3982525fbef"
+    },
+    "macos-aarch64": {
+      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13171/llama-b13171-bin-macos-arm64.tar.gz",
+      "size": 17281988,
+      "sha256": "2aabc6be47f7287c30c734c6af2118a765b8e1db17bde84af3a34c134561d84b"
+    },
+    "macos-x86_64": {
+      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13171/llama-b13171-bin-macos-x64.tar.gz",
+      "size": 12864698,
+      "sha256": "bae9cd399cb4d676a85c736edbc7c0ef4e186a5be615efd0b8d17bdaaff04b86"
+    },
+    "linux-x86_64": {
+      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13171/llama-b13171-bin-ubuntu-x64.tar.gz",
+      "size": 23947989,
+      "sha256": "9dfd06783e12d2d03db426fa77497f380acea847b8b3ce1c24b9d6b11b401e9b"
+    }
+  },
+  "models": [
+    {
+      "id": "ai-max",
+      "name": "Debrief AI Max",
+      "summary": "Our best writing for summaries, quizzes and the assistant. For powerful laptops.",
+      "tags": [
+        "Best quality"
+      ],
+      "minRamGb": 24,
+      "ramGb": 32,
+      "cores": 6,
+      "appleRamGb": 32,
+      "file": "gemma-4-26B-A4B-it-Q4_0.gguf",
+      "url": "https://huggingface.co/ggml-org/gemma-4-26B-A4B-it-GGUF/resolve/1ca99aae748b4b01f609fa51eb23682ee5f00b85/gemma-4-26B-A4B-it-Q4_0.gguf",
+      "size": 14618145824,
+      "sha256": "d208665ab1cd3a69f7a9a4bc59430e8448c8093d9b06334f566ac59d6d504a03"
+    },
+    {
+      "id": "ai-balanced",
+      "name": "Debrief AI Balanced",
+      "summary": "Clear summaries and good questions, at a comfortable speed on a modern laptop.",
+      "tags": [
+        "Best for most laptops"
+      ],
+      "minRamGb": 12,
+      "ramGb": 16,
+      "cores": 6,
+      "appleRamGb": 16,
+      "file": "gemma-4-E4B-it-Q4_0.gguf",
+      "url": "https://huggingface.co/ggml-org/gemma-4-E4B-it-GGUF/resolve/8903cb408c7df39cde2ed15fac397e6d7be92951/gemma-4-E4B-it-Q4_0.gguf",
+      "size": 4590807392,
+      "sha256": "a555b900214b477d8880e7832e0b8925e139b0159640036b09fe472b6f2097f2"
+    },
+    {
+      "id": "ai-quick",
+      "name": "Debrief AI Quick",
+      "summary": "Reads long classes fast and keeps the laptop free. Simpler writing.",
+      "tags": [
+        "Fast",
+        "Everyday laptops"
+      ],
+      "minRamGb": 8,
+      "ramGb": 8,
+      "cores": 4,
+      "appleRamGb": 8,
+      "file": "gemma-4-E2B-it-Q4_0.gguf",
+      "url": "https://huggingface.co/ggml-org/gemma-4-E2B-it-GGUF/resolve/2a8538c2e2d4687953a86c422c7c623cfd022880/gemma-4-E2B-it-Q4_0.gguf",
+      "size": 2841481184,
+      "sha256": "8e30dff3ac4c8434c49a7036fa15564bdbb6044e42bf04550bf1a096ad7e6a52"
+    },
+    {
+      "id": "ai-deep",
+      "name": "Debrief AI Deep",
+      "summary": "Careful with hard questions and many languages. Slow without an Apple chip.",
+      "tags": [
+        "Careful",
+        "Best on Apple chips"
+      ],
+      "minRamGb": 16,
+      "ramGb": null,
+      "cores": null,
+      "appleRamGb": 16,
+      "file": "Qwen3.5-9B-Q4_K_M.gguf",
+      "url": "https://huggingface.co/unsloth/Qwen3.5-9B-GGUF/resolve/3885219b6810b007914f3a7950a8d1b469d598a5/Qwen3.5-9B-Q4_K_M.gguf",
+      "size": 5680522464,
+      "sha256": "03b74727a860a56338e042c4420bb3f04b2fec5734175f4cb9fa853daf52b7e8"
+    },
+    {
+      "id": "ai-languages",
+      "name": "Debrief AI Languages",
+      "summary": "Good at following instructions and at several languages. Slow without an Apple chip.",
+      "tags": [
+        "Many languages"
+      ],
+      "minRamGb": 8,
+      "ramGb": null,
+      "cores": null,
+      "appleRamGb": 8,
+      "file": "Qwen3.5-4B-Q4_K_M.gguf",
+      "url": "https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/e87f176479d0855a907a41277aca2f8ee7a09523/Qwen3.5-4B-Q4_K_M.gguf",
+      "size": 2740937888,
+      "sha256": "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4"
+    },
+    {
+      "id": "ai-mini",
+      "name": "Debrief AI Mini",
+      "summary": "The smallest one, for older laptops. Check its work before you share it.",
+      "tags": [
+        "Smallest",
+        "Basic quality"
+      ],
+      "minRamGb": 4,
+      "ramGb": 8,
+      "cores": 4,
+      "appleRamGb": 8,
+      "file": "Qwen3.5-2B-Q4_K_M.gguf",
+      "url": "https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/f6d5376be1edb4d416d56da11e5397a961aca8ae/Qwen3.5-2B-Q4_K_M.gguf",
+      "size": 1280835840,
+      "sha256": "aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223"
+    }
+  ]
+}

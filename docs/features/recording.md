@@ -3,6 +3,12 @@
 Three ways to get a recording into a class: the **class recorder** (our Chrome extension, free), an **upload**, and the
 **Recall.ai bot**, which exists only when the server has a Recall key. Depends on `scheduling`.
 
+## Recordings
+
+`/teach/recordings`: every recorded class with its transcript. Setting up the recorder is one step away at
+`/teach/recorder` ("Recorder settings"; the extension opens this address). The extension and the app are offered at the
+bottom of the sidebar (`GetTools`).
+
 ## Class recorder
 
 | Step | How |
@@ -21,7 +27,8 @@ teacher). If Google ends the connection, the status becomes `revoked` and the UI
 The transcript comes from the **desktop app** ([desktop.md](../desktop.md)): `getTranscriber()` returns null, so recordings
 finish with `transcriptStatus: 'pending'`, the app picks them up from `/api/desktop/recordings`, and
 `saveDesktopTranscript` (`server/desktop.ts`) stores the words, given to speakers by `speakers.ts`. The teacher sees it
-first; students after the recording is shared. `/teach/app` shows the app's work, models, settings and updates, or the
+first; students after the recording is shared. `/teach/recordings` lists every recording with its transcript and, inside the app, the app's work on them. The speech
+model is in Settings → Transcripts, updates are in Settings → Desktop app (`/teach/app` leads there), or the
 download when opened in a browser. `recorder_installs` remembers when a teacher's extension was last seen, so the app can
 show that it is connected.
 Speaking marks: Google Meet is covered by `npm run test:recorder` with a stand-in page; Zoom, Teams and Webex rely on

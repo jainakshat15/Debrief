@@ -5,6 +5,8 @@ export interface AiToolCall {
   name: string;
   /** Raw JSON string from the model. Parse with the tool's zod schema. */
   arguments: string;
+  /** Fields only this provider knows (Gemini's signature); they must go back exactly as they came. */
+  extra?: Record<string, unknown>;
 }
 
 /**
@@ -66,6 +68,10 @@ export interface ProviderRequest {
 export type FinishReason = 'stop' | 'length' | 'tool_calls' | 'content_filter' | 'error' | 'unknown';
 
 export interface ProviderResponse {
+  /** The same answer as before, read again by a job that started over: not counted twice. */
+  again?: boolean;
+  /** The answer was no good: don't use it again. */
+  forget?: () => Promise<void>;
   text: string;
   toolCalls: AiToolCall[];
   finishReason: FinishReason;
@@ -77,7 +83,7 @@ export interface ProviderResponse {
 
 export type ProviderStreamChunk =
   | { type: 'text'; delta: string }
-  | { type: 'tool_call'; index: number; id?: string; name?: string; argumentsDelta: string }
+  | { type: 'tool_call'; index: number; id?: string; name?: string; argumentsDelta: string; extra?: Record<string, unknown> }
   | {
       type: 'done';
       finishReason: FinishReason;
@@ -87,7 +93,7 @@ export type ProviderStreamChunk =
     };
 
 export interface AiProvider {
-  readonly name: 'openrouter' | 'fake';
+  readonly name: string;
   chat(request: ProviderRequest): Promise<ProviderResponse>;
   stream(request: ProviderRequest): AsyncIterable<ProviderStreamChunk>;
 }

@@ -505,6 +505,24 @@
   }
 }
 
+/* ---------- inside the desktop app (see src/lib/desktop/app-feel.ts) ---------- */
+@layer base {
+  /* The page stops dead at its edges and only ever moves up and down. */
+  html[data-app],
+  html[data-app] body {
+    overscroll-behavior: none;
+  }
+  html[data-app] body {
+    overflow-x: clip;
+    touch-action: pan-x pan-y;
+  }
+  /* Controls and menus aren't text; what people read and write stays selectable. */
+  html[data-app] :is(nav, aside, button, summary, [role="tab"], [role="menu"], [data-slot="app-topbar"]) {
+    user-select: none;
+    -webkit-user-select: none;
+  }
+}
+
 /* ---------- utilities ---------- */
 @utility focus-ring {
   outline: 2px solid var(--focus);

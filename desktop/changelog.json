@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.1.0",
+    "date": "2026-12-31",
+    "changes": [
+      "Run AI on your own computer, for free: summaries, study material, quizzes and the assistant",
+      "Choose from six AI models, with advice for your laptop, or use Ollama",
+      "The window behaves like an app: no bouncing, no accidental zoom or swipe back",
+      "Recordings and transcripts together on one page, and all app settings in Settings"
+    ]
+  },
+  {
     "version": "1.0.0",
     "date": "2026-12-30",
     "changes": [

@@ -1,5 +1,8 @@
 //! The work the app does in the background: getting models, and turning recordings into text one at a time.
 //! Every step is written down as it happens, so the app can be paused, closed or lose power at any point.
+#[path = "ai.rs"]
+pub mod ai;
+
 use crate::{
     models::{self, Fit, Hardware, MODELS},
     net::{self, Download, Trouble},
@@ -38,6 +41,7 @@ struct Data {
     signed_in: Option<bool>,
     online: bool,
     poll_now: bool,
+    ai: ai::AiLive,
 }
 
 pub struct Core {
@@ -104,7 +108,9 @@ impl Core {
                 j.phase = Phase::Waiting;
             }
         }
-        for m in saved.models.values_mut() {
+        ai::recheck(&dir, &mut saved.ai);
+        saved.ai.next_try = 0;
+        for m in saved.models.values_mut().chain(saved.ai.models.values_mut()) {
             m.next_try = 0;
         }
         if let Ok(dirs) = fs::read_dir(dir.join("jobs")) {
@@ -124,6 +130,7 @@ impl Core {
                 signed_in: None,
                 online: true,
                 poll_now: true,
+                ai: ai::AiLive::default(),
             }),
             wake: Condvar::new(),
             quitting: AtomicBool::new(false),
@@ -138,7 +145,7 @@ impl Core {
     }
 
     pub fn start(self: &Arc<Self>) {
-        for (name, run) in [("models", Core::models_loop as fn(&Core)), ("jobs", Core::jobs_loop), ("check", Core::check_loop)] {
+        for (name, run) in [("models", Core::models_loop as fn(&Core)), ("jobs", Core::jobs_loop), ("check", Core::check_loop), ("ai-models", Core::ai_models_loop), ("ai", Core::ai_work_loop)] {
             let core = self.clone();
             std::thread::Builder::new()
                 .name(name.into())
@@ -161,6 +168,7 @@ impl Core {
         self.quitting.store(true, Ordering::SeqCst);
         self.wake.notify_all();
         self.save(&self.lock());
+        self.ai_hand_back();
     }
     fn quitting(&self) -> bool {
         self.quitting.load(Ordering::SeqCst)
@@ -237,7 +245,7 @@ impl Core {
         json!({
             "hardware": self.hardware, "freeDiskBytes": free, "models": models, "jobs": d.saved.jobs,
             "settings": d.saved.settings, "signedIn": d.signed_in, "online": d.online, "user": d.user,
-            "runningJob": d.running_job,
+            "runningJob": d.running_job, "ai": self.ai_snapshot(&d),
         })
     }
 

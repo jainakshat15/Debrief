@@ -20,12 +20,12 @@ import { loadTeacherAccount } from '../../server/account';
 /** Tab key for a settings section id: "_platform.features" → "features", "notifications.preferences" → "notifications". */
 export function sectionKey(id: string): string {
   const [module, name] = id.split('.');
-  return module === '_platform' ? (name ?? id) : (module ?? id).replace(/^_/, '');
+  return module === '_platform' || module === 'recording' ? (name ?? id) : (module ?? id).replace(/^_/, '');
 }
 
 /**
  * /teach/settings: one tab per settings section contributed by effective modules (platform: profile, features,
- * AI quality, workspaces, account; features like notifications add their own).
+ * AI, workspaces, account; features like notifications add their own).
  */
 export async function TeacherSettingsPage({ section }: { section: string | null }) {
   const ctx = await getTeacherContext();

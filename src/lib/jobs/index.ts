@@ -30,6 +30,7 @@ export {
   type JobOutcome,
   type WorkerOptions,
 } from './runner';
+export { isJobWaiting } from './scope';
 export {
   createScheduler,
   defineSchedule,

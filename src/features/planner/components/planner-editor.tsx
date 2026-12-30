@@ -282,7 +282,8 @@ export function PlannerEditor({ data }: { data: PlannerData }) {
     setEditing(true);
     setDirty(false);
     setFillOpen(true);
-    router.replace('/teach/planner?new=1', { scroll: false });
+    // Only the address: a page load that arrives late on a slow connection would wipe what was added meanwhile.
+    window.history.replaceState(null, '', '/teach/planner?new=1');
   }
 
   return (
@@ -308,7 +309,11 @@ export function PlannerEditor({ data }: { data: PlannerData }) {
               <Chip
                 selected={p.id === planId}
                 icon={<Layers aria-hidden />}
-                onClick={() => router.push(`/teach/planner?plan=${p.id}`)}
+                onClick={() => {
+                  // The page still holds this plan (left with "New plan"): show it again.
+                  if (p.id === data.plan?.id) setSeenSignature('');
+                  router.push(`/teach/planner?plan=${p.id}`);
+                }}
               >
                 {p.name} · {p.rows} classes{p.scheduled ? ` (${p.scheduled} scheduled)` : ''}
               </Chip>

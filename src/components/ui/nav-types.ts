@@ -18,6 +18,8 @@ export interface NavItem {
   /** `prefix` (default) marks the item active on nested routes; `exact` only on the exact path. */
   match?: "prefix" | "exact";
   external?: boolean;
+  /** Other paths that belong to this item (e.g. its settings page). */
+  also?: readonly string[];
 }
 
 export interface NavGroup {
@@ -28,8 +30,9 @@ export interface NavGroup {
 }
 
 /** True when `pathname` should mark `item` as the current page. */
-export function isNavItemActive(item: Pick<NavItem, "href" | "match" | "external">, pathname: string | null): boolean {
+export function isNavItemActive(item: Pick<NavItem, "href" | "match" | "external" | "also">, pathname: string | null): boolean {
   if (!pathname || item.external) return false;
+  if (item.also?.some((path) => pathname === path || pathname.startsWith(`${path}/`))) return true;
   const href = item.href.split(/[?#]/)[0] ?? item.href;
   if (item.match === "exact" || href === "/") return pathname === href;
   return pathname === href || pathname.startsWith(href.endsWith("/") ? href : `${href}/`);

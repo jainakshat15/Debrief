@@ -8,7 +8,7 @@ export const metadata: Metadata = {
   description: 'What Debrief and the Debrief class recorder collect, why, and how to have it deleted.',
 };
 
-const UPDATED = '29 December 2026';
+const UPDATED = '31 December 2026';
 
 function Part({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -97,9 +97,29 @@ export default function PrivacyPage() {
               you share the recording.
             </li>
             <li>
-              It downloads speech models from Hugging Face and new versions of itself from GitHub. They see your IP
+              It downloads speech and AI models from Hugging Face and new versions of itself from GitHub. They see your IP
               address, like any website you visit, but nothing about you or your classes.
             </li>
+          </Points>
+        </Part>
+
+        <Part title="AI features">
+          <Points>
+            <li>
+              AI features are off until the teacher sets up an AI. Then class text such as transcripts, notes, questions and
+              students’ answers is used to write summaries, study material, quizzes, feedback and replies.
+            </li>
+            <li>
+              <strong className="text-ink">With the teacher’s own key:</strong> that text is sent to the AI company the
+              teacher chose, under the teacher’s agreement with that company. Settings → AI says what each company may do
+              with it. We store the key encrypted and delete it when the teacher removes it.
+            </li>
+            <li>
+              <strong className="text-ink">On the teacher’s own computer:</strong> no AI company is involved. Debrief passes the
+              questions to the teacher’s app and saves the answers. Copies made for this are deleted when the work is done,
+              after 3 days at the latest.
+            </li>
+            <li>We don’t train AI models with your data.</li>
           </Points>
         </Part>
 
@@ -119,7 +139,7 @@ export default function PrivacyPage() {
             people at Debrief don’t read it unless you ask us to, or it’s needed for security or by law.
           </p>
           <p>
-            You can disconnect Drive on the Class recorder page, or remove Debrief in your{' '}
+            You can disconnect Drive in Recordings → Recorder settings, or remove Debrief in your{' '}
             <Link href="https://myaccount.google.com/permissions">Google account</Link>. Recordings already in
             your Drive stay there until you delete them.
           </p>
@@ -165,7 +185,7 @@ export default function PrivacyPage() {
 
         <Part title="Changes">
           <p>
-            If we change how we use your data, for example when we add AI features, we update this page and tell you
+            If we change how we use your data, we update this page and tell you
             in Debrief or by email before it applies to you.
           </p>
         </Part>

@@ -113,8 +113,8 @@ export function ShellDemo() {
       sidebarFooter={
         variant === "teacher" ? (
           <div className="grid gap-1">
-            <p className="eyebrow">Class recorder</p>
-            <p className="text-small text-ink-2">BrightPath Notetaker</p>
+            <p className="eyebrow">Get Debrief</p>
+            <p className="text-small text-ink-2">Chrome extension and desktop app</p>
           </div>
         ) : undefined
       }

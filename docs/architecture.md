@@ -18,6 +18,7 @@ disagree, fix one of them in the same change.
 | Database | PostgreSQL + Drizzle ORM (`drizzle-kit` migrations). PGlite (in-process Postgres) for tests and zero-setup dev |
 | Auth | Better Auth (email + password, Google), Drizzle adapter, database sessions |
 | LLM | OpenRouter (OpenAI-compatible API), model chosen by **tier** per teacher |
+| Teacher's own AI | A key of theirs (`src/lib/ai/cloud.ts`) or a model on their computer (`src/lib/ai/local.ts`, run by the desktop app). See `docs/ai.md` |
 | Class recorder | Our Chrome extension (`extension/`): records the meeting tab and who spoke when, uploads to the teacher's Google Drive |
 | Meeting bot (optional, on with `RECALL_API_KEY`) | Recall.ai (bots join Zoom / Meet / Teams links; webhooks deliver status, transcript, recording) |
 | Files | Any S3-compatible store (AWS S3, Cloudflare R2, MinIO locally) |

@@ -114,6 +114,7 @@ describe('feature registry', () => {
       '_platform.features',
       '_platform.ai',
       '_platform.context',
+      '_platform.app',
       '_platform.workspaces',
       '_platform.account',
     ]);

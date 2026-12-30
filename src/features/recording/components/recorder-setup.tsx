@@ -37,6 +37,7 @@ import { toast } from '@/components/ui/toast';
 import { useAction } from '@/lib/actions/use-action';
 import { tellApp, useDesktopApp } from '@/lib/desktop/bridge';
 
+import { useRecorderVersion } from './use-recorder-version';
 import {
   chooseDriveFolderAction,
   disconnectDriveAction,
@@ -69,29 +70,6 @@ const RESULT: Record<string, { tone: 'success' | 'warning' | 'danger'; text: str
   expired: { tone: 'warning', text: 'That took too long. Try again.' },
   error: { tone: 'danger', text: 'Google Drive didn’t answer as expected. Try again in a moment.' },
 };
-
-/** Asks the extension's page script whether it is here. `undefined` while we don't know yet. */
-function useRecorderVersion(): string | null | undefined {
-  const [version, setVersion] = useState<string | null | undefined>(undefined);
-  useEffect(() => {
-    const onMessage = (e: MessageEvent) => {
-      const data = e.data as { source?: string; version?: string } | null;
-      if (e.source === window && data?.source === 'debrief-recorder') setVersion(data.version ?? '');
-    };
-    window.addEventListener('message', onMessage);
-    const ping = () => window.postMessage({ source: 'debrief-site', type: 'ping' }, window.location.origin);
-    ping();
-    const first = window.setTimeout(() => setVersion((v) => (v === undefined ? null : v)), 1200);
-    // Keeps asking, so the page moves on by itself once the extension is installed.
-    const again = window.setInterval(ping, 2000);
-    return () => {
-      window.removeEventListener('message', onMessage);
-      window.clearTimeout(first);
-      window.clearInterval(again);
-    };
-  }, []);
-  return version;
-}
 
 function Step({
   n,
@@ -143,7 +121,7 @@ export function RecorderSetup({
 }) {
   const app = useDesktopApp();
   const router = useRouter();
-  const installed = useRecorderVersion();
+  const installed = useRecorderVersion(true);
   // In the app, setting up happens in Chrome: look again when the teacher comes back.
   useEffect(() => {
     if (!app) return;

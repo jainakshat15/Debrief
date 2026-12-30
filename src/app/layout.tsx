@@ -3,6 +3,7 @@ import localFont from "next/font/local";
 import { themeScript, ThemeProvider } from "@/components/ui/theme";
 import { Toaster } from "@/components/ui/toast";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { appFeelScript } from "@/lib/desktop/app-feel";
 import "./globals.css";
 
 // Self-hosted variable fonts (SIL Open Font License, see ./fonts/*-LICENSE.txt): builds never fetch from Google Fonts.
@@ -47,6 +48,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <head>
         {/* Applies the saved theme and brand before first paint (no flash). */}
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        {/* Inside the desktop app: behave like an app from the first frame. */}
+        <script dangerouslySetInnerHTML={{ __html: appFeelScript }} />
       </head>
       <body className="min-h-dvh bg-bg text-ink antialiased">
         <ThemeProvider>
