@@ -876,10 +876,10 @@ mod tests {
         let shape = json!({ "type": "object", "properties": { "summary": { "type": "string" }, "topics": { "type": "array", "items": { "type": "string" } } }, "required": ["summary", "topics"], "additionalProperties": false });
         let question = |id: &str, live: bool, extra: Value| {
             let mut body = json!({
-                "model": "ai-mini", "stream": true, "stream_options": { "include_usage": true }, "max_tokens": 200, "temperature": 0.3,
+                "model": "ai-mini", "stream": true, "stream_options": { "include_usage": true }, "max_tokens": 800, "temperature": 0,
                 "chat_template_kwargs": { "enable_thinking": false }, "reasoning_budget_tokens": 0,
                 "messages": [
-                    { "role": "system", "content": "You help a teacher. Be brief." },
+                    { "role": "system", "content": "You help a teacher. Answer in English, in one short sentence." },
                     { "role": "user", "content": "Class: today we solved quadratic equations by factoring and with the formula. आज हमने द्विघात समीकरण हल किए।" },
                 ],
             });
