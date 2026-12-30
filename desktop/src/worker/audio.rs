@@ -7,11 +7,13 @@ use symphonia::core::{
     io::MediaSourceStream,
     units::{TimeBase, Timestamp},
 };
-use unsafe_libopus::{opus_decode_float, opus_decoder_create, opus_decoder_destroy, OpusDecoder};
+use unsafe_libopus::{opus_decode_float, opus_decoder_create, opus_decoder_destroy, opus_packet_get_nb_samples, OpusDecoder};
 
 const OPUS_RATE: i32 = 16_000;
 /// The longest Opus packet is 120 ms.
 const OPUS_FRAMES: usize = OPUS_RATE as usize * 120 / 1000;
+/// Going on in the middle: decoders need a little sound before that point to be back in shape. It isn't used.
+const WARM_UP: f64 = 2.0;
 
 struct Opus {
     decoder: *mut OpusDecoder,
@@ -41,6 +43,16 @@ impl Drop for Opus {
         // Safety: created in `new`, freed once.
         unsafe { opus_decoder_destroy(self.decoder) }
     }
+}
+
+/// How long a packet lasts, without decoding it.
+fn opus_seconds(packet: &[u8]) -> f64 {
+    if packet.is_empty() {
+        return 0.0;
+    }
+    // Safety: reads only the header of the packet, within the given length.
+    let n = unsafe { opus_packet_get_nb_samples(packet.as_ptr(), packet.len() as i32, OPUS_RATE) };
+    n.max(0) as f64 / OPUS_RATE as f64
 }
 
 enum Decoder {
@@ -111,9 +123,21 @@ impl Audio {
             }
             let stamp = self.base.and_then(|b| b.calc_time(packet.pts)).map(|t| t.as_secs_f64());
             let at = stamp.or(self.clock).unwrap_or(0.0).max(0.0);
-            if at < self.skip_to - 0.2 {
-                self.clock = Some(at);
-                continue; // reading past is quick; only decoding costs time
+            if at < self.skip_to - WARM_UP {
+                // Reading past is quick; only decoding costs time. The clock counts on exactly as if we had decoded, so
+                // the pieces after a stop are cut at the same places as without one.
+                let length = match &self.decoder {
+                    Decoder::Opus(_) => opus_seconds(&packet.data),
+                    Decoder::Other(_) => {
+                        let ticks = Timestamp::new(packet.dur.get() as i64);
+                        self.base.and_then(|b| b.calc_time(ticks)).map_or(0.0, |t| t.as_secs_f64())
+                    }
+                };
+                self.clock = (length > 0.0).then(|| match self.clock {
+                    Some(c) if (at - c).abs() <= 0.3 => c + length,
+                    _ => at + length,
+                });
+                continue;
             }
             let (rate, samples) = match &mut self.decoder {
                 Decoder::Opus(o) => (OPUS_RATE, o.decode(&packet.data).to_vec()),
@@ -133,9 +157,9 @@ impl Audio {
             }
             let length = samples.len() as f64 / rate as f64;
             // Browser clocks wobble by a few ms per packet: follow our own count unless something is really missing.
-            let expected = self.clock.filter(|_| at >= self.skip_to).unwrap_or(at);
+            let expected = self.clock.unwrap_or(at);
             let gap = at - expected;
-            let (at, samples) = if gap > 0.3 && gap < 6.0 * 3600.0 {
+            let (at, mut samples) = if gap > 0.3 && gap < 6.0 * 3600.0 {
                 let mut padded = vec![0.0; (gap.min(30.0) * rate as f64) as usize];
                 let begin = at - padded.len() as f64 / rate as f64;
                 padded.extend(samples);
@@ -146,7 +170,53 @@ impl Audio {
                 (expected, samples)
             };
             self.clock = Some(if gap.abs() > 0.3 { stamp.unwrap_or(at) } else { expected } + length);
-            return Ok(Some(Block { at, rate, samples }));
+            // Begin at exactly the asked moment: no sound is heard twice.
+            let early = ((self.skip_to - at) * rate as f64).round().max(0.0) as usize;
+            if early >= samples.len() {
+                continue;
+            }
+            samples.drain(..early);
+            return Ok(Some(Block { at: at + early as f64 / rate as f64, rate, samples }));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn samples(path: &Path, from: f64) -> (f64, Vec<f32>) {
+        let mut audio = Audio::open(path, from).unwrap();
+        let (mut begin, mut all) = (None, vec![]);
+        while let Some(b) = audio.next().unwrap() {
+            begin.get_or_insert(b.at);
+            all.extend(b.samples);
+        }
+        (begin.unwrap(), all)
+    }
+
+    #[test]
+    fn goes_on_at_exactly_the_same_sample() {
+        let (rate, count) = (16_000u32, 16_000u32 * 10);
+        let mut wav = b"RIFF".to_vec();
+        wav.extend((36 + count * 2).to_le_bytes());
+        wav.extend(b"WAVEfmt ");
+        wav.extend(16u32.to_le_bytes());
+        wav.extend([1u16, 1].map(u16::to_le_bytes).concat());
+        wav.extend([rate, rate * 2].map(u32::to_le_bytes).concat());
+        wav.extend([2u16, 16].map(u16::to_le_bytes).concat());
+        wav.extend(b"data");
+        wav.extend((count * 2).to_le_bytes());
+        wav.extend((0..count).flat_map(|i| ((i * 7919 % 30_011) as i16).to_le_bytes()));
+        let path = std::env::temp_dir().join(format!("debrief-audio-{}.wav", std::process::id()));
+        std::fs::write(&path, wav).unwrap();
+        let (_, whole) = samples(&path, 0.0);
+        assert_eq!(whole.len(), count as usize);
+        for skip in [1_600, 50_001, 96_123] {
+            let (begin, rest) = samples(&path, skip as f64 / rate as f64);
+            assert!((begin - skip as f64 / rate as f64).abs() < 1e-6, "{begin}");
+            assert!(rest == whole[skip..], "different sound after {skip}");
+        }
+        std::fs::remove_file(&path).unwrap();
     }
 }

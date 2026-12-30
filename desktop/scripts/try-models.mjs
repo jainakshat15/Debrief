@@ -153,7 +153,7 @@ const LIMIT = {
 };
 
 let bad = 0;
-for (const m of models) {
+async function tryModel(m) {
   const model = path.join(dir, m.id);
   for (const f of m.files) {
     const at = await get(`${HF}/${m.repo}/resolve/${m.revision}/${f.name}`, path.join(model, f.name));
@@ -200,6 +200,8 @@ for (const m of models) {
       const kept = lines(again.out).length;
       assert(kept > 0 && !lines(again.out).at(-1).done, 'was killed in the middle');
       assert.equal(await run(again), 0);
+      const cuts = (f) => lines(f).map((l) => l.at.toFixed(3));
+      assert.deepEqual(cuts(again.out), cuts(task.out), `${m.id}: cut at the same places after being killed`);
       assert.equal(
         words(again.out)
           .map((w) => w[1])
@@ -211,4 +213,10 @@ for (const m of models) {
     }
   }
 }
+// One bad model doesn't hide the results of the others.
+for (const m of models)
+  await tryModel(m).catch((error) => {
+    bad++;
+    console.log(`FAIL ${m.id}: ${error.message}`);
+  });
 process.exit(bad ? 1 : 0);
