@@ -11,6 +11,7 @@ export * from "./button";
 export * from "./icon-button";
 export * from "./button-group";
 export * from "./copy-button";
+export * from "./whatsapp-button";
 
 // Forms
 export * from "./form";

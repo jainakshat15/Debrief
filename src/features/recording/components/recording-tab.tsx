@@ -239,7 +239,14 @@ export async function TeacherRecordingTab({ classId, orgId }: { classId: string;
           }}
         />
       )}
-      {!viaSummary && <ShareRecording classId={cls.id} shared={shared} />}
+      {!viaSummary && (
+        <ShareRecording
+          classId={cls.id}
+          classTitle={cls.title}
+          shared={shared}
+          canLink={isEnabled(ctx, 'student_portal')}
+        />
+      )}
       <RecordingReplay
         driveUrl={data.playback.driveUrl}
         notice={

@@ -21,6 +21,7 @@ export function flagsOf(ctx: TeacherContext): LibraryFlags {
     quizzesOn: isEnabled(ctx, 'quizzes'),
     aiOn: isEnabled(ctx, 'ai_content'),
     assignmentsOn: isEnabled(ctx, 'assignments'),
+    portalOn: isEnabled(ctx, 'student_portal'),
   };
 }
 

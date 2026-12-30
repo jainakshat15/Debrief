@@ -212,6 +212,13 @@ Copies text (invite links, join codes) and confirms inline ("Copied", announced 
 <CopyButton value={inviteUrl} label="Copy invite link" />
 ```
 
+### WhatsAppButton
+Link that opens WhatsApp (`wa.me`) with a bold title, a note and a link to a student page typed in; the teacher picks the chat and sends it. Debrief sends nothing. Disabled until the page is live. Show it only when students can already open the page and the student portal is on.
+- `title`, `note` (shortened after 600 characters), `path` (`/learn/…`), Button `variant`/`size`
+```tsx
+<WhatsAppButton title={quiz.title} note="Closes Friday." path={`/learn/quizzes/${quiz.id}`} />
+```
+
 ## Forms
 
 ### Field

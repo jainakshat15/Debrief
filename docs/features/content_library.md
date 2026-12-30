@@ -25,6 +25,8 @@ individual students, tracked per student.
 - **Share**: batches and/or students from the teacher's batches, optional open and close dates, a message. Sharing a
   draft publishes it; sharing again with the same target updates the dates. Students get a notification
   (`content_library.shared` / `quizzes.shared`).
+- **Share on WhatsApp** (item page, once shared and with the student portal on): `WhatsAppButton` with the title, dates
+  that are the same for everyone, and the student link. Students still sign in to open it.
 - **Class Content tab** (`classTabs`): items made for / shared with that class, with the Create menu pre-filled.
 
 ## Student

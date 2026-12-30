@@ -11,6 +11,7 @@ Three ways to get a recording into a class: the **class recorder** (our Chrome e
 | Sign-in | The extension has none of its own: it calls `/api/extension/session` with the website's cookie. |
 | Record | Popup → Start. `offscreen.js` records the tab (720p, 15 fps) plus the microphone, written to disk as it goes. `meeting.js` reads names, speaking marks and the mute button from the meeting page; `tracker.js` turns that and the sound levels into turns in ms from the start of the video. It stops when the call ends, the tab closes or the teacher presses Stop. |
 | Save | `/api/extension/uploads` opens a resumable Drive upload; the browser sends the video straight to Google and carries on after a lost connection or a restart; `/api/extension/recordings` then stores the recording, people and turns (safe to repeat: `clientId`), and writes "… - who spoke.txt" next to the video. |
+| Tell students | Once shared, **Share on WhatsApp** types a message with the student's class link. It never links to Drive: students need no access to the file. |
 | Watch | `/api/recordings/<id>/media` streams from Drive in parts of at most 4 MB, after checking access. Students see it once the teacher presses "Share with students" (`recordingShared`) or shares the class. |
 
 Code: `server/drive.ts` (connection, folders; tokens encrypted with `@/lib/crypto`), `server/extension.ts`,

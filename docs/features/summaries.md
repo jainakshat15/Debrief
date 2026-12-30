@@ -26,7 +26,7 @@ edits, regenerates sections, keeps versions and shares it with students. Depends
    `{ classId, types, difficulty }` (contract for agent K).
 4. Summary tab: share bar (not shared / shared with batches · version), **Share with DSA Batch 7 / Share with students**
    (pick batches; students notified), Stop sharing, more menu (Version history sheet with preview + restore, Review
-   again, Rewrite everything); player with the topic timeline and question markers + Topics / Transcript pane; TL;DR
+   again, Rewrite everything), and once shared **Share on WhatsApp** (title, TL;DR, class link); player with the topic timeline and question markers + Topics / Transcript pane; TL;DR
    edit + regenerate; topic accordions (number in timeline colour, gist, time range plays, understanding signal +
    teacher note — teacher only, question count, key points, examples, key terms, syllabus link, edit, regenerate);
    key moments (jump), "Before the next class" (edit), action items.

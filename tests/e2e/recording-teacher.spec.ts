@@ -47,6 +47,8 @@ test.describe('teacher: questions inbox and webhooks', () => {
     test.skip(res?.status() === 404, 'class page not available in this branch');
     await page.getByRole('tab', { name: 'Summary' }).click();
     await expect(page.getByText(/Shared with DSA Batch 7/)).toBeVisible();
+    const whatsApp = await page.getByRole('link', { name: 'Share on WhatsApp' }).getAttribute('href');
+    expect(new URL(whatsApp ?? '').searchParams.get('text')).toContain(`/learn/classes/${classId}?tab=summary`);
     await page.getByRole('tab', { name: 'Attendance' }).click();
     await expect(page.getByRole('heading', { name: 'Who was in class' })).toBeVisible();
     await expect(page.getByText('Set by you').first()).toBeVisible();

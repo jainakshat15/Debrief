@@ -39,7 +39,7 @@ function AlertBody({ tone = "info", title, children, action, onDismiss, dismissL
           {title && <p className="font-semibold text-ink">{title}</p>}
           {children && <div className="text-small text-ink-2">{children}</div>}
         </div>
-        {action && <div className="flex shrink-0 flex-wrap items-center gap-2">{action}</div>}
+        {action && <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2">{action}</div>}
       </div>
       {onDismiss && (
         <button

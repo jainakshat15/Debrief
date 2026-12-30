@@ -29,6 +29,7 @@ import {
   SheetHeader,
   SheetTitle,
   Spinner,
+  WhatsAppButton,
 } from '@/components/ui';
 import { toast } from '@/components/ui/toast';
 import { fmtClock, platformLabel } from '@/features/recording/ui';
@@ -236,6 +237,13 @@ export function TeacherSummary({
             <span className="text-ink-3">Version {s?.version ?? 1}</span>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            {published && data.batches.length > 0 && data.features.studentPortal && (
+              <WhatsAppButton
+                title={data.cls.title}
+                note={s?.tldr}
+                path={`/learn/classes/${data.cls.id}?tab=summary`}
+              />
+            )}
             {published && (
               <ConfirmDialog
                 trigger={<Button>Stop sharing</Button>}

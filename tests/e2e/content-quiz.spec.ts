@@ -49,6 +49,13 @@ test.describe('content: quizzes end to end', () => {
     await dialog.getByRole('button', { name: 'Share with Grade 10-A' }).click();
     await expect(dialog).toBeHidden();
 
+    // WhatsApp opens with the quiz's name and the students' link typed in.
+    const whatsApp = teacher.getByRole('link', { name: 'Share on WhatsApp' });
+    await expect(whatsApp).toHaveAttribute('href', /^https:\/\/wa\.me\/\?text=.*http/);
+    const text = new URL((await whatsApp.getAttribute('href')) ?? '').searchParams.get('text') ?? '';
+    expect(text).toContain('Claims check');
+    expect(text).toContain(`${new URL(teacher.url()).origin}/learn/quizzes/${itemId}`);
+
     const studentCtx = await browser.newContext();
     await signIn(studentCtx, 'riya.desai@student.example');
     const student = await studentCtx.newPage();

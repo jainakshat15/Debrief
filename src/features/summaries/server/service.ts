@@ -209,7 +209,7 @@ export interface TeacherSummaryData {
   } | null;
   capture: ReviewCapture | null;
   questions: QuestionMarker[];
-  features: { aiContent: boolean; difficulty: boolean; classQa: boolean; syllabus: boolean };
+  features: { aiContent: boolean; difficulty: boolean; classQa: boolean; syllabus: boolean; studentPortal: boolean };
   /** Quick review step 1 "Who and what was this class?": the class's syllabus place (pickers only with syllabus on). */
   identity: {
     subjectId: string | null;
@@ -366,6 +366,7 @@ export async function getTeacherSummary(ctx: TeacherContext, classId: string): P
       difficulty: isEnabled(ctx, 'difficulty'),
       classQa: isEnabled(ctx, 'class_qa'),
       syllabus: isEnabled(ctx, 'syllabus'),
+      studentPortal: isEnabled(ctx, 'student_portal'),
     },
     identity: {
       subjectId: cls.subjectId,

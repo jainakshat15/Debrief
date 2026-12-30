@@ -9,6 +9,7 @@ import { ButtonGroup } from "@/components/ui/button-group";
 import { Checkbox, CheckboxCard } from "@/components/ui/checkbox";
 import { Combobox, type ComboboxOption } from "@/components/ui/combobox";
 import { CopyButton } from "@/components/ui/copy-button";
+import { WhatsAppButton } from "@/components/ui/whatsapp-button";
 import { DatePicker } from "@/components/ui/date-picker";
 import { DateTimePicker } from "@/components/ui/date-time-picker";
 import { Field, Fieldset } from "@/components/ui/field";
@@ -233,6 +234,7 @@ export function FormsSection() {
         </ButtonGroup>
         <CopyButton value="https://debrief.app/join/dsa7-x2k9" label="Copy invite link" />
         <CopyButton value="DSA7-X2K9" label="Copy join code" iconOnly />
+        <WhatsAppButton title="Graphs quiz" note="Closes Friday." path="/learn/quizzes" />
       </Demo>
 
       <Demo title="Example form" note="zod schema + react-hook-form; inline errors, server errors, loading submit.">

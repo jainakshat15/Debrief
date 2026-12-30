@@ -9,6 +9,8 @@ export interface LibraryFlags {
   quizzesOn: boolean;
   aiOn: boolean;
   assignmentsOn: boolean;
+  /** Students have their own pages, so a link to one works. */
+  portalOn: boolean;
 }
 
 export interface LibraryItemDTO {
@@ -122,6 +124,26 @@ export function formatShortDate(iso: string | null, timeZone?: string): string {
     minute: '2-digit',
     timeZone,
   }).format(new Date(iso));
+}
+
+/** What to tell students about shared content on WhatsApp; dates only when they are the same for everyone. */
+export function shareNote(
+  isQuiz: boolean,
+  shares: readonly { opensAt: string | null; dueAt: string | null }[],
+  timeZone: string,
+  now = Date.now(),
+): string {
+  const same = (key: 'opensAt' | 'dueAt') =>
+    shares.every((s) => s[key] === shares[0]?.[key]) ? (shares[0]?.[key] ?? null) : null;
+  const opens = same('opensAt');
+  const due = same('dueAt');
+  return [
+    isQuiz ? 'A quiz for you on Debrief.' : 'New class material for you on Debrief.',
+    opens && Date.parse(opens) > now ? `Opens ${formatShortDate(opens, timeZone)}.` : '',
+    due && Date.parse(due) > now ? `${isQuiz ? 'Closes' : 'Due'} ${formatShortDate(due, timeZone)}.` : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
 }
 
 export function timeAgo(iso: string, now = Date.now()): string {

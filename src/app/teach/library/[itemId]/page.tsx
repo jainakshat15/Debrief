@@ -15,12 +15,13 @@ import {
   PageHeader,
   SkeletonPage,
   StatusBadge,
+  WhatsAppButton,
 } from '@/components/ui';
 import { GenerationProgress, RefineMenu } from '@/features/ai_content/ui';
 import { ContentBodyView } from '@/features/content_library/components/content-body-view';
 import { ContentTypeBadge } from '@/features/content_library/components/content-type-badge';
 import { ItemActions } from '@/features/content_library/components/item-detail';
-import { formatShortDate } from '@/features/content_library/components/types';
+import { formatShortDate, shareNote } from '@/features/content_library/components/types';
 import { CONTENT_SOURCE_LABELS, LIBRARY_STATUS } from '@/features/content_library/lib/content-types';
 import { loadOr, teacherPage } from '@/features/content_library/page-guards';
 import { teacherBatches } from '@/features/content_library/server/audience';
@@ -75,6 +76,13 @@ async function ItemPage({
     return [s?.name, c?.name].filter(Boolean).join(' › ');
   })();
   const isQuiz = item.type === 'quiz';
+  const existing = shares.map((s) => ({
+    id: s.id,
+    label: s.label,
+    audienceKind: s.audienceKind,
+    opensAt: s.opensAt?.toISOString() ?? null,
+    dueAt: s.dueAt?.toISOString() ?? null,
+  }));
   const canRefine =
     flags.aiOn && !generating && item.type !== 'file' && item.type !== 'link' && (!isQuiz || flags.quizzesOn);
 
@@ -103,6 +111,13 @@ async function ItemPage({
                 <Link href={`/teach/quizzes/${item.id}`}>Results</Link>
               </Button>
             ) : null}
+            {status === 'shared' && flags.portalOn && !generating ? (
+              <WhatsAppButton
+                title={item.title}
+                note={shareNote(isQuiz, existing, tz)}
+                path={`/learn/${isQuiz ? 'quizzes' : 'content'}/${item.id}`}
+              />
+            ) : null}
             <ItemActions
               item={{
                 id: item.id,
@@ -115,13 +130,7 @@ async function ItemPage({
               }}
               batches={batches}
               syllabus={syllabus}
-              existing={shares.map((s) => ({
-                id: s.id,
-                label: s.label,
-                audienceKind: s.audienceKind,
-                opensAt: s.opensAt?.toISOString() ?? null,
-                dueAt: s.dueAt?.toISOString() ?? null,
-              }))}
+              existing={existing}
               autoShare={sp.share === '1'}
               canEdit={!generating || generating === 'failed' || generating === 'skipped'}
             />
