@@ -178,6 +178,20 @@ impl Cutter {
     }
 }
 
+/// The piece, louder if someone speaks softly; `None` for silence and steady hiss, which cost time and make some models
+/// invent text.
+fn audible(samples: &[f32], rate: usize) -> Option<Vec<f32>> {
+    let mut levels: Vec<f32> = samples.chunks(rate / 10).map(loudness).collect();
+    levels.sort_by(f32::total_cmp);
+    let (quiet, normal, loudest) = (levels[levels.len() / 10], levels[levels.len() * 9 / 10], *levels.last()?);
+    // Speech goes up and down; hiss doesn't.
+    if loudest < 0.0003 || (loudest < 0.002 && loudest < 2.0 * quiet) {
+        return None;
+    }
+    let gain = (0.1 / normal.max(1e-6)).clamp(1.0, 50.0);
+    Some(samples.iter().map(|s| (s * gain).clamp(-1.0, 1.0)).collect())
+}
+
 /// Stretches (seconds from the start of the piece) where someone clearly speaks but the model gave no words. Models
 /// sometimes skip a sentence, or a whole piece.
 fn missed(samples: &[f32], rate: usize, said: &[f64]) -> Vec<(f64, f64)> {
@@ -206,10 +220,7 @@ impl Reader {
     pub fn read(&self, piece: &Piece) -> Option<Segment> {
         let Piece { begin, end, rate, samples } = piece;
         let (begin, end, rate) = (*begin, *end, *rate as usize);
-        // Silence makes some models invent text, and costs time.
-        if !samples.chunks(rate / 10).any(|c| loudness(c) > 0.002) {
-            return None;
-        }
+        let samples = &audible(samples, rate)?;
         let (mut words, timed) = self.hear(samples, rate, begin, PAD);
         if timed || words.is_empty() {
             let said: Vec<f64> = words.iter().map(|w| w.0 - begin).collect();
@@ -296,6 +307,20 @@ mod tests {
         s[112_000..118_000].fill(0.0);
         let cut = quietest(&s, 16_000);
         assert!((112_000..118_000).contains(&cut), "{cut}");
+    }
+
+    #[test]
+    fn hears_soft_speech_but_not_hiss() {
+        let hiss = |level: f32| -> Vec<f32> { (0..80_000).map(|i| (i * 7919 % 2001) as f32 / 1000.0 * level - level).collect() };
+        assert!(audible(&[0.0; 80_000], 16_000).is_none());
+        assert!(audible(&hiss(0.0015), 16_000).is_none());
+        let mut soft = hiss(0.0002);
+        soft[20_000..60_000].iter_mut().enumerate().for_each(|(i, s)| *s += 0.002 * (i as f32 * 0.1).sin());
+        let louder = audible(&soft, 16_000).unwrap();
+        assert!(loudness(&louder[20_000..60_000]) > 0.05);
+        let mut normal = soft.clone();
+        normal.iter_mut().for_each(|s| *s *= 100.0);
+        assert!(audible(&normal, 16_000).unwrap() == normal); // loud enough already
     }
 
     #[test]

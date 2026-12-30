@@ -140,7 +140,7 @@ join(
   path.join(dir, 'hi.webm'),
 );
 
-// Many people reading different English sentences.
+// Many people reading different English sentences, half of them very softly.
 const fleursEn = fleurs.replace('hi_in', 'en_us');
 const enRows = readFileSync(await get(`${fleursEn}/dev.tsv`, path.join(dir, 'en.tsv')), 'utf8')
   .split('\n')
@@ -155,6 +155,12 @@ join(
   path.join(dir, 'people.webm'),
 );
 
+// A minute in which nobody speaks, with a soft hiss.
+execFileSync('ffmpeg', [
+  ...['-v', 'error', '-y', '-f', 'lavfi', '-i', 'anoisesrc=d=60:c=pink:a=0.004:r=48000:seed=1'],
+  ...['-c:a', 'libopus', '-b:a', '64k', path.join(dir, 'hiss.webm')],
+]);
+
 const TESTS = {
   people: { media: path.join(dir, 'people.webm'), text: enRows.map((r) => r[2]).join(' ') },
   en: { media: path.join(dir, 'en.webm'), text: `${enText} ${enText} ${enText}` },
@@ -163,8 +169,8 @@ const TESTS = {
 /** The most mistakes we accept. Only Core offers Hindi. */
 const LIMIT = {
   core: { en: 0.08, people: 0.2, hi: 0.25 },
-  'english-pro': { en: 0.08, people: 0.15 },
-  lite: { en: 0.15, people: 0.3 },
+  'english-pro': { en: 0.08, people: 0.12 },
+  lite: { en: 0.15, people: 0.2 },
   mini: { en: 0.2, people: 0.4 },
 };
 
@@ -181,6 +187,14 @@ async function tryModel(m) {
       );
     else assert.equal(readFileSync(at).length, f.size, `${m.id} ${f.name}`);
   }
+  const hiss = path.join(dir, `${m.id}-hiss.jsonl`);
+  rmSync(hiss, { force: true });
+  const about = { model, kind: m.kind, language: 'en', threads: 4, out: hiss };
+  assert.equal(await run({ ...about, media: path.join(dir, 'hiss.webm') }), 0);
+  const invented = words(hiss).length;
+  if (invented > 3) bad++;
+  console.log(`${invented > 3 ? 'FAIL' : 'ok  '} ${m.id}: ${invented} words out of a minute of hiss`);
+
   for (const [language, { media, text }] of Object.entries(TESTS)) {
     if (language === 'hi' && !m.languages.includes('hi')) continue;
     const task = {
