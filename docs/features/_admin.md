@@ -72,7 +72,7 @@ Any other `<feature>.<verb>` event counts towards activity, adoption and the fea
 ## Seed
 
 `src/features/_admin/seed.ts` (deterministic): 60 days of usage events for the four seeded teachers and their students
-with accounts, ~300 metered AI calls across tiers/models/features, AI budget ($25 default, Priya $150, Elena $0.25 so
+with accounts, ~300 metered AI calls across tiers/models/features, AI budget ($25 default, Priya $150, Elena $0.25 or a bit above what she has spent, so
 she shows "close to cap"), the AI assistant in **beta** for BrightPath Academy and Elena, one job waiting to retry, one
 that gave up, one failed webhook and two audit entries.
 

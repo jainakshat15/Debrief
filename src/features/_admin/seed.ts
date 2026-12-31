@@ -10,6 +10,7 @@ import {
 } from '@/db/schema';
 import type { FeatureSeed, SeedTeacher } from '@/lib/seed/types';
 import { USAGE_EVENTS } from './constants';
+import { monthSpendByTeacher } from './server/ai';
 
 /**
  * Admin demo data: 60 days of usage events and metered AI calls for the seeded teachers and their students (so the
@@ -314,12 +315,16 @@ export const seed: FeatureSeed = async ({ db, world, log }) => {
   for (let i = 0; i < calls.length; i += 500) await db.insert(aiUsage).values(calls.slice(i, i + 500));
   log(`${events.length} usage events and ${calls.length} AI calls over ${DAYS} days`);
 
-  // AI budgets: $25/month by default, warn at 80%; Priya (premium) gets $150; Elena (economy) $0.25 so she shows "close to cap".
+  // AI budgets: $25/month by default, warn at 80%; Priya (premium) gets $150; Elena (economy) $0.25 so she shows "close to cap",
+  // or more late in a long month: a fixed amount ran out on the 31st and stopped her AI.
   const priya = world.teachers.find((t) => t.key === 'priya');
   const elena = world.teachers.find((t) => t.key === 'elena');
   const overrides: Record<string, number> = {};
   if (priya) overrides[priya.userId] = 150 * MICRO;
-  if (elena) overrides[elena.userId] = 0.25 * MICRO;
+  if (elena) {
+    const spent = (await monthSpendByTeacher([elena.userId], db)).get(elena.userId) ?? 0;
+    overrides[elena.userId] = Math.max(0.25 * MICRO, Math.ceil(spent / 0.85));
+  }
   await db
     .update(pricingSettings)
     .set({ aiBudgetMicroUsd: 25 * MICRO, aiBudgetWarnPct: 80, aiBudgetOverrides: overrides })
