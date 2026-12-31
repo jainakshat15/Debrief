@@ -183,7 +183,7 @@ impl Core {
             return Err("Unknown model".into());
         }
         if runtime == "builtin" && matches!(action, "download" | "use") && engine_asset().is_none() {
-            return Err("AI models don’t run on this kind of computer yet. Use Ollama or a cloud AI.".into());
+            return Err("AI models don’t run on this kind of computer yet. Use Ollama instead.".into());
         }
         let mut choose = false;
         self.change(|d| {
@@ -683,7 +683,7 @@ fn new_enough(version: &str) -> bool {
 fn why_not(code: Option<i32>) -> String {
     match code.map(|c| c as u32) {
         Some(0xC000_0135) => "Windows is missing a part this needs: the Microsoft Visual C++ Redistributable. Install it from Microsoft, then try again.".into(),
-        Some(0xC000_001D) => "This computer’s processor is too old for AI models. Use a cloud AI instead.".into(),
+        Some(0xC000_001D) => "This computer’s processor is too old for AI models.".into(),
         _ => "The model couldn’t start on this computer. Close other programs or try a smaller one.".into(),
     }
 }

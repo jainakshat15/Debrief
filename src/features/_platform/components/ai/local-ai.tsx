@@ -14,6 +14,7 @@ import {
   type AiState,
   type AppState,
 } from '@/lib/desktop/bridge';
+import { CLOUD_AI_OFFERED } from '@/lib/ai/cloud';
 import { llmFit, suggestedLlm, type Llm } from '@/lib/desktop/llm-fit';
 import { useAction } from '@/lib/actions/use-action';
 import { removeAiAction } from '../../actions/ai';
@@ -92,7 +93,13 @@ function InApp({
       <p className="text-small text-ink-2">
         Your computer: {hardware.cpu || 'processor'}, {pc.realCores} cores, {Math.round(pc.ramGb)} GB memory
         {state.freeDiskBytes !== null && `, ${fmtBytes(state.freeDiskBytes)} free`}.{' '}
-        {best ? `We suggest ${best.name}.` : 'It is a bit small for this: a cloud AI below will be much faster.'}
+        {best
+          ? `We suggest ${best.name}.`
+          : CLOUD_AI_OFFERED
+            ? 'It is a bit small for this: a cloud AI below will be much faster.'
+            : llms.some((m) => llmFit(m, pc) === 'slow')
+              ? 'It is a bit small for this: AI works, but slowly.'
+              : 'It is too small for these models.'}
       </p>
       {elsewhere && (
         <Alert tone="info">Your AI runs on another computer of yours. Choosing a model here moves it to this one.</Alert>
@@ -131,7 +138,9 @@ function InApp({
           );
         })
       ) : (
-        <Alert tone="info">Our models don’t run on this kind of computer yet. Use Ollama or a cloud AI.</Alert>
+        <Alert tone="info">
+          Our models don’t run on this kind of computer yet. Use Ollama{CLOUD_AI_OFFERED && ' or a cloud AI'}.
+        </Alert>
       )}
       <Ollama ai={ai} inUse={(id) => inUse('ollama', id)} onUse={(id) => act('ollama', id, 'use')} />
     </div>
@@ -142,6 +151,8 @@ const PULL = 'ollama pull gemma4:e4b-it-qat';
 
 function Ollama({ ai, inUse, onUse }: { ai: AiState; inUse: (id: string) => boolean; onUse: (id: string) => Promise<void> }) {
   const { ollama, chosen } = ai;
+  // A model without a size runs on Ollama's servers, not on this computer.
+  const models = ollama?.models.filter((m) => CLOUD_AI_OFFERED || m.sizeBytes) ?? [];
   return (
     <Card data-testid="ollama">
       <CardHeader
@@ -152,16 +163,16 @@ function Ollama({ ai, inUse, onUse }: { ai: AiState; inUse: (id: string) => bool
             ? 'Already run models with Ollama? Start it on this computer and they show up here.'
             : !ollama.newEnough
               ? `You have version ${ollama.version}. Update Ollama to 0.31.2 or newer to use it here.`
-              : ollama.models.length
+              : models.length
                 ? 'Use a model you already have. Bigger ones write better but are slower.'
                 : 'Ollama is running, but has no models yet. Paste this in a terminal to get a good one:'
         }
       />
       {ollama?.newEnough && (
         <CardBody>
-          {ollama.models.length ? (
+          {models.length ? (
             <ul className="grid gap-2">
-              {ollama.models.map((m) => (
+              {models.map((m) => (
                 <li key={m.name} className="flex flex-wrap items-center gap-2 border-t border-line pt-2 first:border-0 first:pt-0">
                   <span className="min-w-0 flex-1 truncate font-mono text-small text-ink">{m.name}</span>
                   <span className="text-small text-ink-3 tabular">{m.sizeBytes ? fmtBytes(m.sizeBytes) : 'Cloud'}</span>

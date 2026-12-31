@@ -4,6 +4,7 @@ import { connection } from 'next/server';
 import { GraduationCap, Sparkles } from 'lucide-react';
 import { Badge, Button, Card, CardBody, CardHeader, EmptyState } from '@/components/ui';
 import { loadPlatformFeatures, platformAllows } from '@/lib/features';
+import { CLOUD_AI_OFFERED } from '@/lib/ai/cloud';
 import { FEATURE_CATALOG, FEATURE_CATEGORIES, needsOwnAi } from '@/lib/features/catalog';
 import { FEATURE_KEYS } from '@/lib/features/keys';
 import { BySession, ButtonSkeleton } from './by-session';
@@ -29,8 +30,10 @@ export async function FeatureList() {
           <div className="grid gap-1">
             <p className="font-display text-h2">Free starter pack</p>
             <p className="max-w-[60ch] text-small text-ink-2">
-              Everything below, plus your workspace, batches, invites and student accounts. AI features run on
-              your own AI: free on your computer, or with a key from Google, OpenAI and others.
+              Everything below, plus your workspace, batches, invites and student accounts. AI features run
+              {CLOUD_AI_OFFERED
+                ? ' on your own AI: free on your computer, or with a key from Google, OpenAI and others.'
+                : ' on your own computer, for free.'}
             </p>
           </div>
           <BySession

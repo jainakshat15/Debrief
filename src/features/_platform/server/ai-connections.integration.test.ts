@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { aiConnections, aiLocalRequests, aiUsage, jobs, orgFeaturePolicies, platformFeatures } from '@/db/schema';
 /* eslint-disable no-restricted-imports -- the test drives the real routes */
@@ -25,6 +25,9 @@ import {
 } from './ai-connections';
 import { saveFeatureSelection } from './account';
 import { switchOnStarterPack } from '@/lib/features/launch';
+
+// Hidden for now; it has to keep working for when it comes back.
+vi.mock('@/lib/ai/cloud', async (original) => ({ ...(await original<object>()), CLOUD_AI_OFFERED: true }));
 
 let t: TestDb;
 beforeAll(async () => {

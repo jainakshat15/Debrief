@@ -10,6 +10,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui';
+import { CLOUD_AI_OFFERED } from '@/lib/ai/cloud';
 import { fmtBytes } from '@/lib/desktop/bridge';
 import { LAPTOPS, llmFit, suggestedLlm, type Llm, type LlmFit } from '@/lib/desktop/llm-fit';
 
@@ -50,7 +51,9 @@ export function LaptopMap({ llms }: { llms: readonly Llm[] }) {
                     <TableCell>
                       <span className="grid min-w-32">
                         <span className="font-semibold text-ink">{name}</span>
-                        <span className="text-caption text-ink-3">{best ? example : `${example}. A cloud AI is better.`}</span>
+                        <span className="text-caption text-ink-3">
+                          {best || !CLOUD_AI_OFFERED ? example : `${example}. A cloud AI is better.`}
+                        </span>
                       </span>
                     </TableCell>
                     {llms.map((m) => {

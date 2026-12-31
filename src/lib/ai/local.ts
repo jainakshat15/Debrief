@@ -6,6 +6,7 @@ import { getDb } from '@/lib/db';
 import { external } from '@/lib/errors';
 import { runDueJobsNow } from '@/lib/jobs/queue';
 import { jobScope, JobWaiting } from '@/lib/jobs/scope';
+import { CLOUD_AI_OFFERED } from './cloud';
 import { readStream, safeJson } from './openrouter';
 import { portableSchema } from './portable-schema';
 import type { AiMessage, AiProvider, ProviderRequest, ProviderResponse, ProviderStreamChunk } from './types';
@@ -39,6 +40,8 @@ const WAIT_MS = 280_000;
 
 const problem = (message: string, retryable = false) => external('local', undefined, { message, retryable });
 
+const OR_CLOUD = CLOUD_AI_OFFERED ? ', or connect a cloud AI in Settings → AI' : '';
+
 /** Text one question may hold, in characters. Hindi needs about one token for every two characters. */
 export const localInputChars = (contextTokens: number) => Math.max(4000, (contextTokens - ANSWER_TOKENS - 2500) * 1.6);
 
@@ -53,7 +56,7 @@ function plainMessages(messages: readonly AiMessage[]): AiMessage[] {
     if (m.role !== 'user' || typeof m.content === 'string') return m;
     if (m.content.some((p) => p.type !== 'text'))
       throw problem(
-        'The AI on your computer can’t read pictures or scanned files. Paste the text instead, or connect a cloud AI in Settings → AI.',
+        `The AI on your computer can’t read pictures or scanned files. Paste the text instead${OR_CLOUD}.`,
       );
     return { ...m, content: m.content.map((p) => (p.type === 'text' ? p.text : '')).join('\n') };
   });
@@ -97,7 +100,7 @@ export function localBody(local: LocalModel, req: ProviderRequest) {
   }
   const asked = estimateTokens(messages) + forTools;
   if (asked + 256 > local.contextTokens)
-    throw problem('This is too much text for the AI on your computer. Use a shorter part, or connect a cloud AI in Settings → AI.');
+    throw problem(`This is too much text for the AI on your computer. Use a shorter part${OR_CLOUD}.`);
   const maxTokens = Math.min(answer, local.contextTokens - asked);
   const schema = req.responseFormat ? portableSchema(req.responseFormat.schema) : null;
   const tools = req.tools?.length && req.toolChoice !== 'none' ? req.tools : null;

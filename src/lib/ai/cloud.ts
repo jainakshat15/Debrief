@@ -2,6 +2,13 @@
  * AI companies a teacher can connect with their own key. Checked against each company's documentation on 2026-12-31;
  * model names change often, so teachers can also type another one. Shown in Settings → AI; no secrets, safe anywhere.
  */
+
+/**
+ * Whether teachers can connect a cloud AI. Off for now: it will come with paid packs. While it is off, nothing on the
+ * website or in the app mentions it, keys can't be connected, and a key saved earlier isn't used.
+ */
+export const CLOUD_AI_OFFERED: boolean = false;
+
 export interface CloudModel {
   id: string;
   name: string;

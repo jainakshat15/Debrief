@@ -1,7 +1,7 @@
 import 'server-only';
 import { and, eq, ne } from 'drizzle-orm';
 import { aiConnections } from '@/db/schema';
-import { cloudModelName, cloudProvider, isCloudProvider, type CloudProviderKey } from '@/lib/ai/cloud';
+import { CLOUD_AI_OFFERED, cloudModelName, cloudProvider, isCloudProvider, type CloudProviderKey } from '@/lib/ai/cloud';
 import { activeConnection, createCloudProvider, KEY_PURPOSE, localModelOf } from '@/lib/ai/connections';
 import { APP_AWAY_MS, dropLocalWork } from '@/lib/ai/local';
 import { audit } from '@/lib/audit';
@@ -26,9 +26,13 @@ export interface AiConnectionView {
   appOpen: boolean;
 }
 
+function mustBeOffered(provider: string): void {
+  if (provider !== 'local' && !CLOUD_AI_OFFERED) throw notFound('AI connection');
+}
+
 export async function listAiConnections(userId: string): Promise<AiConnectionView[]> {
   const rows = await getDb().select().from(aiConnections).where(eq(aiConnections.userId, userId));
-  return rows.map((r) => ({
+  return rows.filter((r) => CLOUD_AI_OFFERED || r.provider === 'local').map((r) => ({
     provider: r.provider,
     active: r.active,
     model: r.model,
@@ -88,6 +92,7 @@ export async function connectCloudAi(
   userId: string,
   input: { provider: CloudProviderKey; model: string; apiKey?: string | null },
 ): Promise<void> {
+  mustBeOffered(input.provider);
   const db = getDb();
   const [before] = await db
     .select()
@@ -143,6 +148,7 @@ export async function connectLocalAi(userId: string, { chosenAgoSec = 0, ...inpu
 
 /** Switches to a connection that was set up before. */
 export async function useAiConnection(userId: string, provider: string): Promise<void> {
+  mustBeOffered(provider);
   const [row] = await getDb()
     .select({ provider: aiConnections.provider })
     .from(aiConnections)

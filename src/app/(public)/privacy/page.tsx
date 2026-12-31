@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { Container, Link } from '@/components/ui';
+import { CLOUD_AI_OFFERED } from '@/lib/ai/cloud';
 import { CONTACT_EMAIL } from '@/lib/contact';
 
 export const metadata: Metadata = {
@@ -109,11 +110,13 @@ export default function PrivacyPage() {
               AI features are off until the teacher sets up an AI. Then class text such as transcripts, notes, questions and
               students’ answers is used to write summaries, study material, quizzes, feedback and replies.
             </li>
-            <li>
-              <strong className="text-ink">With the teacher’s own key:</strong> that text is sent to the AI company the
-              teacher chose, under the teacher’s agreement with that company. Settings → AI says what each company may do
-              with it. We store the key encrypted and delete it when the teacher removes it.
-            </li>
+            {CLOUD_AI_OFFERED && (
+              <li>
+                <strong className="text-ink">With the teacher’s own key:</strong> that text is sent to the AI company the
+                teacher chose, under the teacher’s agreement with that company. Settings → AI says what each company may
+                do with it. We store the key encrypted and delete it when the teacher removes it.
+              </li>
+            )}
             <li>
               <strong className="text-ink">On the teacher’s own computer:</strong> no AI company is involved. Debrief passes the
               questions to the teacher’s app and saves the answers. Copies made for this are deleted when the work is done,

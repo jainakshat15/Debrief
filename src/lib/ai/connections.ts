@@ -6,7 +6,7 @@ import { getDb } from '@/lib/db';
 import { getEnv } from '@/lib/env';
 import { external } from '@/lib/errors';
 import { createAnthropicProvider } from './anthropic';
-import { cloudProvider, isCloudProvider, type CloudProviderKey } from './cloud';
+import { CLOUD_AI_OFFERED, cloudProvider, isCloudProvider, type CloudProviderKey } from './cloud';
 import { createLocalProvider, localInputChars, type LocalModel } from './local';
 import { createOpenRouterProvider } from './openrouter';
 import type { AiProvider } from './types';
@@ -25,7 +25,13 @@ export async function activeConnection(userId: string): Promise<ConnectionRow | 
   const [row] = await getDb()
     .select()
     .from(aiConnections)
-    .where(and(eq(aiConnections.userId, userId), eq(aiConnections.active, true)))
+    .where(
+      and(
+        eq(aiConnections.userId, userId),
+        eq(aiConnections.active, true),
+        CLOUD_AI_OFFERED ? undefined : eq(aiConnections.provider, 'local'),
+      ),
+    )
     .limit(1);
   return row ?? null;
 }

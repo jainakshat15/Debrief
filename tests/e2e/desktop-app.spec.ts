@@ -56,7 +56,7 @@ function fakeApp({ models, llms, site }: { models: ModelFile[]; llms: typeof AI_
     ai: {
       supported: true,
       models: llms.map((m) => ({ id: m.id, sizeBytes: m.size, doneBytes: 0, status: 'none', message: null })),
-      ollama: { version: '0.32.0', newEnough: true, models: [{ name: 'my-model:latest', sizeBytes: 5e9 }] },
+      ollama: { version: '0.32.0', newEnough: true, models: [{ name: 'my-model:latest', sizeBytes: 5e9 }, { name: 'big:cloud', sizeBytes: 0 }] },
       chosen: null,
       starting: false,
       working: false,
@@ -171,7 +171,7 @@ test('inside the app: AI models that suit this computer, and Ollama', async ({ b
   const local = page.getByTestId('local-ai');
   await expect(local).toContainText('We suggest Debrief AI Quick');
   await expect(page.getByTestId('model-ai-max').getByRole('button', { name: 'Download' })).toBeDisabled();
-  await expect(page.locator('main')).not.toContainText(/gemma|qwen/i);
+  await expect(page.locator('main')).not.toContainText(/gemma|qwen|cloud|own key/i);
   await page.getByTestId('model-ai-quick').getByRole('button', { name: 'Download' }).click();
   await page.getByRole('button', { name: 'Use my-model:latest' }).click();
   expect((await calls(page)).filter(([c]) => c === 'ai_action')).toEqual([
@@ -183,19 +183,18 @@ test('inside the app: AI models that suit this computer, and Ollama', async ({ b
   await expectAccessible(page);
 });
 
-test('in a browser: cloud AI can be connected, local AI and app settings lead to the app', async ({ browser }) => {
+test('in a browser: AI and app settings lead to the app, and cloud AI is not mentioned', async ({ browser }) => {
   const page = await asUser(browser, ACCOUNTS.elena);
   await page.goto('/teach/settings?section=ai');
   await expect(page.locator('main').getByRole('link', { name: 'Get the desktop app' })).toHaveAttribute('href', '/download');
-  await page.getByRole('button', { name: 'Connect Google Gemini' }).click();
-  const dialog = page.getByRole('dialog');
-  await expect(dialog.getByRole('link', { name: /Get a key/ })).toHaveAttribute('href', /aistudio\.google\.com/);
-  await expect(dialog.getByRole('button', { name: 'Connect' })).toBeDisabled();
-  await dialog.getByLabel(/Your key/).fill('has a space');
-  await dialog.getByRole('button', { name: 'Connect' }).click();
-  await expect(dialog.getByText('A key has no spaces. Copy it again.')).toBeVisible();
+  const noCloud = () => expect(page.locator('main')).not.toContainText(/cloud ai|own key|a key from|Gemini|OpenAI/i);
+  await noCloud();
   await expectAccessible(page);
-  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  for (const [path, text] of [['/features', 'on your own computer'], ['/privacy', 'On the teacher’s own computer']] as const) {
+    await page.goto(path);
+    await expect(page.locator('main')).toContainText(text);
+    await noCloud();
+  }
   await page.goto('/teach/settings?section=app');
   await expect(page.locator('main').getByRole('link', { name: /Download Debrief/ })).toHaveAttribute('href', '/download');
 });

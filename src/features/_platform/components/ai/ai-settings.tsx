@@ -5,7 +5,7 @@ import { Cloud, Laptop, Sparkles } from 'lucide-react';
 import { Alert, Badge, Button } from '@/components/ui';
 import { toast } from '@/components/ui/toast';
 import { useAction } from '@/lib/actions/use-action';
-import { isCloudProvider, cloudProvider } from '@/lib/ai/cloud';
+import { CLOUD_AI_OFFERED, isCloudProvider, cloudProvider } from '@/lib/ai/cloud';
 import { getDesktopApp, tellApp } from '@/lib/desktop/bridge';
 import type { Llm } from '@/lib/desktop/llm-fit';
 import { switchAiAction } from '../../actions/ai';
@@ -38,13 +38,15 @@ export function AiSettings({
         <LocalAi connection={connections.find((c) => c.provider === 'local') ?? null} llms={llms} />
         <LaptopMap llms={llms} />
       </section>
-      <section className="grid gap-3" aria-labelledby="ai-cloud">
-        <Heading id="ai-cloud" icon={<Cloud />} title="With your own key">
-          Faster, and works from any device. You pay the company directly, and several have a free plan. Class text is sent to
-          the company you choose.
-        </Heading>
-        <CloudAi connections={connections} />
-      </section>
+      {CLOUD_AI_OFFERED && (
+        <section className="grid gap-3" aria-labelledby="ai-cloud">
+          <Heading id="ai-cloud" icon={<Cloud />} title="With your own key">
+            Faster, and works from any device. You pay the company directly, and several have a free plan. Class text is
+            sent to the company you choose.
+          </Heading>
+          <CloudAi connections={connections} />
+        </section>
+      )}
     </div>
   );
 }
@@ -89,7 +91,7 @@ function Status({ active, platform }: { active: AiConnectionView | null; platfor
       </Alert>
     ) : (
       <Alert tone="info" icon={<Sparkles />} title="AI is off">
-        Set up one of the two ways below, and everything that uses AI switches on: {FEATURES}.
+        {CLOUD_AI_OFFERED ? 'Set up one of the two ways below' : 'Set it up below'}, and everything that uses AI switches on: {FEATURES}.
       </Alert>
     );
   const local = active.provider === 'local';

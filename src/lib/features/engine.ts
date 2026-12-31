@@ -12,6 +12,7 @@ import {
 } from '@/db/schema';
 import { getDb } from '@/lib/db';
 import { AppError, featureDisabled } from '@/lib/errors';
+import { CLOUD_AI_OFFERED } from '@/lib/ai/cloud';
 import { AI_FEATURES, aiHelpersOn } from './catalog';
 import { isFeatureKey, type FeatureKey } from './keys';
 import {
@@ -92,7 +93,13 @@ const hasOwnAi = cache(async (userId: string): Promise<boolean> => {
   const [row] = await getDb()
     .select({ provider: aiConnections.provider })
     .from(aiConnections)
-    .where(and(eq(aiConnections.userId, userId), eq(aiConnections.active, true)))
+    .where(
+      and(
+        eq(aiConnections.userId, userId),
+        eq(aiConnections.active, true),
+        CLOUD_AI_OFFERED ? undefined : eq(aiConnections.provider, 'local'),
+      ),
+    )
     .limit(1);
   return !!row;
 });

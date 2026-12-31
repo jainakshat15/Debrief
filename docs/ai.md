@@ -11,6 +11,11 @@ All AI calls go through `src/lib/ai` (`gateway.ts`). For each call the gateway p
 
 ## A key of their own
 
+**Hidden for now** (`CLOUD_AI_OFFERED = false` in `cloud.ts`): it will be sold in a pack. While it is off, no screen or
+message mentions it, connecting or switching to one is refused, and keys saved earlier are kept but not used. To bring it
+back for some teachers only, replace the constant with a check of the teacher's pack in the places that read it. Tests that
+need it on mock the constant (`ai-connections.integration.test.ts`).
+
 `cloud.ts` lists the companies: text for the page, models, address and how their API differs (`dialect`). All speak the
 usual chat format (`openrouter.ts`) except Anthropic (`anthropic.ts`). To add one: add an entry and check it in
 `cloud.test.ts`. Keys are checked with one tiny question, stored encrypted (`crypto.ts`), and never shown again. When a key
