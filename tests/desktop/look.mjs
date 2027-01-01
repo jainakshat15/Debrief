@@ -17,6 +17,7 @@ const pngSize = (png) => ({ width: png.readUInt32BE(16), height: png.readUInt32B
 export async function compareLook({ page, site, teacher, shots, step }) {
   const size = await inside(page);
   const browser = await chromium.launch({
+    ...(process.env.PW_CHANNEL ? { channel: process.env.PW_CHANNEL } : {}),
     executablePath: process.env.PW_EXECUTABLE || undefined,
     headless: false,
     ignoreDefaultArgs: ['--hide-scrollbars'],

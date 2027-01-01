@@ -1,5 +1,16 @@
 [
   {
+    "version": "1.2.0",
+    "date": "2027-01-01",
+    "changes": [
+      "A new speech model, Debrief Swift: many times smaller and faster, for Hindi, English and a mix of both",
+      "Everyone now uses Debrief Swift. Core and English Pro are still there in Settings, under Transcripts",
+      "Updates always go straight to the newest version, however many you missed",
+      "The menu on the left shows waiting updates, with a button to restart",
+      "Uninstalling also removes the downloaded speech and AI models"
+    ]
+  },
+  {
     "version": "1.1.0",
     "date": "2026-12-31",
     "changes": [

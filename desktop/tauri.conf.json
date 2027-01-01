@@ -20,10 +20,10 @@
     "resources": { "THIRD-PARTY.md": "THIRD-PARTY.md" },
     "windows": {
       "webviewInstallMode": { "type": "downloadBootstrapper", "silent": true },
-      "nsis": { "installMode": "currentUser" }
+      "nsis": { "installMode": "currentUser", "installerHooks": "installer/windows.nsh" }
     },
     "macOS": { "minimumSystemVersion": "12.0", "signingIdentity": "-" },
-    "linux": { "deb": { "section": "education" } }
+    "linux": { "deb": { "section": "education", "postRemoveScript": "installer/deb-removed.sh" } }
   },
   "plugins": {
     "updater": {

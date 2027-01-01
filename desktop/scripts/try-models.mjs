@@ -4,7 +4,7 @@
  *   node scripts/try-models.mjs <path to the app> [model id …]
  *
  * Checks the words (English and Hindi), the speed, and that work goes on correctly after being killed in the middle.
- * Speech: LibriSpeech samples that come with the models, and Google's FLEURS (CC BY 4.0). Runs in CI; downloads ~1.9 GB.
+ * Speech: LibriSpeech samples that come with the models, and Google's FLEURS (CC BY 4.0). Runs in CI; downloads ~1.8 GB.
  */
 /* eslint-disable no-console -- a command line script */
 import assert from 'node:assert/strict';
@@ -155,6 +155,12 @@ join(
   path.join(dir, 'people.webm'),
 );
 
+// A teacher who changes between Hindi and English all the time.
+join(
+  rows.flatMap((r, i) => [path.join(dir, 'dev', r[1]), path.join(dir, 'en', 'dev', enRows[i][1])]),
+  path.join(dir, 'both.webm'),
+);
+
 // A minute in which nobody speaks, with a soft hiss.
 execFileSync('ffmpeg', [
   ...['-v', 'error', '-y', '-f', 'lavfi', '-i', 'anoisesrc=d=60:c=pink:a=0.004:r=48000:seed=1'],
@@ -165,20 +171,20 @@ const TESTS = {
   people: { media: path.join(dir, 'people.webm'), text: enRows.map((r) => r[2]).join(' ') },
   en: { media: path.join(dir, 'en.webm'), text: `${enText} ${enText} ${enText}` },
   hi: { media: path.join(dir, 'hi.webm'), text: rows.map((r) => r[2]).join(' ') },
+  both: { media: path.join(dir, 'both.webm'), text: rows.map((r, i) => `${r[2]} ${enRows[i][2]}`).join(' ') },
 };
-/** The most mistakes we accept. Only Core offers Hindi. */
+/** The most mistakes we accept. */
 const LIMIT = {
+  swift: { en: 0.1, people: 0.2, hi: 0.2, both: 0.2 },
   core: { en: 0.08, people: 0.2, hi: 0.25 },
   'english-pro': { en: 0.08, people: 0.12 },
-  lite: { en: 0.15, people: 0.2 },
-  mini: { en: 0.2, people: 0.4 },
 };
 
 let bad = 0;
 async function tryModel(m) {
   const model = path.join(dir, m.id);
   for (const f of m.files) {
-    const at = await get(`${HF}/${m.repo}/resolve/${m.revision}/${f.name}`, path.join(model, f.name));
+    const at = await get(`${HF}/${m.repo}/resolve/${m.revision}/${m.folder ?? ''}${f.name}`, path.join(model, f.name));
     if (f.sha256)
       assert.equal(
         createHash('sha256').update(readFileSync(at)).digest('hex'),
@@ -196,7 +202,7 @@ async function tryModel(m) {
   console.log(`${invented > 3 ? 'FAIL' : 'ok  '} ${m.id}: ${invented} words out of a minute of hiss`);
 
   for (const [language, { media, text }] of Object.entries(TESTS)) {
-    if (language === 'hi' && !m.languages.includes('hi')) continue;
+    if (['hi', 'both'].includes(language) && !m.languages.includes('hi')) continue;
     const task = {
       media,
       model,

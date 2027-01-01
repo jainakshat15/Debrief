@@ -1,9 +1,27 @@
 [
   {
+    "id": "swift",
+    "name": "Debrief Swift",
+    "summary": "Small and quick, for classes in Hindi, English or a mix of both. Works on every laptop and leaves room for everything else.",
+    "tags": ["Hindi and English", "Fast"],
+    "languages": ["hi", "en"],
+    "kind": "tiny_asr",
+    "ramGb": 2,
+    "cores": 2,
+    "repo": "TelegramMessenger/TinyASR",
+    "revision": "d65e22a246e70f607b2f0c8d80a8c15d7b58580a",
+    "folder": "models/",
+    "files": [
+      { "name": "hi-mr-ur.tzf.gz", "size": 31845582, "sha256": "e3e961db0dfb0fc7508b70015280a1e7aae97d5a458840ca08b7d475e59a94ed" },
+      { "name": "en-ru-uk.tzf.gz", "size": 33400935, "sha256": "5215d4e6c90b9c119f1267862d83833ba5b6ea9c28c5df4ebefe4265e26f2f53" },
+      { "name": "silero_vad.onnx.gz", "size": 1936861, "sha256": "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13" }
+    ]
+  },
+  {
     "id": "core",
     "name": "Debrief Core",
-    "summary": "Our best model for classes in Hindi and English. Follows the class word by word and adds punctuation.",
-    "tags": ["Best quality", "Hindi and English"],
+    "summary": "A bigger model for classes in Hindi and English. Slower, and a large download, for when you want to compare.",
+    "tags": ["Hindi and English", "Large"],
     "languages": ["hi", "en"],
     "kind": "nemotron_live",
     "ramGb": 6,
@@ -33,40 +51,6 @@
       { "name": "decoder.int8.onnx", "size": 11845274, "sha256": "0222a86147299d4dee90edf95b6d13827edb42ad8b7c9cf0b2582f030937c0b5" },
       { "name": "joiner.int8.onnx", "size": 6355277, "sha256": "cbd02f3696e9944970111fb439d9c3fd365a80374565f13f2b9c7007d253fc98" },
       { "name": "tokens.txt", "size": 93939 }
-    ]
-  },
-  {
-    "id": "lite",
-    "name": "Debrief Lite",
-    "summary": "A small download for older laptops. Good with clear English. Hindi classes need Debrief Core.",
-    "tags": ["Small", "English only"],
-    "languages": ["en"],
-    "kind": "whisper",
-    "ramGb": 3,
-    "cores": 2,
-    "repo": "csukuangfj/sherpa-onnx-whisper-base",
-    "revision": "bb53ee204431c90d314c1cc08d28d23e5b7927cc",
-    "files": [
-      { "name": "base-encoder.int8.onnx", "size": 29120534, "sha256": "0b8fb1304b6109976038efff5ace81720e00386f3ff6b54ee8c75291ca0a1e11" },
-      { "name": "base-decoder.int8.onnx", "size": 130672026, "sha256": "9759d217388a01b3a4c7c15533201067b48ae819c4daafc8624e64b9409dc02d" },
-      { "name": "base-tokens.txt", "size": 816730 }
-    ]
-  },
-  {
-    "id": "mini",
-    "name": "Debrief Mini",
-    "summary": "The smallest one, for very old laptops and slow internet. English only. Expect mistakes.",
-    "tags": ["Smallest", "Basic quality"],
-    "languages": ["en"],
-    "kind": "whisper",
-    "ramGb": 2,
-    "cores": 2,
-    "repo": "csukuangfj/sherpa-onnx-whisper-tiny",
-    "revision": "65176e2deb88badc814a94058666cadccc29b61c",
-    "files": [
-      { "name": "tiny-encoder.int8.onnx", "size": 12937772, "sha256": "d24fb083ae3b1041fc24e97971d60e280c9342201fbb67b0ab428a8b4a51a434" },
-      { "name": "tiny-decoder.int8.onnx", "size": 89855401, "sha256": "d2fece8dd42771f1df975c6c0445770d0c292bf7547c2cae04a6c0cc57540925" },
-      { "name": "tiny-tokens.txt", "size": 816730 }
     ]
   }
 ]

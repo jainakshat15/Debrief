@@ -19,13 +19,16 @@ import { getRequestUrlPath } from '@/lib/routes';
 import { switchWorkspaceAction } from '../actions/account';
 import { routeFeatureTable } from '../route-features';
 import { loadTeacherAccount } from '../server/account';
+import { CHANGELOG } from '@/lib/desktop/releases';
 import { AppActivity } from '../components/app/app-activity';
+import { AppUpdateCard } from '../components/app/app-update-card';
 import { ActionToasts } from './action-toasts';
 import { toShellNav } from './nav';
 import { RouteGuard } from './route-guard';
 import { SectionFrame } from './section-frame';
 import { AssistantSlot, NotificationsSlot } from './slots';
 
+const RELEASES = CHANGELOG.map((e) => e.version);
 const ONBOARDING_PATH = '/teach/onboarding';
 
 export function workspacesOf(viewer: Viewer, roles: 'teaching' | 'all' = 'teaching'): Workspace[] {
@@ -161,8 +164,18 @@ export async function TeacherShell({ children }: { children: ReactNode }) {
           <AssistantSlot userId={viewer.userId} orgId={ctx.orgId} audience="teacher" />
         ) : undefined
       }
-      sidebarFooter={records ? <GetTools recorderUsed={!!recorder} /> : undefined}
-      sidebarFooterCollapsed={records ? <GetTools recorderUsed={!!recorder} collapsed /> : undefined}
+      sidebarFooter={
+        <>
+          <AppUpdateCard releases={RELEASES} />
+          {records && <GetTools recorderUsed={!!recorder} />}
+        </>
+      }
+      sidebarFooterCollapsed={
+        <>
+          <AppUpdateCard releases={RELEASES} collapsed />
+          {records && <GetTools recorderUsed={!!recorder} collapsed />}
+        </>
+      }
       defaultSidebarCollapsed={cookieStore.get(SIDEBAR_COOKIE)?.value === 'collapsed'}
     >
       <RouteGuard

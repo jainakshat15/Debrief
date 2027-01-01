@@ -42,6 +42,7 @@ fn main() {
             shell::check_recordings,
             shell::set_settings,
             shell::update_action,
+            shell::uninstall,
             shell::open_external,
         ])
         .setup(|app| {

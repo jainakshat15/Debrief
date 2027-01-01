@@ -21,7 +21,10 @@ working for older versions.
 2. Push to `main` and wait until the "Desktop app" workflow is green.
 3. `git tag desktop-v1.2.3 && git push origin desktop-v1.2.3`. The workflow builds, signs and publishes the release.
 
-`/download` links to `releases/latest`, so it needs no change. Installed apps look for updates at start and every 6 hours.
+`/download` links to `releases/latest`, so it needs no change. Installed apps look for updates at start and every hour.
+They always go straight to the newest version, also when an older one is downloaded already and waits for a restart. So a
+release must be able to follow **any** earlier one: changes to what is saved (`store.rs`) have to cope with every old
+version. The left menu shows how many releases wait (`app-update-card.tsx`), counted from `desktop/changelog.json`.
 
 **Two keys, don't mix them up**
 
@@ -40,7 +43,7 @@ desktop/src/
   shell.rs     the window, what opens in the browser, the commands the website may call
   core.rs      the queue: get models, download a recording, transcribe, send the text
   ai.rs        AI models: get them, run them (or use Ollama), answer Debrief's questions
-  worker/      a separate process per recording: sound → pieces → text
+  worker/      a separate process per recording: sound → pieces → text (Swift's engine: `desktop/vendor/tinyasr`)
   store.rs     what is remembered (state.json, written safely, with a backup)
   net.rs       downloads that continue, calls to Debrief
   updates.rs   new versions of the app
@@ -60,6 +63,14 @@ desktop/llms.json     the AI models and the engine that runs them
   Downloads continue where they stopped and models are checked with SHA-256.
 - **Staying out of the way.** The worker runs at low priority, reads one piece per thread (at most half of the
   processor, 4 at most), and gives its memory back when it is done. If it crashes, the window doesn't.
+- **Speech models.** Everyone starts with Swift (`DEFAULT` in `models.rs`); the others are downloaded only when someone asks.
+  When the default changes, every computer moves to it once (`move_to_default` in `core.rs`), whatever was used before; a
+  later choice stays. Swift has one small model per language. With the language on "find out by itself", each piece is read
+  by the Hindi one, which writes English words in English letters, and again by the English one if it was all English.
+- **Uninstalling** removes the models, the AI engine and recordings being worked on (`models`, `ai`, `jobs`). Windows:
+  `installer/windows.nsh`; the Linux package: `installer/deb-removed.sh`; both skip it during an update. A Mac app or
+  AppImage that is thrown away can't run anything, so Settings → Desktop app has **Uninstall Debrief** there (`uninstall`
+  in `shell.rs`). Models in Ollama belong to Ollama and stay. `scripts/try-uninstall.sh` checks it on GitHub.
 - **Model names.** We show our own names. The licences require naming the originals, which `/licences` and
   `desktop/THIRD-PARTY.md` do. Change both when you change `models.json` or `llms.json`.
 - **AI.** Off until the teacher picks a model in Settings → AI. The engine (llama.cpp's `llama-server`) starts with the

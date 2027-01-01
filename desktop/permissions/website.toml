@@ -13,5 +13,6 @@ permissions = [
   "allow-check-recordings",
   "allow-set-settings",
   "allow-update-action",
+  "allow-uninstall",
   "allow-open-external",
 ]

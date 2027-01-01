@@ -5,10 +5,10 @@ export const metadata: Metadata = { title: 'Credits and licences' };
 
 /** Required by the licences of the models (attribution). The same list ships with the app: desktop/THIRD-PARTY.md. */
 const MODELS = [
+  { ours: 'Debrief Swift', model: 'TinyASR (Hindi and English)', by: 'Telegram', licence: 'Apache 2.0', url: 'https://huggingface.co/TelegramMessenger/TinyASR' },
+  { ours: 'Debrief Swift', model: 'Silero VAD', by: 'Silero', licence: 'MIT', url: 'https://github.com/snakers4/silero-vad' },
   { ours: 'Debrief Core', model: 'Nemotron 3.5 ASR Streaming 0.6B', by: 'NVIDIA', licence: 'OpenMDW 1.1', url: 'https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b' },
   { ours: 'Debrief English Pro', model: 'Parakeet TDT 0.6B v3', by: 'NVIDIA', licence: 'CC BY 4.0', url: 'https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3' },
-  { ours: 'Debrief Lite', model: 'Whisper base', by: 'OpenAI', licence: 'MIT', url: 'https://github.com/openai/whisper' },
-  { ours: 'Debrief Mini', model: 'Whisper tiny', by: 'OpenAI', licence: 'MIT', url: 'https://github.com/openai/whisper' },
 ];
 const AI_MODELS = [
   { ours: 'Debrief AI Max', model: 'Gemma 4 26B A4B', by: 'Google', licence: 'Apache 2.0', url: 'https://huggingface.co/google/gemma-4-26B-A4B-it' },
@@ -20,6 +20,7 @@ const AI_MODELS = [
 ];
 const SOFTWARE = [
   { name: 'llama.cpp', licence: 'MIT', url: 'https://github.com/ggml-org/llama.cpp' },
+  { name: 'TinyASR', licence: 'Apache 2.0', url: 'https://github.com/dkaraush/tinyasr' },
   { name: 'sherpa-onnx', licence: 'Apache 2.0', url: 'https://github.com/k2-fsa/sherpa-onnx' },
   { name: 'ONNX Runtime', licence: 'MIT', url: 'https://github.com/microsoft/onnxruntime' },
   { name: 'Tauri', licence: 'MIT or Apache 2.0', url: 'https://tauri.app' },
@@ -42,7 +43,7 @@ export default function LicencesPage() {
           </p>
           <ul className="grid list-disc gap-1.5 pl-5 text-ink-2">
             {MODELS.map((m) => (
-              <li key={m.ours}>
+              <li key={m.model}>
                 <strong className="text-ink">{m.ours}</strong> is <Link href={m.url}>{m.model}</Link> by {m.by} ({m.licence})
               </li>
             ))}
@@ -55,7 +56,7 @@ export default function LicencesPage() {
           </p>
           <ul className="grid list-disc gap-1.5 pl-5 text-ink-2">
             {AI_MODELS.map((m) => (
-              <li key={m.ours}>
+              <li key={m.model}>
                 <strong className="text-ink">{m.ours}</strong> is <Link href={m.url}>{m.model}</Link> by {m.by} ({m.licence})
               </li>
             ))}

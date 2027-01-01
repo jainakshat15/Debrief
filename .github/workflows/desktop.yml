@@ -75,6 +75,9 @@ jobs:
           npx -y "$TAURI_CLI" build --target ${{ matrix.target }} --bundles ${{ matrix.bundles }} ${extra[@]+"${extra[@]}"} -- --locked
       - name: Give the files their public names
         run: node scripts/collect.mjs ${{ matrix.name }} target/${{ matrix.target }}/release/bundle out
+      - name: Uninstalling removes the models, updating doesn't
+        if: runner.os != 'macOS'
+        run: bash scripts/try-uninstall.sh out
       - uses: actions/upload-artifact@v4
         with: { name: 'desktop-${{ matrix.name }}', path: desktop/out, if-no-files-found: error }
 

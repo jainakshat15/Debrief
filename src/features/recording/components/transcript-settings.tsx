@@ -50,6 +50,7 @@ export function TranscriptSettings() {
 function HowItWorks({ state, run }: { state: AppState; run: Run }) {
   const { settings } = state;
   const model = state.models.find((m) => m.inUse);
+  const better = state.models.find((m) => m.languages.includes(settings.language));
   const set = (patch: Partial<AppSettings>) =>
     void run(tellApp('set_settings', { settings: { ...settings, ...patch } }));
   return (
@@ -79,8 +80,8 @@ function HowItWorks({ state, run }: { state: AppState; run: Run }) {
         </Field>
         {model && settings.language !== 'auto' && !model.languages.includes(settings.language) && (
           <Alert tone="warning">
-            {model.name} only understands {model.languages.map((l) => LANGUAGE[l] ?? l).join(' and ')}. For Hindi
-            classes, use Debrief Core.
+            {model.name} only understands {model.languages.map((l) => LANGUAGE[l] ?? l).join(' and ')}.
+            {better && ` For ${LANGUAGE[settings.language]} classes, use ${better.name}.`}
           </Alert>
         )}
       </CardBody>

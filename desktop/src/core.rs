@@ -4,7 +4,7 @@
 pub mod ai;
 
 use crate::{
-    models::{self, Fit, Hardware, MODELS},
+    models::{self, Hardware, MODELS},
     net::{self, Download, Trouble},
     store::{self, backoff, now, Job, ModelState, Phase, Saved, Settings},
     worker::{self, Message, Task},
@@ -91,17 +91,16 @@ impl Core {
         let mut saved = store::load(&dir);
         for m in MODELS.iter() {
             let ready = m.on_disk(&dir.join("models").join(&m.id));
-            if ready || saved.models.contains_key(&m.id) {
-                saved.models.entry(m.id.clone()).or_default().ready = ready;
+            if let Some(s) = saved.models.get_mut(&m.id) {
+                if s.ready && !ready && saved.model.as_ref() == Some(&m.id) {
+                    s.wanted = true; // installed again after uninstalling, which removes the models
+                }
+                s.ready = ready;
+            } else if ready {
+                saved.models.insert(m.id.clone(), ModelState { ready, ..Default::default() });
             }
         }
-        if !saved.started_before {
-            // The first start gets the main model by itself, or the one that fits an older laptop.
-            let first = if models::find("core").is_some_and(|m| m.fit(&hardware) != Fit::TooBig) { "core" } else { hardware.suggestion() };
-            saved.started_before = true;
-            saved.model = Some(first.into());
-            saved.models.entry(first.into()).or_default().wanted = true;
-        }
+        move_to_default(&mut saved, &dir);
         for j in &mut saved.jobs {
             j.next_try = 0; // a fresh start tries right away
             if !j.phase.over() {
@@ -170,6 +169,18 @@ impl Core {
         self.save(&self.lock());
         self.ai_hand_back();
     }
+    /// Before the app is removed: everything big it downloaded goes too. The app must end right after this.
+    pub fn remove_downloads(&self) -> std::io::Result<()> {
+        self.quit();
+        let started = Instant::now();
+        loop {
+            // The model or engine that was running may need a moment to let go of its files.
+            match remove_downloads(&self.dir) {
+                Err(_) if started.elapsed() < Duration::from_secs(10) => std::thread::sleep(Duration::from_millis(300)),
+                done => return done,
+            }
+        }
+    }
     fn quitting(&self) -> bool {
         self.quitting.load(Ordering::SeqCst)
     }
@@ -217,7 +228,6 @@ impl Core {
     pub fn snapshot(&self) -> Value {
         let free = self.free_disk();
         let d = self.lock();
-        let suggestion = self.hardware.suggestion();
         let models: Vec<_> = MODELS
             .iter()
             .map(|m| {
@@ -236,7 +246,7 @@ impl Core {
                 json!({
                     "id": m.id, "name": m.name, "summary": m.summary, "tags": m.tags, "languages": m.languages,
                     "sizeBytes": m.size(), "ramGb": m.ram_gb, "cores": m.cores, "fit": m.fit(&self.hardware),
-                    "suggested": m.id == suggestion, "inUse": d.saved.model.as_deref() == Some(&m.id),
+                    "suggested": m.id == models::DEFAULT, "inUse": d.saved.model.as_deref() == Some(&m.id),
                     "status": status, "message": s.message,
                     "doneBytes": d.model_bytes.get(&m.id).copied().unwrap_or_else(|| self.partly(&m.id)),
                 })
@@ -628,8 +638,53 @@ impl Core {
         }
         // A broken download would fail for ever: the next try gets the video afresh.
         let _ = fs::remove_file(&task.media);
-        Err(Trouble::Final(format!("This recording couldn’t be turned into text ({why}). Try again, or try a smaller model.")))
+        Err(Trouble::Final(format!("This recording couldn’t be turned into text ({why}). Try again, or try another model.")))
     }
+}
+
+/// Speech models, AI models with their engine, and recordings being worked on. The installers remove the same folders
+/// (`installer/`).
+fn remove_downloads(dir: &std::path::Path) -> std::io::Result<()> {
+    for name in ["models", "ai", "jobs"] {
+        match fs::remove_dir_all(dir.join(name)) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e),
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
+/// Models we no longer offer.
+const GONE: [&str; 2] = ["lite", "mini"];
+
+/// Everyone gets the default model once, at the first start and when the default changes, whatever they used before.
+/// Models that are here stay for whoever wants them back; what we don't offer any more goes.
+fn move_to_default(saved: &mut Saved, dir: &std::path::Path) {
+    if saved.default_model.as_deref() == Some(models::DEFAULT) {
+        return;
+    }
+    let remove = |id: &str| {
+        let _ = fs::remove_dir_all(dir.join("models").join(id));
+    };
+    for id in GONE {
+        saved.models.remove(id);
+        remove(id);
+    }
+    // The old default was downloaded without asking: a download that isn't finished stops.
+    if saved.models.get("core").is_some_and(|m| !m.ready) {
+        saved.models.remove("core");
+        remove("core");
+    }
+    // A class that was begun with a model that is gone starts again with the new one.
+    for j in &mut saved.jobs {
+        if j.model.as_deref().is_some_and(|m| !saved.models.get(m).is_some_and(|s| s.ready)) {
+            j.model = None;
+        }
+    }
+    saved.default_model = Some(models::DEFAULT.into());
+    saved.model = Some(models::DEFAULT.into());
+    let m = saved.models.entry(models::DEFAULT.into()).or_default();
+    *m = ModelState { wanted: !m.ready, ready: m.ready, ..Default::default() };
 }
 
 fn add(saved: &mut Saved, r: Recording, user_id: String) {
@@ -668,4 +723,69 @@ fn spawn_worker(task: &std::path::Path, log: &std::path::Path) -> std::io::Resul
         c.creation_flags(0x0800_0000); // no console window
     }
     c.spawn()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn uninstalling_leaves_no_models() {
+        let dir = std::env::temp_dir().join(format!("debrief-gone-{}", std::process::id()));
+        let core = Core::new(dir.clone(), "http://localhost:1".into(), Box::new(|| None)).unwrap();
+        fs::create_dir_all(dir.join("models/swift")).unwrap();
+        fs::create_dir_all(dir.join("ai/ai-quick")).unwrap();
+        fs::write(dir.join("ai/ai-quick/model.gguf"), b"x").unwrap();
+        core.remove_downloads().unwrap();
+        assert!(["models", "ai", "jobs"].iter().all(|d| !dir.join(d).exists()));
+        drop(core);
+        // Installed again: the model that was used comes back by itself.
+        let mut s = store::load(&dir);
+        *s.models.get_mut(models::DEFAULT).unwrap() = ModelState { ready: true, ..Default::default() };
+        store::save(&dir, &s).unwrap();
+        let core = Core::new(dir.clone(), "http://localhost:1".into(), Box::new(|| None)).unwrap();
+        assert!(core.lock().saved.models[models::DEFAULT].wanted);
+        drop(core);
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn everyone_moves_to_the_default_once() {
+        let dir = std::env::temp_dir().join(format!("debrief-default-{}", std::process::id()));
+        for id in ["core", "english-pro", "lite"] {
+            fs::create_dir_all(dir.join("models").join(id)).unwrap();
+        }
+        let ready = || ModelState { ready: true, ..Default::default() };
+        let job = |model: &str| Job { model: Some(model.into()), ..Default::default() };
+        // From version 1.1: Lite in use, Core half downloaded, English Pro here.
+        let mut s: Saved = serde_json::from_str(r#"{"startedBefore":true,"model":"lite"}"#).unwrap();
+        s.models = [
+            ("lite".to_string(), ready()),
+            ("english-pro".into(), ready()),
+            ("core".into(), ModelState { wanted: true, ..Default::default() }),
+        ]
+        .into();
+        s.jobs = vec![job("lite"), job("english-pro")];
+        move_to_default(&mut s, &dir);
+        assert_eq!(s.model.as_deref(), Some(models::DEFAULT));
+        assert!(s.models[models::DEFAULT].wanted);
+        assert_eq!(s.models.keys().collect::<Vec<_>>(), ["english-pro", models::DEFAULT]);
+        assert_eq!((s.jobs[0].model.as_deref(), s.jobs[1].model.as_deref()), (None, Some("english-pro")));
+        let there = |id: &str| dir.join("models").join(id).exists();
+        assert!(!there("lite") && !there("core") && there("english-pro"));
+
+        // What they choose after that stays.
+        s.model = Some("english-pro".into());
+        move_to_default(&mut s, &dir);
+        assert_eq!(s.model.as_deref(), Some("english-pro"));
+
+        // A finished Core is kept, and a new computer downloads only the default.
+        let mut s = Saved { model: Some("core".into()), models: [("core".to_string(), ready())].into(), ..Default::default() };
+        move_to_default(&mut s, &dir);
+        assert!(s.models["core"].ready && s.model.as_deref() == Some(models::DEFAULT));
+        let mut s = Saved::default();
+        move_to_default(&mut s, &dir);
+        assert_eq!(s.models.iter().filter(|(_, m)| m.wanted).map(|(id, _)| id.as_str()).collect::<Vec<_>>(), [models::DEFAULT]);
+        fs::remove_dir_all(&dir).unwrap();
+    }
 }

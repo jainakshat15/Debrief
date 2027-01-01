@@ -7,7 +7,7 @@ Three ways to get a recording into a class: the **class recorder** (our Chrome e
 
 `/teach/recordings`: every recorded class with its transcript. Setting up the recorder is one step away at
 `/teach/recorder` ("Recorder settings"; the extension opens this address). The extension and the app are offered at the
-bottom of the sidebar (`GetTools`).
+bottom of the sidebar (`GetTools`). Inside the app, waiting updates are shown above them (`AppUpdateCard`).
 
 ## Class recorder
 

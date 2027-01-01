@@ -4,8 +4,9 @@
  * recording into text, pause, get killed in the middle, go on after a restart, and survive losing the connection.
  *
  *   npm run build
+ *   (close the installed app first, or set TAURI_CONFIG='{"identifier":"com.yourwingmanai.debrief.test"}' for this build)
  *   cd desktop && cargo build --profile quick --features dev-site && cd ..
- *   [ONLY_LOOK=1] node tests/desktop/run.mjs <folder with the "core" model files> <recording.webm> [<folder for screenshots>]
+ *   [ONLY_LOOK=1] node tests/desktop/run.mjs <folder with the "swift" model files> <recording.webm> [<folder for screenshots>]
  */
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
@@ -159,10 +160,10 @@ async function recordingInDrive() {
 
 // ------------------------------------------------------------------------------------------------------------------- app
 const data = path.join(work, 'app');
-const model = path.join(data, 'models', 'core');
+const swift = JSON.parse(readFileSync('desktop/models.json', 'utf8')).find((m) => m.id === 'swift');
+const model = path.join(data, 'models', 'swift');
 mkdirSync(model, { recursive: true });
-for (const f of ['encoder.int8.onnx', 'decoder.int8.onnx', 'joiner.int8.onnx', 'tokens.txt'])
-  linkSync(path.join(modelDir, f), path.join(model, f));
+for (const f of swift.files) linkSync(path.join(modelDir, f.name), path.join(model, f.name));
 
 async function openApp() {
   app = spawn('desktop/target/quick/debrief.exe', [], {
@@ -254,7 +255,7 @@ try {
     await page.goto(`${APP}/teach/recordings`);
     await page.getByTestId('recordings').waitFor();
     const first = await state(page);
-    assert.equal(first.models.find((m) => m.id === 'core').status, 'ready');
+    assert.equal(first.models.find((m) => m.inUse && m.id === 'swift').status, 'ready');
     await page.locator('[data-testid="app-job"][data-phase="transcribing"]').waitFor({ timeout: 60_000 });
     await page.screenshot({ path: path.join(shots, '4-app-page.png'), fullPage: true });
     step('the recording was found and started by itself');
@@ -279,14 +280,10 @@ try {
     const atKill = pieces();
     await stop(app);
     await sleep(1500);
-    const left = execFileSync('tasklist', [
-      '/fi',
-      'imagename eq debrief.exe',
-      '/fo',
-      'csv',
-      '/nh',
-    ]).toString();
-    assert.ok(!left.includes('debrief.exe'), 'the worker ends with the app');
+    // Only the one under test: the real app may be open too.
+    const ours = "Get-CimInstance Win32_Process -Filter \"Name='debrief.exe'\" | Where-Object ExecutablePath -like '*\\target\\quick\\*'";
+    const left = execFileSync('powershell', ['-NoProfile', '-Command', `@(${ours}).Count`]).toString().trim();
+    assert.equal(left, '0', 'the worker ends with the app');
     assert.ok(pieces() >= atKill);
     page = await openApp();
     await page.waitForURL((u) => u.pathname === '/teach', { timeout: 30_000 });

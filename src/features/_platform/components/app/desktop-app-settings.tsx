@@ -6,6 +6,7 @@ import { Alert, Button, Card, CardBody, CardHeader, Spinner, Switch } from '@/co
 import { tellApp, useAppState, useDesktopApp } from '@/lib/desktop/bridge';
 import { AppUpdates } from './app-updates';
 import { makeRun } from './use-run';
+import { UninstallApp } from './uninstall-app';
 import { WhatsNew, type ChangelogEntry } from './whats-new';
 
 /** Settings → Desktop app: updates inside the app, the download in a browser. */
@@ -55,6 +56,7 @@ function InApp({ changelog }: { changelog: ChangelogEntry[] }) {
         </CardBody>
       </Card>
       <WhatsNew changelog={changelog} current={state.version} />
+      {state.uninstall && <UninstallApp state={state} run={run} />}
     </div>
   );
 }

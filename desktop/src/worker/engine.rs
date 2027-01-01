@@ -5,14 +5,14 @@ use serde::{Deserialize, Serialize};
 use sherpa_onnx::{
     OfflineRecognizer, OfflineRecognizerConfig, OnlineRecognizer, OnlineRecognizerConfig,
 };
-use std::path::Path;
+use std::{borrow::Cow, io::Read, path::Path};
 
 #[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq)]
 #[serde(rename_all = "snake_case")]
 pub enum Kind {
     NemotronLive,
     Parakeet,
-    Whisper,
+    TinyAsr,
 }
 
 /// A sentence or so: its words with the second each one starts at.
@@ -41,6 +41,70 @@ struct Heard {
 enum Model {
     Live(OnlineRecognizer),
     Whole(OfflineRecognizer),
+    Packs(Box<Packs>),
+}
+
+/// One small model per language.
+struct Packs {
+    hi: Option<tinyasr::Models>,
+    en: Option<tinyasr::Models>,
+}
+
+/// The model for Hindi writes English words in English letters. When (nearly) everything is, the speech was English.
+fn all_english(words: &Words) -> bool {
+    let hindi = words.iter().filter(|w| w.1.contains(|c| ('\u{900}'..='\u{97f}').contains(&c))).count();
+    !words.is_empty() && (hindi as f64) < 0.15 * words.len() as f64
+}
+
+fn unzip(path: &Path) -> Result<Vec<u8>, String> {
+    let file = std::fs::File::open(path).map_err(|e| format!("model file missing: {e}"))?;
+    let mut bytes = vec![];
+    flate2::read::GzDecoder::new(std::io::BufReader::new(file)).read_to_end(&mut bytes).map_err(|e| format!("model file damaged: {e}"))?;
+    Ok(bytes)
+}
+
+impl Packs {
+    /// Only what this language needs; "auto" needs everything.
+    fn load(dir: &Path, language: &str) -> Result<Self, String> {
+        let vad = unzip(&dir.join("silero_vad.onnx.gz"))?;
+        let pack = |wanted: bool, name: &str| -> Result<Option<tinyasr::Models>, String> {
+            if !wanted {
+                return Ok(None);
+            }
+            Ok(Some(tinyasr::Models::load(tinyasr::Files { asr: &unzip(&dir.join(name))?, vad: &vad })?))
+        };
+        Ok(Self { hi: pack(language != "en", "hi-mr-ur.tzf.gz")?, en: pack(language != "hi", "en-ru-uk.tzf.gz")? })
+    }
+
+    /// The words with the second they start at. Measured on real classes that mix Hindi and English: for Hindi the plain
+    /// way of reading loses far fewer sentences than weighing several readings (`beam`); for English that one is a little
+    /// better. `again`: the other way, for a part where the first one heard nothing.
+    fn hear(&self, sound: &[f32], again: bool) -> Words {
+        let read = |pack: &tinyasr::Models, language: &str, plain: bool| -> Words {
+            let beam = if plain { 1 } else { tinyasr::DEFAULT_BEAM };
+            let Ok(mut reading) = tinyasr::Transcription::new(pack, language, beam) else { return vec![] };
+            reading.push(sound);
+            reading.finish();
+            reading.flatten().map(|w| (w.start as f64, w.text)).collect()
+        };
+        let english = || self.en.as_ref().map(|en| read(en, "en", again)).unwrap_or_default();
+        let Some(hi) = &self.hi else { return english() };
+        let words = read(hi, "hi", !again);
+        if all_english(&words) {
+            let better = english();
+            if !better.is_empty() {
+                return better;
+            }
+        }
+        words
+    }
+}
+
+fn at_16k(samples: &[f32], rate: usize) -> Cow<'_, [f32]> {
+    if rate == 16_000 {
+        return samples.into();
+    }
+    tinyasr::lid::resample(samples, rate as u32, 16_000).into()
 }
 
 fn find(dir: &Path, part: &str) -> Result<Option<String>, String> {
@@ -68,24 +132,21 @@ pub fn load(kind: Kind, dir: &Path, language: &str) -> Result<Reader, String> {
             let recognizer = OnlineRecognizer::create(&c).ok_or("the model could not be loaded")?;
             Ok(Reader { model: Model::Live(recognizer), language: language.into(), longest: 20.0 })
         }
-        Kind::Parakeet | Kind::Whisper => {
+        Kind::TinyAsr => {
+            let packs = Packs::load(dir, language)?;
+            Ok(Reader { model: Model::Packs(Box::new(packs)), language: language.into(), longest: 20.0 })
+        }
+        Kind::Parakeet => {
             let mut c = OfflineRecognizerConfig::default();
             c.model_config.tokens = file("tokens")?;
             c.model_config.num_threads = 1; // pieces are read side by side instead: see `work`
             c.decoding_method = Some("greedy_search".into());
-            if kind == Kind::Parakeet {
-                c.model_config.transducer.encoder = file("encoder")?;
-                c.model_config.transducer.decoder = file("decoder")?;
-                c.model_config.transducer.joiner = file("joiner")?;
-                c.model_config.model_type = Some("nemo_transducer".into());
-            } else {
-                c.model_config.whisper.encoder = file("encoder")?;
-                c.model_config.whisper.decoder = file("decoder")?;
-                c.model_config.whisper.language = Some(if language == "auto" { String::new() } else { language.into() });
-                c.model_config.whisper.task = Some("transcribe".into());
-            }
+            c.model_config.transducer.encoder = file("encoder")?;
+            c.model_config.transducer.decoder = file("decoder")?;
+            c.model_config.transducer.joiner = file("joiner")?;
+            c.model_config.model_type = Some("nemo_transducer".into());
             let recognizer = OfflineRecognizer::create(&c).ok_or("the model could not be loaded")?;
-            // Short: with longer pieces these models skip whole sentences now and then.
+            // Short: with longer pieces this model skips whole sentences now and then.
             Ok(Reader { model: Model::Whole(recognizer), language: language.into(), longest: 14.0 })
         }
     }
@@ -221,7 +282,7 @@ impl Reader {
         let Piece { begin, end, rate, samples } = piece;
         let (begin, end, rate) = (*begin, *end, *rate as usize);
         let samples = &audible(samples, rate)?;
-        let (mut words, timed) = self.hear(samples, rate, begin, PAD);
+        let (mut words, timed) = self.hear(samples, rate, begin, PAD, false);
         if timed || words.is_empty() {
             let said: Vec<f64> = words.iter().map(|w| w.0 - begin).collect();
             for (from, to) in missed(samples, rate, &said) {
@@ -237,22 +298,27 @@ impl Reader {
 
     /// Another go at a skipped part: with more quiet around it, then in two halves.
     fn hear_again(&self, samples: &[f32], rate: usize, begin: f64) -> Words {
-        let (words, _) = self.hear(samples, rate, begin, 2.5 * PAD);
+        let (words, _) = self.hear(samples, rate, begin, 2.5 * PAD, true);
         if !words.is_empty() {
             return words;
         }
         let (a, b) = samples.split_at(quietest(samples, rate));
-        let mut words = self.hear(a, rate, begin, PAD).0;
-        words.extend(self.hear(b, rate, begin + a.len() as f64 / rate as f64, PAD).0);
+        let mut words = self.hear(a, rate, begin, PAD, true).0;
+        words.extend(self.hear(b, rate, begin + a.len() as f64 / rate as f64, PAD, true).0);
         words
     }
 
     /// The words in this sound, and whether the model itself says when each one was spoken.
-    fn hear(&self, samples: &[f32], rate: usize, begin: f64, pad: f64) -> (Words, bool) {
+    fn hear(&self, samples: &[f32], rate: usize, begin: f64, pad: f64, again: bool) -> (Words, bool) {
         let end = begin + samples.len() as f64 / rate as f64;
         let quiet = vec![0.0; (pad * rate as f64) as usize];
         let sound = [&quiet[..], samples, &quiet].concat();
         let heard = match &self.model {
+            Model::Packs(m) => {
+                let mut words = m.hear(&at_16k(&sound, rate), again);
+                words.iter_mut().for_each(|w| w.0 = (begin - pad + w.0).clamp(begin, end));
+                return (words, true);
+            }
             Model::Live(m) => {
                 let stream = m.create_stream();
                 stream.set_option("language", &self.language);
@@ -299,6 +365,15 @@ mod tests {
         assert_eq!(w[0], (10.0, "Hello,".into()));
         assert_eq!(w[1].1, "दुनिया<en-US>");
         assert_eq!(w.len(), 2);
+    }
+
+    #[test]
+    fn tells_english_from_a_mix() {
+        let said = |t: &str| all_english(&t.split(' ').map(|w| (0.0, w.to_string())).collect());
+        assert!(said("Open the file and save it."));
+        assert!(!said("इस file को open करें और save करें"));
+        assert!(!said("Create पर click करें"));
+        assert!(!all_english(&vec![]));
     }
 
     #[test]

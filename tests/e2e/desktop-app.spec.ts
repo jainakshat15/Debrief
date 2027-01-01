@@ -13,7 +13,7 @@ const MODELS = JSON.parse(readFileSync('desktop/models.json', 'utf8')) as ModelF
 
 const AI_IDS = (JSON.parse(readFileSync('desktop/llms.json', 'utf8')) as { models: { id: string; size: number }[] }).models;
 
-function fakeApp({ models, llms, site }: { models: ModelFile[]; llms: typeof AI_IDS; site: string }) {
+function fakeApp({ models, llms, site, newest = '1.1.0' }: { models: ModelFile[]; llms: typeof AI_IDS; site: string; newest?: string | null }) {
   const state = {
     version: '1.0.0',
     os: 'windows',
@@ -62,9 +62,10 @@ function fakeApp({ models, llms, site }: { models: ModelFile[]; llms: typeof AI_
       working: false,
     },
     settings: { autoTranscribe: true, language: 'auto', autoUpdate: true },
+    uninstall: 'here',
     signedIn: true,
     online: true,
-    update: { stage: 'ready', version: '1.1.0', doneBytes: 1, totalBytes: 1, message: null, checkedAt: 1 },
+    update: { stage: newest ? 'ready' : 'current', version: newest, doneBytes: 1, totalBytes: 1, message: null, checkedAt: 1 },
   };
   const calls: [string, unknown][] = [];
   Object.assign(window, {
@@ -149,19 +150,47 @@ test('inside the app: transcripts on Recordings, models and updates in Settings'
   await expectAccessible(page);
 
   await page.getByRole('link', { name: 'Speech model' }).click();
-  await expect(page.getByTestId('model-core')).toContainText('Runs well on this computer');
-  await expect(page.locator('main')).not.toContainText(/nemotron|parakeet|whisper|nvidia/i);
-  await page.getByTestId('model-lite').getByRole('button', { name: 'Download' }).click();
-  await expect(page.getByTestId('model-lite')).toContainText('50 MB of 161 MB');
+  await expect(page.getByTestId('model-swift')).toContainText('Runs well on this computer');
+  await expect(page.locator('main')).not.toContainText(/Debrief (Lite|Mini)/);
+  await expect(page.locator('main')).not.toContainText(/nemotron|parakeet|whisper|nvidia|tiny ?asr|telegram/i);
+  await page.getByTestId('model-english-pro').getByRole('button', { name: 'Download' }).click();
+  await expect(page.getByTestId('model-english-pro')).toContainText('50 MB of 672 MB');
   await expectAccessible(page);
 
   await page.goto('/teach/app'); // the old address
   await expect(page.getByTestId('app-updates')).toContainText('Version 1.1.0 is ready');
   await page.getByRole('switch', { name: /Update the app by itself/ }).click();
   await expect(page.getByRole('switch', { name: /Update the app by itself/ })).not.toBeChecked();
-  await page.getByRole('button', { name: 'Restart and update' }).click();
+  await page.getByTestId('app-updates').getByRole('button', { name: 'Restart and update' }).click();
   expect((await calls(page)).filter(([c]) => c !== 'ai_wake').at(-1)).toEqual(['update_action', { action: 'install' }]);
   await expectAccessible(page);
+  await page.getByTestId('app-uninstall').getByRole('button', { name: 'Uninstall' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Uninstall' }).click();
+  await expect.poll(async () => (await calls(page)).some(([c]) => c === 'uninstall')).toBe(true);
+});
+
+test('inside the app: the left menu shows waiting updates and restarts', async ({ browser }, { project }) => {
+  test.skip(project.name.includes('phone'), 'the app is for computers');
+  const page = await asUser(browser, ACCOUNTS.elena);
+  await page.addInitScript(fakeApp, { models: MODELS, llms: AI_IDS, site: 'http://localhost', newest: '1.2.0' });
+  await page.goto('/teach');
+  const card = page.getByTestId('app-update-card');
+  await expect(card).toContainText('2 updates ready');
+  await expect(card).toContainText('Straight to version 1.2.0');
+  await expectAccessible(page);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await card.getByRole('button', { name: 'Restart and update' }).click();
+  expect((await calls(page)).filter(([c]) => c !== 'ai_wake').at(-1)).toEqual(['update_action', { action: 'install' }]);
+  await page.getByRole('button', { name: 'Collapse sidebar' }).click();
+  await expect(card.getByRole('button', { name: '2 updates ready. Restart and update' })).toBeVisible();
+
+  // Up to date, or in a browser: nothing there.
+  const current = await asUser(browser, ACCOUNTS.elena);
+  await current.addInitScript(fakeApp, { models: MODELS, llms: AI_IDS, site: 'http://localhost', newest: null });
+  await current.goto('/teach');
+  await expect(current.getByRole('button', { name: 'Collapse sidebar' })).toBeVisible();
+  await current.waitForTimeout(500);
+  await expect(current.getByTestId('app-update-card')).toHaveCount(0);
 });
 
 test('inside the app: AI models that suit this computer, and Ollama', async ({ browser }) => {

@@ -65,6 +65,8 @@ export interface AppState {
   };
   /** From version 1.1.0. */
   ai?: AiState;
+  /** From version 1.2.0. `here`: this system has no uninstaller, the app removes itself (Mac, Linux AppImage). */
+  uninstall?: 'here' | 'system';
 }
 export interface AiState {
   /** Our own models run on this kind of computer. */
@@ -98,6 +100,7 @@ interface Commands {
   check_recordings: [undefined, null];
   set_settings: [{ settings: AppSettings }, null];
   update_action: [{ action: 'check' | 'install' }, null];
+  uninstall: [undefined, null];
   open_external: [{ url: string }, null];
 }
 
@@ -133,8 +136,8 @@ export async function tellApp<K extends keyof Commands>(
   }
 }
 
-/** The app's state, about once a second while the page is visible. `refresh` asks again right away. */
-export function useAppState(): { state: AppState | null; failed: string | null; refresh: () => void } {
+/** The app's state, about once a second (or `everyMs`) while the page is visible. `refresh` asks again right away. */
+export function useAppState(everyMs = 1000): { state: AppState | null; failed: string | null; refresh: () => void } {
   const app = useDesktopApp();
   const [state, setState] = useState<AppState | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
@@ -156,7 +159,7 @@ export function useAppState(): { state: AppState | null; failed: string | null; 
           setFailed(error instanceof Error ? error.message : null);
         }
       }
-      timer = window.setTimeout(() => void tick(), 1000);
+      timer = window.setTimeout(() => void tick(), everyMs);
     };
     const onVisible = () => void tick();
     void tick();
@@ -166,7 +169,7 @@ export function useAppState(): { state: AppState | null; failed: string | null; 
       window.clearTimeout(timer);
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [app, again]);
+  }, [app, again, everyMs]);
   return { state, failed, refresh: () => setAgain((n) => n + 1) };
 }
 

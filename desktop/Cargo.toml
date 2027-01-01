@@ -1,6 +1,6 @@
 [package]
 name = "debrief-desktop"
-version = "1.1.0"
+version = "1.2.0"
 description = "Debrief for Windows, Mac and Linux"
 edition = "2021"
 rust-version = "1.92"
@@ -31,6 +31,8 @@ rustls = { version = "0.23", default-features = false, features = ["ring", "std"
 sha2 = "0.10"
 sysinfo = { version = "0.40", default-features = false, features = ["system", "disk"] }
 sherpa-onnx = "2.0.4"
+tinyasr = { path = "vendor/tinyasr" }
+flate2 = "1"
 symphonia = { version = "0.6", default-features = false, features = ["mkv", "isomp4", "mp3", "aac", "wav", "pcm", "ogg", "vorbis", "flac", "alac"] }
 unsafe-libopus = "0.2"
 log = { version = "0.4", features = ["std"] }
@@ -41,6 +43,10 @@ lto = true
 opt-level = "s"
 panic = "unwind"
 strip = true
+
+# Speech is heavy arithmetic: fast matters more than small here.
+[profile.release.package.tinyasr]
+opt-level = 3
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = ["Win32_System_Threading"] }

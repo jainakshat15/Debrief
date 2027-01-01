@@ -151,6 +151,7 @@ pub fn app_state(core: State<'_, Arc<Core>>, updates: State<'_, Updates>, app: A
     s["version"] = json!(app.package_info().version.to_string());
     s["os"] = json!(std::env::consts::OS);
     s["update"] = updates.snapshot();
+    s["uninstall"] = json!(if itself().is_some() { "here" } else { "system" });
     s
 }
 
@@ -207,6 +208,37 @@ pub async fn update_action(app: AppHandle, action: String) -> Result<(), String>
     }
 }
 
+/// The app's own file or folder where no uninstaller exists: on a Mac, and the single-file version for Linux. Throwing
+/// those away can't run anything, so the models would stay behind.
+fn itself() -> Option<std::path::PathBuf> {
+    if cfg!(target_os = "macos") {
+        return bundle(&std::env::current_exe().ok()?);
+    }
+    std::env::var_os("APPIMAGE").filter(|_| cfg!(target_os = "linux")).map(Into::into)
+}
+
+/// `/Applications/Debrief.app/Contents/MacOS/debrief` → `/Applications/Debrief.app`
+fn bundle(program: &std::path::Path) -> Option<std::path::PathBuf> {
+    program.ancestors().find(|p| p.extension().is_some_and(|e| e == "app")).map(Into::into)
+}
+
+/// Removes the models and the app, and ends it.
+#[tauri::command(async)]
+pub fn uninstall(core: State<'_, Arc<Core>>, app: AppHandle) -> Result<(), String> {
+    let me = itself().ok_or("Uninstall Debrief in your computer’s settings.")?;
+    if let Err(e) = core.remove_downloads() {
+        log::error!("uninstall: {e}");
+        app.restart(); // the background work was stopped: come back whole
+    }
+    let gone = if me.is_dir() { std::fs::remove_dir_all(&me) } else { std::fs::remove_file(&me) };
+    if let Err(e) = gone {
+        // No right to delete it: show it, so only the app itself is left to throw away.
+        log::warn!("uninstall: {e}");
+        let _ = app.opener().reveal_item_in_dir(&me);
+    }
+    std::process::exit(0); // at once: the usual goodbye would install a waiting update
+}
+
 #[tauri::command(async)]
 pub fn open_external(app: AppHandle, url: String) -> Result<(), String> {
     let url: Url = url.parse().map_err(|_| "Not a web address")?;
@@ -230,6 +262,13 @@ mod tests {
         std::fs::write(&file, b"").unwrap();
         assert_eq!(free_name(&file), dir.join("notes (1).pdf"));
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn finds_the_mac_app() {
+        let at = |p: &str| bundle(std::path::Path::new(p));
+        assert_eq!(at("/Applications/Debrief.app/Contents/MacOS/debrief"), Some("/Applications/Debrief.app".into()));
+        assert_eq!(at("/home/me/debrief/target/debug/debrief"), None);
     }
 
     #[test]

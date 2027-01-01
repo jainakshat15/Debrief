@@ -10,6 +10,7 @@ fn main() {
         "check_recordings",
         "set_settings",
         "update_action",
+        "uninstall",
         "open_external",
     ];
     let app = tauri_build::AppManifest::new().commands(COMMANDS);

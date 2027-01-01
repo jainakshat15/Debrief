@@ -79,7 +79,9 @@ pub struct ModelState {
 #[serde(default, rename_all = "camelCase")]
 pub struct Saved {
     pub settings: Settings,
-    pub started_before: bool,
+    /// The default model this computer was last moved to. A new default reaches everyone once, whatever they used before;
+    /// what they choose after that stays.
+    pub default_model: Option<String>,
     pub model: Option<String>,
     pub models: BTreeMap<String, ModelState>,
     pub jobs: Vec<Job>,

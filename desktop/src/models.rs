@@ -23,11 +23,17 @@ pub struct Model {
     pub cores: usize,
     pub repo: String,
     pub revision: String,
+    /// Where in the repository the files are.
+    #[serde(default)]
+    pub folder: String,
     pub files: Vec<ModelFile>,
 }
 
 pub static MODELS: LazyLock<Vec<Model>> =
     LazyLock::new(|| serde_json::from_str(include_str!("../models.json")).expect("models.json is checked by a test"));
+
+/// The model everyone starts with.
+pub const DEFAULT: &str = "swift";
 
 pub fn find(id: &str) -> Option<&'static Model> {
     MODELS.iter().find(|m| m.id == id)
@@ -38,7 +44,7 @@ impl Model {
         self.files.iter().map(|f| f.size).sum()
     }
     pub fn url(&self, file: &ModelFile) -> String {
-        format!("https://huggingface.co/{}/resolve/{}/{}", self.repo, self.revision, file.name)
+        format!("https://huggingface.co/{}/resolve/{}/{}{}", self.repo, self.revision, self.folder, file.name)
     }
     pub fn on_disk(&self, dir: &Path) -> bool {
         self.files.iter().all(|f| std::fs::metadata(dir.join(&f.name)).is_ok_and(|m| m.len() == f.size))
@@ -96,11 +102,6 @@ impl Hardware {
     pub fn ai_threads(&self) -> usize {
         self.real_cores.clamp(1, 8)
     }
-    /// The best general model that runs well here (English Pro is a choice, never a guess).
-    pub fn suggestion(&self) -> &'static str {
-        let general = || MODELS.iter().filter(|m| m.id != "english-pro");
-        general().find(|m| m.fit(self) == Fit::Good).or(general().last()).map_or("mini", |m| &m.id)
-    }
 }
 
 #[cfg(test)]
@@ -112,11 +113,10 @@ mod tests {
     }
 
     #[test]
-    fn suggests_what_fits() {
-        assert_eq!(hw(7.7, 8).suggestion(), "core");
-        assert_eq!(hw(3.8, 4).suggestion(), "lite");
-        assert_eq!(hw(7.7, 2).suggestion(), "lite");
-        assert_eq!(hw(1.5, 1).suggestion(), "mini");
+    fn knows_what_fits() {
+        // The default has to run on any laptop.
+        assert_eq!(find(DEFAULT).unwrap().fit(&hw(2.0, 2)), Fit::Good);
+        assert_eq!(find(DEFAULT).unwrap().fit(&hw(1.5, 1)), Fit::Slow);
         assert_eq!(find("core").unwrap().fit(&hw(3.8, 4)), Fit::TooBig);
         assert_eq!((hw(4.0, 2).threads(), hw(32.0, 12).threads()), (1, 4));
     }
